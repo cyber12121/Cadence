@@ -1,0 +1,1323 @@
+'use strict';
+const C=Course,$=id=>document.getElementById(id);
+const D=window.Device;
+const esc=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
+const send=(a,x={})=>{
+ if(['analyse','topic','liveReview'].includes(a)){
+  if(!requestAllowed8(false)){noteError('Request limit reached. See Settings → AI usage.');return}
+  if(x.fallbacks&&Number.isFinite(allowance8(false).left))x.fallbacks=x.fallbacks.slice(0,Math.max(0,allowance8(false).left-1));
+ }
+ if(a==='speak')x={reader:state.prefs.reader,rate:state.prefs.rate,...x};
+ if(a==='analyse'||a==='topic')trackUse(x.provider==='google'?'google':'audio');
+ if(!x.catalog&&['test','testNvidia','googleModels','freeModels'].includes(a))trackUse('probe');
+ D.command(a,JSON.stringify(x));
+};
+const defaults=()=>({version:1,studio:studio10(),papers:[],prefs:preferences(),grammar:bookState(),journal:journal(),sharing:defaultSharing(),level:'B1',goal:'Everyday',model:'google/gemini-3.5-flash',liveModel:LIVE_MODEL,captionModel:LIVE_MODEL,transcriptionModel:'',nvidiaModel:NV_MODEL,googleText:'',reportProvider:'google',reportFallbacks:[],coaching:'natural',allowCredits:false,saveAudio:false,setup:false,log:[]});
+let googleReady=false,call=null,liveFrom='home',liveWord='',liveScene=0,liveLevel='B1';
+let liveKind23='topic',liveCat23='',liveTopic23='',liveQ23=0,liveBrowseCat23='',liveQuery23='';
+let state=defaults(),page='home',lesson=null,item=null,busy='',timer=null,toastTimer,started=false,paused=false,playing='',filter=7,showText=false,visibleHints=0,ready=false,requested='',met=null,preparing=false,prepLeft=0,importData=null,theme='',hold=null;
+const ids={search:'M11 4a7 7 0 1 0 4.9 12l4.1 4.1M18 11a7 7 0 1 1-14 0',palette:'M12 3a9 9 0 1 0 0 18c2.3 0 2.5-2 1.4-3.3A2 2 0 0 1 15 14h2a4 4 0 0 0 4-4c0-4-4.3-7-9-7ZM7.4 10h.2M11 7.4h.2M15.7 8.5h.2M8.5 14.3h.2',home:'M3 10l9-7 9 7v10H15v-7H9v7H3Z',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',chart:'M4 19v-6m6 6V5m6 14V9m5 11H2',settings:'M4 7h7m5 0h4M4 17h3m5 0h8M11 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',arrow:'M5 12h14m-6-6 6 6-6 6',right:'m9 6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3',shuffle:'M3 6h3c5 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',refresh:'M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6',chat:'M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2h-9l-6 4 1-4q-2 0-2-2ZM7 9h10M7 13h6',bolt:'M14 2 4 14h7l-1 8 10-13h-7Z',sound:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',up:'M5 13l7-7 7 7M5 20l7-7 7 7',scale:'M12 3v17M6 21h12M3 6h18M6 6 2 15q4 4 8 0L6 6M18 6l-4 9q4 4 8 0l-4-9',ear:'M4 10a8 8 0 1 1 15 4l-4 5c-2 4-8 3-8-2m1-7a4 4 0 1 1 7 3l-3 3',users:'M4 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M1 20q0-6 7-6t7 6m1-16a4 4 0 0 1 0 8m1 2q6 0 6 6',flag:'M5 22V4q4-3 8-1t7 0v11q-3 2-7 0t-8 1',target:'M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 12h.1',pause:'M8 5v14m8-14v14',play:'M6 4l13 8-13 8Z',tick:'m4 12 5 5L20 6',close:'M6 6l12 12M18 6 6 18',stop:'M6 6h12v12H6Z',clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3'};
+const ic=(k,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ids[k]||ids.sound}"/></svg>`;
+const btn=(act,label,cls='btn',icon='',value='')=>`<button class="${cls}" data-a="${act}" data-v="${esc(value)}">${icon?ic(icon,19):''}${label}</button>`;
+const circle=(act,label,icon)=>`<button class="circle" data-a="${act}" aria-label="${label}">${ic(icon)}</button>`;
+const eyebrow=s=>`<div class="eyebrow">${s}</div>`;
+const section=(a,b='')=>`<div class="section"><h2>${a}</h2>${b}</div>`;
+const header=(title,right='',back='back')=>`<header>${circle(back,'Back','back')}<b>${title}</b>${right||'<span class="stub"></span>'}</header>`;
+function fold(id,title,info,content,icon='',open=false){
+ return `<details class="fold" id="${id}"${open?' open':''}><summary>${icon?ic(icon,20):''}<span class="grow"><b>${esc(title)}</b>${info?'<small>'+esc(info)+'</small>':''}</span>${ic('right',18)}</summary><div class="foldBody">${content}</div></details>`;
+}
+const group=body=>'<div class="group">'+body+'</div>';
+const line=(a,b,icon,act,val='',tail=ic('right',17))=>`<button class="line" data-a="${act}" data-v="${esc(val)}"><span class="bubble">${ic(icon)}</span><span class="grow"><b>${esc(a)}</b><small>${esc(b)}</small></span>${tail}</button>`;
+const list=items=>`<div class="list">${items}</div>`;
+const clock=s=>{s=Math.max(0,Math.round(s));return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')};
+const short=s=>s>=60?(s/60).toFixed(s>=600?0:1).replace(/\.0$/,'')+' min':Math.floor(s)+' sec';
+const fmt=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const next=()=>C.pretty(C.levels.indexOf(state.level)+1);
+const pil=(s)=>`<span class="pill">${esc(s)}</span>`;
+function feel(event){
+ const sound=state.prefs.sounds!==false&&['connected','ended','correct','step','done'].includes(event);
+ const touch=state.prefs.haptics!==false;
+ if(sound||touch)D.feel?.(event,sound,touch);
+}
+function cueSettings(){
+ return ['sounds','haptics'].map(k=>'<button class="switchline" role="switch" aria-checked="'+(state.prefs[k]!==false)+'" data-a="cuePref" data-v="'+k+'">'+(k==='sounds'?'Sounds':'Haptics')+'<span class="switch '+(state.prefs[k]!==false?'yes':'')+'"></span></button>').join('');
+}
+function toast(s,win=''){$('toast').classList.remove('stepWin','lessonWin');if(win){void $('toast').offsetWidth;$('toast').classList.add(win)}clearTimeout(toastTimer);$('toast').textContent=s;$('toast').classList.add('on');toastTimer=setTimeout(()=>$('toast').classList.remove('on'),4200)}
+function persist(action='change'){
+ const oldDays=state.journal.days20;
+ if(oldDays?.length)state.journal.days20=currentDays20();
+ if(!saveJournal(action)){state.journal.days20=oldDays;feel('warn');toast('Unable to save changes. Check device storage.');return false}return true}
+function hide(){feedbackDraft=null;shareReport=false;consent=null; $('layer').innerHTML='';document.body.classList.remove('modal');if(returnFocus||$('app').inert)setModalFocus(false) }
+function sheet(title,body,actions=''){
+ if(!$('layer').innerHTML)returnFocus=document.activeElement;
+ $('layer').innerHTML=`<div class="veil"><section class="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="row sheetHead"><h2>${esc(title)}</h2>${circle('dismiss','Close','close')}</div>${body}${actions}</section></div>`;
+ document.body.classList.add('modal');setModalFocus(true);
+}
+function wave(){
+ // A static voice print keeps the lesson card quiet even during a Live session.
+ const peaks=[4,8,15,21,12,6,11,24,39,52,33,18,28,42,65,54,35,19,10,15,30,46,36,24,16,8,13,20,16,7];
+ return '<svg class="ribbon" viewBox="0 0 180 76" aria-hidden="true">'+
+  peaks.map((h,i)=>'<rect x="'+(6*i+1)+'" y="'+(38-h/2)+'" width="3.5" height="'+h+'" rx="1.75" fill="'+(i===14?'var(--accent-dot)':'currentColor')+'" opacity="'+Math.min(1,.06+i*.046)+'"/>').join('')+'</svg>';
+}
+function saveLevel(n){
+ const old=state.level,setup=state.setup,levels=state.journal.levels;
+ const changed=levels.slice(-1)[0]?.level!==n;
+ if(changed)levels.push({level:n,time:Date.now()});
+ state.level=n;state.setup=true;
+ if(!persist()){state.level=old;state.setup=setup;if(changed)levels.pop();return false}
+ return true;
+}
+function levelPicker(){
+ sheet('Your starting point',`<p>Choose the description that feels comfortable. You can adjust it after the speaking check.</p><div class="levels">${C.levels.map((l,i)=>btn('level',`<b>${l}</b>${C.aims[i]}`,'level '+(state.level===l&&state.setup?'chosen':''),'',l)).join('')}</div>`,btn('mode','Take a speaking assessment','btn alt','mic','placement'))
+}
+const recordingAI=()=>ready&&state.allowCredits;
+function home(){
+ const memory=profile();
+ memory.route=curriculum(memory);
+ const plan=dailyPlan(memory),done=plan.filter(t=>t.done).length;
+ const order=lessonOrder(plan),slot=order.find(i=>!plan[i].done)??-1,first=!state.setup,step=plan[slot];
+ const date=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
+ const title=first?'Find your level':step?C.modes[step.mode][0]:'Lesson complete';
+ const detail=first?'Take a 3-minute speaking check.':step?step.title+' · '+(step.partial||short(step.seconds)):'You finished today’s lesson.';
+ const action=first?btn('mode','Start assessment','btn lime','mic','placement'):step?
+  btn('slot',step.reviewId?'Finish review':step.partial?'Retry activity':done?'Continue lesson':'Start lesson','btn lime','play',slot):btn('go','Explore practice','btn lime','arrow','practice');
+ const stepRow=i=>{const x=plan[i];return line(C.modes[x.mode][0],x.title+' · '+(x.partial?'Partial · '+x.partial:short(x.seconds)),x.done?'tick':C.modes[x.mode][2],'slot',i,x.done?pil('Done'):ic('right',17))};
+ const shown=order.slice(0,3).map(stepRow).join('');
+ const extra=order.length>3?'<details id="moreSteps" class="block8"><summary>More steps · '+(order.length-3)+'</summary>'+list(order.slice(3).map(stepRow).join(''))+'</details>':'';
+ const road=roadmap(memory),activePlan=!!state.journal.program;
+ const recovery=recoveredDraft?group('<div id="recoverToday" class="foldBody"><b>Interrupted conversation</b><small>Review your saved draft</small>'+recoveryCard()+'</div>'):'';
+ const moreBody=shortcuts()+lessonLength()+
+  (first?'':extraReview(memory.route,plan)+'<details class="block8"><summary>Why these activities?</summary>'+order.map(i=>dataLine(plan[i].title,plan[i].reason)).join('')+'</details>')+
+  list(line('30-day plan',activePlan?'Day '+(road.index+1)+' · '+road.title:'Build a daily routine','clock','openPlan8')+
+   (state.log.length?historyRow(state.log[0])+line('All sessions','View full session history','clock','allSessions'):'')+
+   line('Tutor memory',memory.due.length?memory.due.length+' due for review':'Goals, phrases and pronunciation','target','tutor')+bookRow())+
+  (state.log.length?resumeButton(state.log[0]):'');
+ return `<header class="brand"><span class="wordmark"><span class="mark">${ic('sound',23)}</span>Cadence</span><span class="rowHead">${circle('openFind','Find','search')}${btn('chooseLevel',(first?'Set level':state.level)+ic('right',16),'levelchip')}</span></header>
+ <div class="panes"><div class="pane">${recovery}<article class="hero welcome">${wave()}<div class="heroTop">${eyebrow(esc(date))}<span>${first?'A1 – C2':done+' of '+plan.length+' done'}</span></div>
+ <h1>${esc(title)}</h1><p>${esc(detail)}</p>${first?'':'<div class="progress8" aria-hidden="true">'+order.map(i=>'<i class="'+(plan[i].done?'full8':plan[i].partial?'some8':'')+'"></i>').join('')+'</div>'}${action}</article>
+ </div><div class="pane">
+ <div class="card" id="daily">${eyebrow('Your '+state.prefs.minutes+'-minute lesson')}${list(shown)}${extra}</div>
+ ${first?startGuide8():''}
+ ${group(fold('moreToday','More from today','Shortcuts, 30-day plan and memory',moreBody,'book'))}</div></div>`;
+}
+function shortcuts(){
+ return `<div class="shortcuts">
+ <button data-a="live" aria-label="${googleReady?'Live speaking':'Set up live speaking'}">${ic('sound')}<b>Live speaking</b></button>
+ <button data-a="surprise">${ic('shuffle')}<b>Surprise me</b></button></div>`;
+}
+function practiceHomeBody(){
+ const cards=practiceCategories.map(([id,title,sub,icon])=>{
+  return '<button class="catCard" data-a="openCat" data-v="'+id+'"><span class="bubble">'+ic(icon)+'</span><div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div></button>';
+ }).join('');
+ return practiceLaunchers()+section('Your coaches')+'<div class="catGrid">'+cards+'</div>'+
+  (state.log.length?section('Recent')+recentActivities():recentActivities())+btn('type28','Type or paste an answer','link','book');
+}
+function practiceCategoryView(cat){
+ const def=practiceCategories.find(([id])=>id===cat);
+ if(!def)return '';
+ const row=x=>line(x.title,x.sub,x.icon,x.a,x.v);
+ let body='';
+ if(cat==='speak'){
+  const roles=Object.entries(roleLab).filter(([id])=>!advancedRoles[id]&&!['listen','sound'].includes(id)).map(([id,[t,d]])=>line(t,d,'chat','roleLab',id)).join('');
+  const stories=stories10.map(([t,scenes],i)=>line(t,'Episode '+(journey10(i).step+1)+' of '+scenes.length,'chat','story10',i)).join('');
+  const advanced=Object.entries(advancedRoles).map(([id,[t,d]])=>line(t,d,'chat','roleLab',id)).join('');
+  const soloRows=[
+   line(C.modes.debate[0],C.modes.debate[1],C.modes.debate[2],'mode','debate'),
+   line(C.modes.switch[0],C.modes.switch[1],C.modes.switch[2],'mode','switch'),
+   line('More ways to practise','Negotiation, explaining and more','target','challenges'),
+   ...thinking10.map(([t],i)=>line(t,'Speak without preparation','mic','think10',i))
+  ].join('');
+  body=list(line('Natural conversation','Follow the other speaker','chat','live')+categoryItems('speak').slice(0,2).map(row).join(''))+
+   group(fold('lifeLab','Role-plays & stories','Simulations, multi-part stories and C1–C2 tasks',
+     section('Real-world simulations')+roles+section('Story practice')+stories+section('Advanced · C1–C2')+advanced,'chat')+
+    fold('soloDrills24','Solo drills & debates','Debate, switch audiences and spontaneous prompts',soloRows,'mic'));
+ }else if(cat==='listen'){
+  const top=categoryItems('listen').slice(0,4).map(row).join('');
+  const mediaDrills=
+   line('Listen to my audio','Choose a clip, then retell it','ear','clip8')+
+   line('Video immersion','Loop, shadow and summarise a clip','play','video21')+
+   soundLessons.map(([label,pair],i)=>line(label,pair,'sound','soundLesson7',i)).join('');
+  body=voiceIntro28()+section('Independent practice')+list(top)+group(fold('sounds7','More listening and drills','Audio, video and sound drills',mediaDrills,'sound'));
+ }else if(cat==='grammar'){
+  const items=categoryItems('grammar');
+  body=list(items.slice(0,3).map(row).join('')+line('Text practice','Type or paste an answer','book','type28'))+
+   group(fold('wordDrills24','Word & mistake drills','Active vocabulary, upgrades and mistake repair',items.slice(3).map(row).join(''),'refresh'));
+ }else if(cat==='exams'){
+  const items=categoryItems('exams');
+  body=tutorOverview28(profile())+section('Assessment')+list(items.slice(0,3).map(row).join(''))+
+   group(fold('extraExams24','More assessments, journal & packs','Placement check, speaking journal and custom packs',
+    list(items.slice(3,5).map(row).join(''))+packActivities(),'book'));
+ }else{
+  body=list(categoryItems(cat).map(row).join(''));
+ }
+ return header(def[1],circle('openFind','Find','search'),'practiceHome')+'<div class="activities">'+body+'</div>';
+}
+function practice(){
+ if(practiceCat)return practiceCategoryView(practiceCat);
+ return '<h1>Practice</h1>'+
+  '<div class="searchPill">'+ic('search',20)+'<input type="search" id="findInput" aria-label="Find activities and settings" placeholder="Find an activity or setting" value="'+esc(findQuery)+'"></div>'+
+  '<div id="practiceBody">'+(findQuery.trim()?findMarkup(findQuery):practiceHomeBody())+'</div>';
+}
+function googleKeyButtons(){
+ return btn('googleKey',googleReady?'Replace Google key':'Add Google API key','btn','lock')+
+  (googleReady?'<div class="tools">'+btn('forgetGoogle','Remove key','soft')+'</div>':
+   btn('googleKeys','Get a key in Google AI Studio ↗','link'));
+}
+
+let liveTask={};
+function customData(raw){
+ if(!raw||typeof raw.title!=='string')return null;
+ const title=raw.title.trim().slice(0,180);
+ return title?{title,summary:raw.summary===true,first:raw.first===true}:null;
+}
+function taskPrompt(own,mode){
+ if(!own)return '';
+ const title=own.title;
+ if(mode==='debate')return title+(own.summary?' Summarise both sides, defend your position and answer an objection.':' Take a side, give evidence and respond to an objection.');
+ if(own.summary)return 'Summarise in your own words: '+title+'. Cover the main idea, key details and conclusion.';
+ return title;
+}
+function openTopic(){
+ const live=page==='live',t=live?liveTask:lesson;
+ const own=t.own;
+ sheet('My own topic',
+  '<label>Topic or title<input id="ownTitle" maxlength="180" placeholder="What I learnt from a podcast" value="'+esc(own?.title||'')+'"></label>'+
+  '<label>Passage or notes (optional)<textarea id="ownText" rows="5" maxlength="2200" placeholder="Paste up to 2,200 characters here">'+esc(own?t.text:'')+'</textarea></label>'+
+  '<label class="topicCheck"><input type="checkbox" id="ownSummary" '+(own?.summary?'checked':'')+'>I want to summarise'+(t.mode==='debate'?' both sides first':'')+'</label>'+
+  (live?'<label class="topicCheck"><input type="checkbox" id="ownFirst" '+(own?.first!==false?'checked':'')+'>I’ll speak first</label><small>Leave both fields blank to introduce the topic by voice.</small>':'')+
+  '<small>'+(live?'Google receives your topic and notes when you start. A report includes them only when you approve it.':'Read your notes before recording. They stay hidden while you speak. Optional AI feedback includes the notes.')+' Saved sessions and backups include this material.</small>',
+  btn('saveTopic','Use my topic','btn','tick')+btn('dismiss','Cancel','btn alt'));
+}
+function saveTopic(){
+ const live=page==='live',text=$('ownText').value.trim().slice(0,2200);
+ let title=$('ownTitle').value.trim().replace(/\s+/g,' ').slice(0,180);
+ if(!title&&text)title='My passage';
+ if(!title&&live&&$('ownFirst').checked)title='My spoken topic';
+ if(!title){toast('Add a topic or paste a passage.');return}
+ const own={title,summary:$('ownSummary').checked,first:live&&$('ownFirst').checked};
+ if(live){liveWord='';delete liveTask.resume;Object.assign(liveTask,{own,text})}
+ else {
+  lesson.own=own;lesson.text=text;lesson.prompt=taskPrompt(own,lesson.mode);
+  lesson.heading=own.summary?'Summary practice':'My own topic';
+  lesson.hint=own.summary?['Give the central idea first.','Paraphrase two important points.','Close with one takeaway.']:['Start with your view.','Give one example.','Wrap up your main point.'];
+ }
+ hide();render();
+}
+function topicTools(t,extra=''){
+ return '<div class="tools">'+btn('ownTopic',t.own?'Edit my topic':'My own topic','soft','book')+
+  (t.own?btn('clearTopic','Use a suggestion','soft','shuffle'):extra)+'</div>';
+}
+function sourceNotes(t){
+ return t.own&&t.text?'<details class="topicNotes"><summary>Read passage or notes</summary><p class="transcript">'+esc(t.text)+'</p></details>':'';
+}
+function pool23(kind=liveKind23,cat=liveCat23){
+ return ESL_ALL.filter(t=>t.kind===kind&&(!cat||t.category===cat));
+}
+function ensureLiveItem23(){
+ let t=eslTopicById(liveTopic23);
+ if(!t||t.kind!==liveKind23||(liveCat23&&t.category!==liveCat23)){
+  const list=pool23();
+  t=list[0]||ESL_TOPICS[0]||null;
+  liveTopic23=t?t.id:'';
+  liveQ23=0;
+ }
+ if(t&&(liveQ23<0||liveQ23>=t.questions.length))liveQ23=0;
+ return t;
+}
+function pickLive23(kind=liveKind23,cat=liveCat23,random=true,syncLevel=false){
+ liveKind23=kind==='grammar'?'grammar':'topic';
+ const cats=liveKind23==='grammar'?ESL_GRAMMAR_CATEGORIES:ESL_TOPIC_CATEGORIES;
+ liveCat23=cats.includes(cat)?cat:'';
+ const list=pool23(liveKind23,liveCat23);
+ if(!list.length){liveTopic23='';liveQ23=0;return null}
+ let next=list[0];
+ if(random){
+  const other=list.filter(t=>t.id!==liveTopic23),src=other.length?other:list;
+  next=src[Math.floor(Math.random()*src.length)];
+ }
+ liveTopic23=next.id;liveQ23=0;
+ if(syncLevel&&liveKind23==='grammar'&&C.levels.includes(next.level))liveLevel=next.level;
+ return next;
+}
+function activeEslTopic23(){
+ if(!liveTask.adaptive||liveTask.own||liveTask.check||liveTask.mock||liveTask.role||liveTask.episode)return null;
+ const t=ensureLiveItem23();
+ if(!t)return null;
+ const i=Math.max(0,Math.min(liveQ23,t.questions.length-1));
+ return {...t,startQ:i,questions:t.questions.slice(i).concat(t.questions.slice(0,i))};
+}
+function liveBrowserBody23(){
+ const cats=liveKind23==='grammar'?ESL_GRAMMAR_CATEGORIES:ESL_TOPIC_CATEGORIES;
+ const q=liveQuery23.trim().toLowerCase();
+ if(!q&&!liveBrowseCat23){
+  const allCount=pool23(liveKind23,'').length;
+  return '<div class="list liveBrowseList">'+
+   line('All categories',allCount+' topics','book','browseCat23','__all__')+
+   cats.map(c=>{
+    const items=pool23(liveKind23,c);
+    const qTotal=items.reduce((n,t)=>n+t.questions.length,0);
+    return line(c,items.length+' topics · '+qTotal+' questions','chat','browseCat23',c);
+   }).join('')+'</div>';
+ }
+ const list=pool23(liveKind23,q?'':(liveBrowseCat23==='__all__'?'':liveBrowseCat23)).filter(t=>
+  !q||(t.title+' '+t.category+' '+t.level+' '+t.questions.join(' ')).toLowerCase().includes(q));
+ const back=!q?btn('browseCat23','All categories','link','back',''):'';
+ return back+(list.length?'<div class="list liveBrowseList">'+list.map(t=>
+  line(t.title,t.level+' · '+t.category+' · '+t.questions.length+' questions',t.kind==='grammar'?'book':'chat','pickTopic23',t.id,
+   t.id===liveTopic23?pil('Selected'):ic('right',17))).join('')+'</div>':'<p>No matching topics found.</p>');
+}
+function renderLiveBrowser23(){
+ sheet('Choose a topic',
+  '<div class="segControl segTwo" role="tablist" aria-label="Library type">'+
+   '<button type="button" role="tab" aria-selected="'+(liveKind23==='topic')+'" data-a="browseKind23" data-v="topic">ESL Topics ('+ESL_TOPICS.length+')</button>'+
+   '<button type="button" role="tab" aria-selected="'+(liveKind23==='grammar')+'" data-a="browseKind23" data-v="grammar">Grammar ('+ESL_GRAMMAR.length+')</button></div>'+
+  '<div class="searchPill">'+ic('search',20)+'<input type="search" id="liveFind23" aria-label="Find a topic or question" placeholder="Search topic, category or question" value="'+esc(liveQuery23)+'"></div>'+
+  '<div id="liveBrowserBody23">'+liveBrowserBody23()+'</div>',
+  btn('dismiss','Close','btn alt'));
+}
+function openLiveBrowser23(){
+ liveBrowseCat23=liveCat23||'';liveQuery23='';
+ renderLiveBrowser23();
+}
+function startConversation(opts){
+ liveTask={adaptive:true,episode:opts.episode,role:opts.role||'',mock:!!opts.mock,form:formIndex(opts.form),check:!!opts.check,seconds:opts.seconds||0,slot:opts.slot??-1};hold=null;
+ if(opts.scene)liveTask.own=customData({title:opts.scene});
+ else{liveKind23=opts.kind==='grammar'?'grammar':'topic';liveCat23='';pickLive23(liveKind23,'',true)}
+ liveWord='';liveFrom=page==='report'?'progress':page;liveLevel=opts.level||state.level;shareCall=!opts.check&&state.sharing.google;
+ liveScene=Math.floor(Math.random()*C.scenes[state.goal].length);
+ go('live');
+}
+function soloPractice(){
+ const own=liveTask.own,esl=own?null:activeEslTopic23();
+ begin('conversation',{slot:liveTask.slot,seconds:liveTask.seconds||120,override:{
+   prompt:own?taskPrompt(own,'conversation'):esl?esl.title+'\n\nQuestion: '+esl.questions[0]:C.scenes[state.goal][liveScene],
+   heading:esl?(esl.kind==='grammar'?'Grammar role-play':esl.category):'Solo role-play',episode:liveTask.episode,own,text:liveTask.text||'',level:liveLevel,
+   esl23:esl?{id:esl.id,kind:esl.kind,title:esl.title,category:esl.category}:null
+ }});
+}
+
+function callOptionsFold24(){
+ const modeBlock=!liveTask.role&&state.prefs.style==='examiner'?'<small>Examiner feedback comes at the end. Use a Live check for level evidence.</small>':modePicker();
+ const summary=styleNames[styleKey(state.prefs.style)]+' · '+coaching[modeKey(state.coaching)].tab+(shareCall&&shareable()?' · Memory on':'');
+ return group(fold('liveMoreOptions','Call options',summary,
+  (liveTask.role?'':'<div class="liveOptions"><label>Practice goal<select id="liveGoal">'+Object.keys(C.scenes).map(g=>'<option '+(state.goal===g?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+
+   '<label>Level<select id="liveLevel">'+C.levels.map(level=>'<option '+(liveLevel===level?'selected':'')+'>'+level+'</option>').join('')+'</select></label></div>')+
+  partnerChoice()+modeBlock+memoryOption()+(!liveTask.check?livePreferences10():'')+
+  line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup'),'settings'));
+}
+function liveRolesSheet24(){
+ const roles=Object.entries(roleLab).filter(([id])=>!['listen','sound'].includes(id)&&!advancedRoles[id]);
+ const adv=Object.entries(advancedRoles);
+ sheet('Role-plays & stories',
+  section('Real-world role-plays')+list(roles.map(([id,[t,d]])=>line(t,d,'chat','roleLab',id)).join(''))+
+  section('Story practice')+list(stories10.map(([title,scenes],i)=>line(title,'Episode '+(journey10(i).step+1)+' of '+scenes.length,'chat','story10',i)).join(''))+
+  section('Advanced · C1–C2')+list(adv.map(([id,[t,d]])=>line(t,d,'chat','roleLab',id)).join('')),
+  btn('dismiss','Back to scenes','btn alt'));
+}
+function liveScreen(){
+ if(call){
+  if(!call.active)return header(liveTask.adaptive?'Conversation':'Live speaking')+'<div class="center liveWaiting"><div class="spin"></div><h2>Connecting to Gemini</h2><p>Allow microphone access if prompted.</p></div>'+btn('hangup','Cancel','btn alt');
+  const closing=call.closing;
+  return '<header>'+circle('hangup','End call now','close')+'<b>'+(liveTask.role==='sound'?'Pronunciation coach':call.lesson?.eslTopic?'Guided questions':'Live speaking')+'</b><span class="pill" id="callTime">00:00</span></header>'+
+   '<div class="sessionBody"><article class="liveStatus center"><div class="eyebrow">'+(closing?'Pronunciation recap':(liveTask.role==='sound'?esc(voiceTasks28[liveTask.focus28||0][0]):liveTask.mock?'Speaking mock':liveTask.check?'Live check':call.lesson?.eslTopic?(call.lesson.eslTopic.kind==='grammar'?'Grammar practice':'ESL conversation'):coaching[call.lesson.mode].tab)+' · '+esc(liveLevel))+'</div>'+
+   '<div id="liveIcon">'+ic('sound',38)+'</div><h2 id="callState" role="status"></h2><small id="micState"></small><small id="paceHint" hidden></small>'+
+   (closing?'':'<div id="liveMeter" aria-hidden="true">'+'<i></i>'.repeat(26)+'</div>')+'</article>'+
+   (liveTask.mock&&!closing?mockCard():'')+
+   (!liveTask.mock&&!closing&&liveTask.seconds?'<small id="liveAim" class="liveAim"></small>':'')+
+   '<div class="row liveHeading">'+eyebrow('Live captions')+'<small>'+esc(call.lesson?.eslTopic?.category||state.goal)+'</small></div>'+
+   (liveTask.role==='listen'&&!closing?btn('showListening',call.showText?'Hide partner captions':'Reveal partner captions','link'):'')+
+   '<div class="liveCaptions"><div class="card"><b>Gemini</b><p id="theirWords"></p></div>'+
+   '<div class="card"><b>You</b><p id="myWords"></p></div></div>'+
+   (!closing&&!liveTask.check?'<div class="liveHelp" role="group" aria-label="Ask your partner for help">'+
+     btn('clarify','Repeat slowly','soft','','slower')+
+     (call.lesson?.eslTopic?btn('clarify','Next question','soft','arrow','next'):liveTask.role==='sound'?btn('clarify','Model again','soft','sound','model'):btn('clarify','Rephrase','soft','','rephrase'))+'</div>':'')+'</div>'+
+   '<div class="sessionActions controls liveControls">'+(closing?btn('hangup','Skip to review','btn alt','arrow'):
+    '<button class="btn alt" data-a="mute" id="mute"></button>'+btn('finishCall','Finish &amp; review','btn','tick'))+'</div>';
+ }
+ if(liveTask.role==='sound')return voiceSetup28();
+ const own=liveTask.own,esl=own?null:activeEslTopic23();
+ return header(liveTask.adaptive?'Conversation':'Live speaking')+
+  '<div class="sessionBody">'+
+  (!own&&esl?'<div class="segControl segTwo" role="tablist" aria-label="Conversation mode">'+
+   '<button type="button" role="tab" aria-selected="'+(liveKind23==='topic')+'" data-a="liveKind23" data-v="topic">ESL Topics ('+ESL_TOPICS.length+')</button>'+
+   '<button type="button" role="tab" aria-selected="'+(liveKind23==='grammar')+'" data-a="liveKind23" data-v="grammar">Grammar ('+ESL_GRAMMAR.length+')</button></div>':'')+
+  '<article class="scene">'+
+  eyebrow(liveTask.mock?'Speaking mock · '+liveLevel:liveTask.check?'Live check · '+liveLevel:own?(own.summary?'Summarise':'Your topic'):esl?'Guided Q&amp;A · '+esc(esl.category)+' · '+esc(esl.level):liveTask.adaptive?'Two-way conversation':'Your scene')+
+  '<h1>'+esc(own?.title||esl?.title||C.scenes[state.goal][liveScene])+'</h1>'+
+  (esl?'<small>'+(esl.kind==='grammar'?'Grammar-only feedback at the end':'Review your answers at the end')+' · '+esl.questions.length+' questions</small><p class="quote">'+esc(esl.questions[0])+'</p>':'')+'</article>'+
+  (liveTask.mock?mockSetup():liveTask.check?checklist():liveTask.role?roleSetup():liveTask.episode?episodeSetup10():
+   topicTools(liveTask,esl?btn('browseLive23',liveCat23?esc(liveCat23):'Choose category','soft','book')+btn('nextScene','Shuffle','soft','shuffle'):btn('liveRoles24','Role-plays & stories','soft','chat')+btn('nextScene','Shuffle','soft','shuffle'))+
+   (esl?'<details class="card" id="liveQs23"><summary>Questions ('+esl.questions.length+') · Start #'+(esl.startQ+1)+'</summary><small>Tap any question to ask it first. Gemini asks one at a time.</small>'+
+    ensureLiveItem23().questions.map((q,qi)=>'<button type="button" class="liveQItem" data-a="pickQ23" data-v="'+qi+'" aria-pressed="'+(qi===esl.startQ)+'"><span>'+(qi+1)+'. '+esc(q)+'</span></button>').join('')+'</details>':'')+
+   sourceNotes(liveTask)+
+  (liveTask.adaptive?'<div class="adaptive"><p>'+(esl?'Gemini asks your topic questions one at a time in order and waits for your answer before moving on.':'Gemini adapts to what you say. Ask questions or take the lead.')+'</p>'+(liveTask.seconds?pil('Aim for '+short(liveTask.seconds)):'')+(esl?'':btn('solo','Record solo offline','link','mic'))+'</div>':'')+
+  (esl?'':callOptionsFold24()))+
+  tapeSwitch28()+
+  (liveTask.check||liveTask.mock?line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup'):'')+
+  '<small class="modelId">Google · '+esc(state.liveModel)+'</small>'+
+  '<small>Check your free quota before calling.</small></div>'+
+  '<div class="sessionActions">'+(googleReady?
+   '<small>Google receives your voice, '+(esl?'topic and question list':'topic, notes')+', goal and level. A temporary encrypted caption draft stays on this phone.'+(state.prefs.liveTape20?' Saving your microphone audio locally.':'')+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+'</small>'+
+   btn('startLive',liveTask.mock?'Start speaking mock':liveTask.check?'Start live check':liveTask.adaptive?'Start conversation':'Start live call','btn','mic')+
+   '<small>'+(own?.first?'You speak first. Gemini will listen.':'Gemini speaks first.')+'</small>':btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons())+'</div>';
+}
+function updateCall(connected=false){
+ if(!call?.active)return;
+ if(connected)render();
+ if(call.lesson?.mock&&!call.closing){
+  const remaining=mockTimes[call.part||0]-Math.floor((Date.now()-(call.partSince||call.since))/1000);
+  $('partTime').textContent=remaining>0?clock(remaining)+' suggested time left':'Wrap up when ready';
+ }
+ const elapsed=Math.floor(((call.finishedAt||call.reconnecting||Date.now())-call.since)/1000);
+ $('callTime').textContent=clock(elapsed);
+ if(!call.closing&&!liveTask.mock&&liveTask.seconds&&$('liveAim')){
+  $('liveAim').textContent=elapsed>=liveTask.seconds?'Time goal reached. Wrap up when ready.':clock(liveTask.seconds-elapsed)+' to your time goal';
+ }
+ if(!call.closing&&!liveTask.check){
+  const waiting=!call.captions.output||call.pendingTurn||call.speaking||Date.now()<call.helpAfter;
+  for(const button of $('app').querySelectorAll?.('[data-a="clarify"]')||[])button.disabled=waiting;
+ }
+ const label=turnState(call),hint=paceHint(call);
+ if($('callState').textContent!==label)$('callState').textContent=label;
+ const cue=$('paceHint');
+ if(cue){cue.hidden=!hint;if(cue.textContent!==hint)cue.textContent=hint}
+ if(call.reconnecting){
+  $('micState').textContent='Microphone paused · Attempt '+call.retries+' of 2';
+  for(const el of $('app').querySelectorAll?.('[data-a="mute"],[data-a="clarify"],[data-a="mockNext"]')||[])el.disabled=true;
+  return;
+ }
+ $('micState').textContent=(call.muted?'Mic off':call.lesson?.own?.first&&!call.turns.length?'Mic on · You start':'Mic on')+(call.endingSoon?' · Session ending soon':call.speaking&&!call.muted?' · Speak to interrupt':'');
+ $('liveIcon').className=call.speaking?'speaking':call.muted?'muted':label==='You’re speaking'?'learner':label==='Partner thinking…'?'thinking':'';
+ const mute=$('mute');
+ if(!call.closing&&mute.dataset.muted!==String(call.muted)){
+  mute.dataset.muted=String(call.muted);
+  mute.innerHTML=ic('mic',19)+(call.muted?'Unmute':'Mute');
+ }
+ for(const [id,value] of [['theirWords',liveTask.role==='listen'&&!call.showText&&!call.closing?'Listen for the main idea.':call.captions.output||'Waiting for Gemini…'],['myWords',call.captions.input||'Your words will appear here.']]){
+  const el=$(id);
+  if(el.textContent!==value){el.textContent=value;el.scrollTop=el.scrollHeight}
+ }
+}
+function updateMicLevel(level,reset=false){
+ const meter=$('liveMeter');
+ if(!meter||!meter.children.length)return;
+ if(reset){
+  for(const bar of meter.children)bar.style.height='3px';
+  return;
+ }
+ const bar=meter.firstElementChild;
+ bar.style.height=(3+Math.round(22*Math.sqrt(level)))+'px';
+ meter.appendChild(bar);
+}
+function startLive(test,model=state.liveModel,prompt='',sample=''){
+ if(!googleReady||call||(!test&&page!=='live'))return;
+ if(!test&&!requestAllowed8(true))return;
+ if(!test&&recoveredDraft){showRecovery();return}
+ if(!test&&liveTask.mock)liveTask.repeat=seePaper('speaking',liveLevel,liveTask.form);
+ clearSound();
+ const esl=test||liveTask.own||liveTask.check||liveTask.mock||liveTask.role||liveTask.episode?null:activeEslTopic23();
+ call=new GeminiLive({test,model,command:send,
+  lesson:test?null:{coaching10:liveTask.check||!state.studio.enabled?'':state.studio.prompt,prefs:state.prefs,word:liveWord,memory:!esl&&!liveTask.check&&shareCall&&shareable()?conciseMemory(profile(),false):'',mode:liveTask.role==='sound'?'instant':esl||liveTask.check||liveTask.role||state.prefs.style==='examiner'?'end':state.coaching,level:liveLevel,goal:state.goal,...liveTask,eslTopic:esl,scene:liveTask.own?.title||esl?.title||C.scenes[state.goal][liveScene]},
+  update:updateCall,onLevel:updateMicLevel,ended:(message,session)=>{
+   call=null;shareCall=false;shareReport=false;
+   if(test&&(prompt||sample)){
+     if(session.answer?.trim())pickerDone('modelAnswer',{model,answer:session.answer.trim()});
+     else pickerDone('error',message||'Test cancelled.');
+     return;
+    }
+   if(test){hide();if(message?.includes('Live connected')){testedLive=model;if(!state.prefs.testedGoogle)savePreferences({testedGoogle:true});render(false)}}
+   else{
+    let captured=closeConversation(session);
+    if(!captured)captured=recoverTape20(session);
+    if(!captured&&session.draftId&&session.lesson?.prefs?.liveTape20)send('delete',{id:session.draftId});
+    if(!captured&&session.active&&!message)message='No learner captions to review.';
+    render();
+   }
+   if(message&&connectionAdvice22(message)){
+    feel('warn');
+    sheet(session.active?'Call ended':'Couldn’t connect',issue22(message),btn('dismiss',page==='report'?'Review session':'Back','btn')+(page==='live'?btn('type28','Type instead','link'):''));
+   }else if(message&&!test&&page==='live')recordingFailure28(message);
+   else if(message)toast(message);
+  }});
+ call.testPrompt=prompt;
+ if(test&&sample){call.dictation=true;call.captionSample=sample}
+ if(test)sheet('Testing Gemini Live','<p>Testing '+esc(model)+'. Your microphone stays off.</p>',btn('hangup','Cancel','btn alt'));
+ else render();
+ call.start();
+}
+function setup(){
+ if(target21(lesson.phone21))return soundSetup21(lesson);
+ const l=lesson,m=C.modes[l.mode],assessment=['placement','check','monthly'].includes(l.mode);
+ const times=[...new Set([1,3,5,10,l.seconds/60])].sort((a,b)=>a-b);
+ return header(l.video21?l.heading:m[0])+`<div class="sessionBody"><div class="intro">${eyebrow(esc(l.heading)+' &nbsp; / &nbsp; '+(l.mode==='placement'?'A1 – C2':l.mode==='check'?'No hints':l.level))}
+ <h1 class="prompt">${esc(l.prompt)}</h1>
+ ${l.text&&!l.own?`<div class="quote">${l.mode==='retell'&&!showText?'Listen before you look at the story.':esc(l.text)}</div>`:''}
+ <div class="tools">${btn('hear',l.text&&['retell','shadow'].includes(l.mode)?'Listen':'Read aloud','soft','sound')}
+ ${l.mode==='topic'&&!l.own&&!l.video21?btn('reroll','Shuffle','soft','shuffle')+(recordingAI()?btn('topicAI','AI topic','soft','bolt'):''):l.mode==='retell'?btn('reveal',showText?'Hide story':'Show story','soft','book'):''}</div></div>`+
+ (['topic','debate'].includes(l.mode)&&!l.video21?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
+ videoLink21(l)+(l.localClip?clipControls8(l):'')+
+ (l.unit&&Murphy[l.unit-1]?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(Murphy[l.unit-1].title)+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
+ (!l.video21&&(l.mode==='topic'||l.mode==='debate')?`<div class="option" ${l.mode==='topic'&&!l.own?'':'hidden'}><label for="theme">Topic</label><select id="theme">${['',...C.themes].map(t=>`<option ${theme===t?'selected':''} value="${esc(t)}">${t||'All topics'}</option>`).join('')}</select></div>
+ ${section('Speaking time')}<div class="choices">${times.map(n=>btn('duration',n+' min','choice '+(n*60===l.seconds?'selected':''),'',n)).join('')}</div>
+ <button class="switchline" role="switch" aria-checked="${!!l.prep}" data-a="prep">30 seconds to prepare<span class="switch ${l.prep?'yes':''}"></span></button>`:
+ `<div class="note">${ic('clock')}<div><b>Up to ${short(l.seconds)}</b><p>${l.mode==='monthly'?'Use the same story each month. Tap Follow-up question after one minute.':assessment?'Answer in your own words, then tap Follow-up question.':l.mode==='conversation'?'Record your side of the exchange and listen back.':guidedFix22(l)?'Use captions to compare the wording, or listen back.':esc(C.suggest(learningState()).tip)}</p></div></div>`)+
+ captionChoice20(l)+(assessment||target21(l.phone21)?'':btn('type28','Type instead','link','book'))+`</div><div class="sessionActions">${btn('start',l.prep?'Start preparation':'Start recording','btn','mic')}<small>${cloudChoice20?.lesson===l?'Gemini Live captions · This take only':device20()?'On-device captions · Check after recording':'Listen back or add a transcript afterwards'}</small></div>`
+}
+function recordScreen(){
+ let l=lesson;
+ return `<header>${circle('abort','End session','close')}${pil(preparing?'Get ready':paused?'Paused':'Recording')}<span class="stub"></span></header><div class="sessionBody"><div class="center recording">
+ ${eyebrow(esc(C.modes[l.mode][0])+' &nbsp; / &nbsp; '+short(l.seconds))}
+ <h2>${esc(l.responded?l.question:l.prompt)}</h2>${preparing&&l.own&&l.text?'<p class="prepNotes">'+esc(l.text)+'</p>':''}${l.text&&!l.own&&(!['retell','review'].includes(l.mode)||guidedFix22(l))?`<p>${esc(l.text)}</p>`:''}
+ <div id="time">${clock(preparing?prepLeft:l.seconds-(met?.seconds||0))}</div>
+ <small>${preparing?'Preparation time':paused?'Tap resume when ready':'Time remaining'}</small>
+ <div id="waveform">${Array.from({length:36},()=>'<i></i>').join('')}</div>
+ ${target21(l.phone21)?'':recordCaption20()}
+ ${l.hint.slice(0,visibleHints).map(a=>`<p class="hint">${esc(a)}</p>`).join('')}
+ ${l.question&&!l.responded&&!preparing?btn('followCheck','Follow-up question','soft','chat'):''}
+ ${visibleHints<l.hint.length?btn('hint','Give me a hint','soft','bolt'):''}</div>
+ </div><div class="sessionActions controls">${preparing?btn('record','Start speaking now','btn','mic'):btn('pause',paused?'Resume':'Pause','btn alt',paused?'play':'pause')+btn('finish',closing20?'Saving…':'Finish','btn','stop')}</div>`;
+}
+
+const box=(body,extra='')=>`<div class="card ${extra}">${body}</div>`;
+const metric=(v,label)=>`<div><strong>${v}</strong><small>${label}</small></div>`;
+const metrics=rows=>`<div class="metrics">${rows.map(x=>metric(...x)).join('')}</div>`;
+const canPlay=r=>r&&r.audio&&D.exists(r.id);
+const playBtn=(r,title='Play answer')=>btn('play',playing===r.id?'Stop audio':title,'soft',playing===r.id?'stop':'play',r.id);
+const dataLine=(key,v)=>`<div class="data"><span>${esc(key)}</span><b>${esc(v)}</b></div>`;
+function skills(r,previous){
+ if(r.mode==='live'&&!Object.values(r.ai.levels).some(Boolean))return box('<b>More conversation needed</b><p>Give a longer answer with an example to get language estimates. Voice qualities are assessed separately by Gemini.</p>');
+ return box(Object.entries(C.skills).filter(([k])=>r.ai?.grammarOnly?k==='accuracy':(r.mode!=='live'||r.audioReview23||!['clarity','fluency'].includes(k))).map(([k,name])=>{
+    let a=r.ai.levels[k],p=previous?.ai?.levels[k];
+    return `<div class="skill"><div class="row"><b>${name}</b><span>${p?'Last '+p+' &nbsp;·&nbsp; ':''}<b>${a||'Not assessed'}</b></span></div><div class="segments">${C.levels.map((l,i)=>`<i class="${i<=C.levels.indexOf(a)?'filled':''}"></i>`).join('')}</div></div>`
+ }).join('')+'<small>Estimates for this sample. Missing skills need more evidence.</small>');
+}
+function coachingFeedback(r,prev,detailsOnly=false){
+ const a=r.ai,est=C.estimate(r);
+ let feedback='';
+ if(a){
+   if(!a.usable)feedback=box('<b>More speech needed</b><p>'+esc(a.focus)+'</p>');
+   else{
+    let sameGoal=state.level===est&&state.setup;
+    const intro=detailsOnly?'':quickReview22(r);
+    feedback=improve22(r)+evidencePanel(r)+practicePlan(r);
+    if(isFeedback(r)&&r.note)feedback+=soundSummary(r);
+    if(est&&r.mode==='placement')feedback+=box(`<b>Estimated starting point · ${est}</b><p>${esc(C.aims[C.levels.indexOf(est)])}</p>${sameGoal?pil('Current level'):btn('useLevel','Set my level to '+est,'btn alt')}`);
+    if(r.mode==='check')feedback+=box(`<b>Level check</b><p>${C.assess(r).passed?'This sample meets the next-level targets.':esc(C.assess(r).issues.join(' '))}</p>${btn('progress','See level progress','link')}`);
+    if(r.mode!=='live'&&a.follow)feedback+=box(`<b>Your coach asks</b><p>${esc(a.follow)}</p><div class="tools">${btn('read','Listen','soft','sound','follow')}${btn('reply','Reply','soft','mic')}</div>`);
+    feedback+=studyPanel(r,prev);
+    if(!detailsOnly)feedback=intro+more22('analysis22','Detailed feedback',feedback);
+   }
+   if(!a.usable&&r.mode!=='live'&&a.transcript)feedback+=`<details><summary>Full transcript</summary><p class="transcript">${esc(a.transcript)}</p></details>`;
+ }
+ return feedback;
+}
+function report(){
+ const saved=previousAudio22();
+ if(saved)return retryNotice22(saved);
+ if(typed28(item))return typedReport28(item);
+ if(isFeedback(item))return importedReport(item);
+ if(target21(item.phone21))return soundResult21(item);
+ if(item.ai?.usable&&!isFeedback(item))return report22(item,state.log.find(q=>q.id!==item.id&&q.time<item.time&&q.mode===item.mode&&q.ai?.usable));
+ if(item.mode==='live'&&item.role==='sound')return voiceReport28(item);
+ if(item.mode==='live')return liveReport(item);
+ let r=item,a=r.ai,prev=state.log.filter(q=>q.time<r.time&&q.ai?.usable).find(q=>q.mode===r.mode)||state.log.find(q=>q.time<r.time&&!isFeedback(q)&&q.ai?.usable);
+ let baseline=state.log.find(q=>q.id===r.parent),est=C.estimate(r),alive=canPlay(r);
+ let stat=a&&a.usable&&a.transcript?C.stats(a,r.seconds):null;
+ let feedback=coachingFeedback(r,prev);
+ const audioCoachMode=['topic','shadow'].includes(r.mode);
+ if((!a||!a.usable&&audioCoachMode)&&alive&&r.mode!=='monthly'){
+  if(audioCoachMode){
+   const desc=r.voice<3?'The recording has very little detected speech. Check your microphone or try a quieter room.':
+    googleReady?(r.mode==='shadow'?'Send your audio and target sentence to Gemini to check every word, stress, rhythm and sounds.':'Send your audio to Gemini to check fluency, clarity, accuracy, range, coherence, pronunciation and grammar.'):
+    recordingAI()?'Get a transcript, corrections, useful phrases and a follow-up question.':
+    state.allowCredits?'Connect your OpenRouter key for a transcript and coaching.':'Add your Google API key to send your audio directly for full coaching.';
+   const action=googleReady?btn('sendGoogleAudio',!a?(r.mode==='shadow'?'Check pronunciation with audio':'Check all skills with audio'):'Try audio feedback again','btn','sound'):
+    recordingAI()?btn('send','Review & send','btn','sound'):
+    state.allowCredits?btn('connect','Connect my key','btn','lock'):
+    btn('googleKey','Add Google API key','btn','lock');
+   if(!a)feedback=box(`<b>${r.mode==='shadow'?'Pronunciation coach (Audio)':'Full audio feedback'}</b><p>${desc}</p>${action}`);
+   else feedback+=box(`<b>Try audio feedback again</b><p>${desc}</p>${action}`);
+  }else if(!a&&state.allowCredits){
+   feedback=box(`<b>Personal feedback</b><p>${r.voice<3?'The recording has very little detected speech. Check your microphone or try a quieter room.':recordingAI()?'Get a transcript, corrections, useful phrases and a follow-up question.':state.allowCredits?'Connect your OpenRouter key for a transcript and coaching.':'Listen back and try again. Optional paid audio analysis is off in Settings.'}</p>${recordingAI()?btn('send','Review & send','btn','sound'):state.allowCredits?btn('connect','Connect my key','btn','lock'):''}`);
+  }
+ }
+ if(r.mode!=='monthly'&&!r.soundKey&&!r.repair&&(!a||!a.usable)){
+    let ratio=r.voice/Math.max(1,r.seconds);
+    feedback+=box(`<b>Try this on your next take</b><p>${ratio<.2?'Move closer to the microphone. Speak for three short sentences and play them back.':r.pauses>r.seconds/12?'Plan the next point before starting. Connect two sentences with “because” or “so”.':esc(C.advice[C.suggest(learningState()).weak])}</p>${btn('reply','Take a follow-up question','link')}`);
+ }
+ let old=baseline||state.log.find(q=>q.time<r.time&&q.mode===r.mode);
+ if(r.mode==='placement'&&!est)feedback+=box('<b>Choose your starting level</b><p>Play back your answer. Pick the description you can manage without help. A longer recording with AI feedback can give you an estimate.</p>'+btn('chooseLevel','Compare all six levels','btn alt'));
+ let comparison=old&&r.mode!=='monthly'&&!r.soundKey?section(baseline?'Compare attempts':'Previous session in this mode')+box(dataLine('Recorded time',clock(old.seconds)+' → '+clock(r.seconds))+dataLine('Estimated speech',clock(old.voice)+' → '+clock(r.voice))+dataLine('Pauses of 2s or longer',old.pauses+' → '+r.pauses)+(canPlay(old)?playBtn(old,'Play earlier take'):'')):'';
+ return header('Session report',btn('done','Done','link'))+eyebrow(esc(C.modes[r.mode][0])+' &nbsp; / &nbsp; '+fmt(r.time))+`<h2 class="reportTitle">${esc(r.prompt)}</h2>`+
+ metrics([[clock(r.seconds),'Recorded'],[clock(r.voice),'Speech ≈'],[r.pauses,'Long pauses']])+
+ (stat?metrics([[stat.words,'Words'],[stat.pace,'Words/min'],[stat.fillers,'Um / uh']]):'')+
+ '<small>Noise can affect speech and pause estimates.</small>'+sourceNotes(r)+
+ repeatResult22(r)+(alive?playback20(r):guidedFix22(r)?'':btn('retry','Try again','soft','refresh'))+recordingReview20(r)+audioFallback28(r)+
+  videoLink21(r)+episodeReport10(r)+checkWarning(r)+fluencyCard(r)+compareSound(r)+listenReview(r)+(r.mode==='monthly'?monthlyResult(r):attemptGrade(r)+nextStep(r))+(a?.usable?'':grammarCard(r))+feedback+(a&&!a.usable&&speech20(r)&&!r.flagged?more22('reviewAgain','Re-evaluate session','<p>Compare a temporary second opinion. Your saved report and grades stay unchanged.</p>'+reportControls()):'')+comparison+
+ takeMenu20(r)+btn('done','Finish review','btn')+(a?flagControl8(r):'')+btn('remove','Delete this session','link negative');
+}
+function historyRow(r){
+ if(typed28(r))return line('Text practice',fmt(r.time)+' · '+(r.ai?.usable?'Feedback ready':'Saved answer'),'book','history',r.id);
+ if(isFeedback(r))return line(r.prompt,fmt(r.time)+' · Gemini · '+(r.ai?'Imported feedback':'Imported note'),'chat','history',r.id);
+ if(r.mode==='live'&&(r.role==='sound'||r.esl23))return line(r.prompt,fmt(r.time)+' · '+(r.role==='sound'?'Pronunciation coach':r.esl23.kind==='grammar'?'Grammar coach':'ESL discussion'),r.role==='sound'?'sound':'chat','history',r.id);
+ if(r.mode==='live')return line((r.mock?'Speaking mock · ':r.adaptive?'Conversation · ':'Live · ')+(r.own?.title||r.goal),fmt(r.time)+' · '+clock(r.seconds)+' · '+(r.ai?'Report ready':'Saved captions'),'sound','history',r.id,ic('right',17));
+ return line(C.modes[r.mode][0],fmt(r.time)+' · '+clock(r.seconds)+' · '+r.prompt,C.modes[r.mode][2],'history',r.id,ic('right',17))}
+function levelActions(passed){
+ if(!state.setup)return btn('chooseLevel','Set practice level','btn alt','flag');
+ const advance=state.level!=='C2'&&passed>=C.required;
+ const choose=advance?btn('advance','Move to '+next(),'btn','arrow'):
+  googleReady?btn('checkLive','Try live check','btn alt','mic'):'';
+ return choose+(recordingAI()&&state.level!=='C2'?btn('mode','Recorded level check','link','flag','check'):'')+
+  btn('stretch','Try a speaking challenge',choose?'link':'btn alt','mic');
+}
+function progress(){
+ const now=Date.now(),log=state.log.filter(r=>!filter||C.dayNo(now)-C.dayNo(r.time)<filter);
+ const sessions=log.filter(r=>!isFeedback(r)&&!typed28(r));
+ const duration=r=>r.mode==='live'?r.seconds:r.voice;
+ const total=sessions.reduce((n,r)=>n+duration(r),0),days=new Set(sessions.map(x=>C.dateKey(x.time))).size;
+ const errors=C.errors(learningState()),learnerProfile=profile();
+ learnerProfile.route=curriculum(learnerProfile);
+ const last=sessions.find(x=>x.ai?.usable),past=sessions.filter(x=>x.ai?.usable)[1],pass=C.passes(learningState()),focus=C.suggest(learningState());
+ const count=filter===7?7:filter===30?6:Math.min(8,Math.max(1,Math.ceil((1+C.dayNo(now)-C.dayNo(sessions[sessions.length-1]?.time||now))/7)));
+ const size=filter===7?1:filter===30?5:Math.max(7,Math.ceil((C.dayNo(now)-C.dayNo(sessions[sessions.length-1]?.time||now)+1)/count));
+ const bins=Array.from({length:count},(_,i)=>{let offset=(count-i-1)*size;return sessions.filter(r=>{let d=C.dayNo(now)-C.dayNo(r.time);return d>=offset&&d<offset+size}).reduce((a,r)=>a+duration(r),0)});
+ const peak=Math.max(...bins,1);
+ const graph=`<div class="graph">${bins.map((v,i)=>`<div><small>${v?Math.round(v/6)/10:'·'}</small><div class="bar"><i style="height:${100*v/peak}%"></i></div><small>${new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})}</small></div>`).join('')}</div>`;
+ const learner=state.setup?state.level:'Choose a level';
+ const checks=state.level!=='C2'&&(googleReady||recordingAI()||pass.length>0);
+ const segs=[['overview','Overview'],['mistakes','Mistakes and words'],['history','History']].map(([k,label])=>
+  '<button data-a="progressSeg" data-v="'+k+'" aria-pressed="'+(progressTab===k)+'">'+label+'</button>').join('');
+ const top='<div class="row"><h1>Progress</h1>'+circle('openFind','Find','search')+'</div>'+
+  '<div class="segControl" role="group" aria-label="Progress sections">'+segs+'</div>';
+ if(progressTab==='mistakes'){
+  const dueRows=errors.slice(0,5).map((x,i)=>line(x.tag,(x.mastered?'Mastered':x.wins+' / 3')+' · '+(x.due<=C.dayNo(now)?'Due now':'Review in '+(x.due-C.dayNo(now))+'d')+' · '+x.better,'refresh','notebook',i)).join('');
+  return top+'<div class="panes"><div class="pane">'+
+   (errors.length?section('Mistake notebook',pil(errors.filter(x=>x.mastered).length+'/'+errors.length))+list(dueRows)+(errors.length>5?btn('tutor','See all in Tutor memory','link','target'):''):
+    '<div class="emptyState"><span class="bubble">'+ic('refresh')+'</span><b>No saved mistakes yet</b><small>Complete a speaking review to track grammar fixes here.</small></div>')+
+   repetitionCard22(state.log)+'</div><div class="pane">'+section('Words and grammar')+
+   group(line('Vocabulary bank',learnerProfile.due.length?learnerProfile.due.length+' due for review':'Recall words from your reports','book','bank22')+
+    bookRow()+line('Tutor memory','Goals, history and sharing','target','tutor')+learningRoute(learnerProfile)+learnerCard(learnerProfile))+'</div></div>';
+ }
+ if(progressTab==='history'){
+  return top+'<div class="panes"><div class="pane">'+accessDay20()+
+   group(line('Practice exams','Take a mock or review results','flag','exams')+feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile))+'</div><div class="pane">'+
+   '<div id="sessionHistory">'+section('Session history',pil(log.length))+
+   (log.length?list(log.slice(0,historySize).map(historyRow).join(''))+(log.length>historySize?btn('moreHistory','Show more sessions','btn alt'):''):box('No sessions in this period.'))+'</div></div></div>';
+ }
+ return top+'<div class="panes"><div class="pane"><div class="filters" role="group" aria-label="Progress period">'+
+  [7,30,0].map(n=>btn('filter',n?n+' days':'All time','choice '+(filter===n?'selected':''),'',n)).join('')+'</div>'+
+  metrics([[sessions.length,'Sessions'],[short(total),'Practice'],[days,'Active days']])+
+  weeklyGrammar()+box(`<b>Practice minutes</b>${graph}<small>${size===1?'Live call time and estimated recorded speech.':'Each bar covers '+size+' days ending on the date shown.'}</small>`)+
+  '</div><div class="pane">'+section('Learning')+
+  group(weekCard(learnerProfile)+fold('nextLevel','Your next level',state.setup?state.level==='C2'?'C2 · Refine your speaking':state.level+' → '+next():'Choose a starting point',
+   btn('chooseLevel','Change practice level','link')+
+   box(`<div class="row"><h2>${learner} ${state.setup&&state.level!=='C2'?'→ '+next():''}</h2>${pil(checks?pass.length+' / '+C.required+' checks':state.level==='C2'?'Refine':'Self-review')}</div><p>${esc(state.setup?C.aims[C.levels.indexOf(next())]:'Pick the description that fits your speaking today.')}</p>
+   <small>${state.level==='C2'?'Practise nuance in unfamiliar situations.':!checks?'Listen back to a challenge. When you can do it comfortably, tap Change to update your practice level. No AI report needed.':'Meet all six targets in the latest three complete independent checks on different tasks and days. Choose a live check or an assessed recording. AI levels are practice estimates.'}</small>
+   ${levelActions(pass.length)}`)+
+   box(`<b>${C.skills[focus.weak]}</b><p>${esc(focus.tip)}</p>${btn('mode','Start a drill','link','arrow',focus.mode)}`),'flag')+
+   monthlyCard()+levelPath(learnerProfile)+
+   (sessions.length?fold('reviewStats','Practice review',last?'Feedback and skill estimates':'Activity and reports',periodSummary(sessions)+(last?section('Latest skill estimates')+skills(last,past):''),'chart'):''))+'</div></div>';
+}
+function settings(){
+ const adv=!!state.prefs.advanced;
+ const ver='<p class="center version">Cadence Live · Android · 28.0</p>';
+ if(settingsGroup){
+  const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
+  const groups={
+   learning:['Learning',group(fold('dailyTime','Daily lesson',state.prefs.minutes+' minutes',lessonLength(),'clock')+
+    fold('preferences','Level and goal',(state.setup?state.level:'Set level')+' · '+state.goal,
+     box('<div class="row"><b>Current level</b>'+btn('chooseLevel',state.setup?state.level:'Set level','link','right')+'</div><div class="choices goals">'+options+'</div>'),'flag')+
+    options10()+line('Tutor memory','Goals, history and sharing','target','tutor'))],
+   voice:['Voice and feedback',group(line('Voice and pace',styleNames[styleKey(state.prefs.style)]+' · '+partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
+    fold('pronunciation','Pronunciation coach',coaching[state.coaching].name,modePicker(),'sound'))],
+   connections:['Connections',group(fold('googleSettings','Google AI Studio',(googleReady?'Key added':'No key')+' · Voice and reports',
+    '<p>Check billing and quota before testing.</p>'+
+    btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons()+modelPanel('live')+modelPanel('google')+
+    fold('googleExtraModels','More Google models','Captions and saved recording overrides',modelPanel('captions')+modelPanel('transcription'),'mic'),'mic')+
+    fold('nvidiaSettings','NVIDIA',(nvidiaReady?'Key added':'No key')+' · Text reports',
+    '<p>Text feedback after your approval. '+(state.nvidiaModel===NV_MODEL?'Nemotron 3 Ultra is selected.':'')+'</p>'+
+    btn('nvidiaKey',nvidiaReady?'Replace NVIDIA key':'Add NVIDIA key','btn','lock')+
+    (nvidiaReady?btn('forgetNvidia','Remove key','link'):btn('nvidiaKeys','Get an NVIDIA developer key ↗','link'))+modelPanel('nvidia'),'chat'))],
+   sound:['Sound and look',group(cueSettings()+appearanceControl())],
+   data:['Data and backup',group(line('Privacy and data','Storage, recovery and deletion','lock','data8')+
+    fold('audioOptions','Keep recordings',state.saveAudio&&state.prefs.liveTape20?'Recorded practice and Live':state.saveAudio?'Recorded practice':state.prefs.liveTape20?'Live voice only':'Off',audioOptions20(),'mic')+
+    automaticCard()+
+    fold('manualBackup','Back up and restore','Encrypted files or JSON',
+     '<p>Save your progress locally or to a cloud drive. Only the audio backup includes your kept recordings. API keys and original videos stay out of all backups.</p>'+
+     btn('withVoices21','Back up with audio','btn','lock')+btn('protectedExport','Encrypted text backup','btn alt','lock')+btn('import','Restore from backup','btn alt')+btn('verify10','Verify a backup','link','tick')+
+     '<small>Keep the passphrase separately. Restore accepts protected files and older JSON exports.</small>'+btn('plainWarning','Export plain JSON instead','link'),'lock')+
+    fold('resetOptions','Reset Cadence','Clear data from this phone',btn('reset','Clear all local data','link negative'),'refresh'))],
+   'advanced-reports':['Text reports and fallbacks',group(fold('reportDefaults','Text reports',providerName(state.reportProvider)+' · Default provider',reportControls(true),'book',true))],
+   'advanced-providers':['OpenRouter',group(fold('backupSettings','OpenRouter',(ready?'Key added':'No key')+(state.allowCredits?' · Paid requests enabled':' · Optional backup'),
+    '<p>Choose OpenRouter Free for a live transcript, or add it as a fallback in Text reports.</p>'+
+    btn('connect',ready?'Replace key':'Add API key','btn alt','lock')+
+    '<div class="tools">'+(ready?btn('test','Test key','soft')+btn('forget','Remove key','soft'):btn('keys','Get an OpenRouter key ↗','link'))+'</div>'+
+    '<button role="switch" aria-checked="'+state.allowCredits+'" class="switchline" data-a="credits">Allow paid recording feedback &amp; AI topics<span class="switch '+(state.allowCredits?'yes':'')+'"></span></button>'+
+    '<small>Off by default. Applies only to recorded practice. Audio requests may use credits.</small>'+
+    (state.allowCredits?'<label for="model">Audio model ID</label><input id="model" value="'+esc(state.model)+'" autocomplete="off" autocapitalize="none" spellcheck="false">'+btn('saveModel','Save model','link')+btn('resetModel','Use default','link')+'<small>Requires audio input and the Responses API.</small>':''),'refresh'))],
+   'advanced-usage':['AI usage limits',group(usagePanel())],
+   'advanced-checks':['Connection and device checks',group(diagnostics10())]
+  };
+  const [title,content]=groups[settingsGroup]||groups.learning;
+  return header(title,circle('openFind','Find','search'),'settingsHome')+content+ver;
+ }
+ return '<div class="row"><h1>Settings</h1>'+circle('openFind','Find','search')+'</div>'+
+  list(line('Learning','Daily time, level and goals','clock','settingsCat','learning')+
+   line('Voice and feedback','Partner voice and corrections','sound','settingsCat','voice')+
+   line('Connections',(googleReady?'Google key added':'Add Google key')+' · '+(nvidiaReady?'NVIDIA added':'NVIDIA'),'mic','settingsCat','connections')+
+   line('Sound and look','Sounds, haptics and colours','palette','settingsCat','sound')+
+   line('Data and backup','Storage, backups and reset','lock','settingsCat','data'))+
+  section('Options')+
+  group('<button class="switchline" role="switch" aria-checked="'+adv+'" data-a="toggleAdvanced"><span class="grow"><b>Advanced</b><small>Extra providers, fallbacks and checks</small></span><span class="switch '+(adv?'yes':'')+'"></span></button>')+
+  (adv?section('Advanced')+list(line('Text reports and fallbacks',providerName(state.reportProvider)+(state.reportFallbacks.length?' · '+state.reportFallbacks.length+' fallbacks':''),'book','settingsCat','advanced-reports')+
+   line('OpenRouter','Backup transcript and audio key','chat','settingsCat','advanced-providers')+
+   line('AI usage limits','Daily and monthly caps','flag','settingsCat','advanced-usage')+
+   line('Connection and device checks','Microphone, storage and model tests','bolt','settingsCat','advanced-checks')):'')+
+  ver;
+}
+function render(top=true,restoreTab=false){
+ const app=$('app'),same=app.dataset.page===page;
+ if(!same)rememberTab(app);
+ const expanded=same?Array.from(app.querySelectorAll?.('details[id]')||[],d=>[d.id,d.open]):[];
+ const scroll=same&&!top?app.querySelector?.('.sessionBody')?.scrollTop:0;
+ let screen={lab21:soundLab21,journal20:journalScreen20,exams:examScreen,home,tutor,practice,progress,settings,setup,live:liveScreen,record:recordScreen,report}[page];
+ app.innerHTML=screen();
+ app.dataset.page=page;
+ for(const [id,open] of expanded)if($(id))$(id).open=open;
+ const body=app.querySelector?.('.sessionBody');
+ const tabs=destinations;
+ let full=!tabs.some(t=>t[0]===page);
+ $('nav').hidden=full;
+ $('nav').innerHTML=full?'':tabs.map(t=>btn('go',ic(t[2],23)+'<span>'+t[1]+'</span>','navbtn '+(page===t[0]?'active':''),'',t[0])).join('');
+ app.className=full?(body?'full session':'full'):'';
+ $('nav').querySelector?.('.active')?.setAttribute('aria-current','page');
+ if(body&&scroll)body.scrollTop=scroll;
+ if(top)window.scrollTo(0,0);
+ if(restoreTab)showTabPosition(page);
+ for(const b of app.querySelectorAll?.('button.choice,button.level')||[])if(b.parentElement?.querySelector('button.selected,button.chosen'))b.setAttribute('aria-pressed',String(b.classList.contains('selected')||b.classList.contains('chosen')));
+ if(top)receiveSharedFeedback();
+}
+function clearSound(){send('silence');playing=''}
+function leaveReport(keepId=''){
+ if(page!=='report')return;
+ if(item?.keep&&item.audio&&state.log.includes(item))send('protect20',{id:item.id});
+ let changed=false;
+ for(let r of state.log)if(r.audio&&!r.keep&&r.id!==keepId){send('delete',{id:r.id});r.audio=false;changed=true}
+ if(changed)persist();
+}
+function go(p,keep='',restoreTab=false){
+ if(page==='report'&&p!=='report')fromDay20=false;
+ if(page==='setup'&&p!=='record')cloudChoice20=null;
+ if(page==='setup'&&lesson?.localClip&&p!=='setup')send('forgetClip');
+ hide();clearSound();leaveReport(keep);
+ if(page==='report'&&p!=='report'&&item!==unsavedReport)item=null;
+ if(page==='report'||p==='progress')compactHistory();
+ if(!restoreTab){if(p==='practice')practiceCat='';if(p==='progress')progressTab='overview';if(p==='settings')settingsGroup='';}
+ page=p;render(true,restoreTab)
+}
+function begin(mode,opts={}){
+ if(mode==='review'&&opts.error)opts={...opts,override:{...correctionTask(opts.error),...opts.override}};
+ if(mode==='conversation'&&!opts.override){startConversation(opts);return}
+ if(!state.setup&&mode!=='placement'&&mode!=='monthly'&&(!opts.override||opts.slot>=0)&&mode!=='conversation'){
+  hold={mode,opts};levelPicker();return;
+ }
+ hold=null;theme=opts.theme||'';lesson=C.lesson(learningState(),mode,opts);
+ visibleHints=0;showText=false;lesson.usedHint=!!lesson.method10||guidedFix22(lesson);
+ go('setup',lesson.parent);
+}
+function showBusy(s){
+ busy=s;sheet('AI coach',`<div class="pending"><span class="spin"></span><b id="status">${esc(s)}</b></div><p>Keep this screen open while you wait.</p>`,btn('cancel','Cancel request','btn alt'));
+}
+let googleAudioConsent=null;
+function audioContext(r){
+ let fields=['mode','level','prompt','question','responded','responseAt','text','context','usedHint','seconds','voice','pauses'];
+ let context={goal:state.goal,taskFocus:taskFocus22(r)};
+ fields.forEach(k=>context[k]=r[k]);
+ if(!r.responded)delete context.question;
+ if(r.mode==='live'){
+  const recent=[];let used=0;
+  for(const t of (r.turns||[]).slice().reverse()){
+   const piece={speaker:t.who==='input'?'Learner':'Partner',text:String(t.text||'').slice(0,400)};
+   const cost=piece.text.length+32;
+   if(used+cost>5500&&recent.length)break;
+   used+=cost;recent.unshift(piece);
+  }
+  context.turns=recent;
+  if(r.esl23)context.esl_topic={title:r.esl23.title,category:r.esl23.category,kind:r.esl23.kind};
+  while(JSON.stringify(context).length>8800&&context.turns.length>1)context.turns.shift();
+ }
+ if(r.match21?.score!=null)context.engine_scores={overall_score:r.match21.score,votes:r.match21.votes};
+ return context;
+}
+function askGoogleAudio(){
+ const liveAudio=item?.mode==='live'&&!item.check&&!item.mock&&item.esl23?.kind!=='grammar';
+ if(!item||!canPlay(item)||(!['topic','shadow'].includes(item.mode)&&!liveAudio)||target21(item.phone21))return;
+ if(!googleReady)return send('googleKey');
+ const model=audioCoachModel();
+ if(!model)return openModels('transcription',false);
+ const shadow=item.mode==='shadow',parts=shadow?1:Math.ceil(item.seconds/210),calls=parts>1?parts+1:1;
+ if(allowance8(false).left<calls)return toast('Not enough requests left in your Cadence limit.');
+ const context=audioContext(item);
+ googleAudioConsent={id:item.id,model,mode:item.mode,context};
+ sheet(shadow?'Check pronunciation with Gemini?':liveAudio?'Check all 6 skills with Gemini?':'Send audio for full review?',
+  '<b class="modelId">Google · '+esc(model)+'</b>'+
+  (shadow?'<p>Send '+clock(item.seconds)+' of your recording, your level and the target sentence to Google to hear every word and coach your pronunciation, stress and rhythm. No tutor history is sent.</p>':
+   liveAudio?'<p>Send '+clock(item.seconds)+' of your saved voice recording, topic and recent Q&amp;A excerpts (up to 400 characters per turn) to Google to assess all 6 skills (accuracy, range, coherence, interaction, fluency and clarity), grammar, vocabulary and pronunciation. No tutor history is sent.</p><p>'+(parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>':
+   '<p>Send '+clock(item.seconds)+' of audio and the topic to Google to check fluency, clarity, accuracy, range, coherence, pronunciation, grammar and vocabulary. No tutor history is sent.</p><p>'+
+   (parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>')+
+  '<details class="preview"><summary>See the exact text sent with audio</summary><p class="transcript">'+esc(JSON.stringify(context,null,2))+'</p></details>'+
+  '<small>Provider terms and quotas apply.'+(item.ai?' A usable review replaces your feedback. Reviewed words are kept.':'')+' Avoid sensitive information.</small>',
+  btn('analyseGoogle','Send audio','btn','mic')+btn('pickModel','Change audio model','link','','transcription')+btn('dismiss','Keep offline','btn alt'));
+}
+function requestGoogleAudio(){
+ const q=googleAudioConsent;
+ if(!q||!item||item.id!==q.id||!googleReady||q.model!==audioCoachModel()||!canPlay(item))return;
+ if(JSON.stringify(q.context)!==JSON.stringify(audioContext(item)))return askGoogleAudio();
+ googleAudioConsent=null;
+ requested=item.id;clearSound();
+ showBusy(item.mode==='shadow'?'Listening to your pronunciation':item.mode==='live'?'Reviewing your voice & Q&A':'Listening to your answer');
+ send('analyse',{id:item.id,provider:'google',model:q.model,context:q.context});
+}
+function confirmSend(){
+ let n=Math.ceil(item.seconds/110);
+ sheet('Send this recording?',`<p>Send ${clock(item.seconds)} of audio, the task, any supplied notes and relevant dialogue to OpenRouter and the provider for <b>${esc(state.model)}</b>. Your provider’s data rules and charges apply.</p><p>${n>1?n+' audio parts and one combined review.':'One audio request.'} Avoid sensitive information.</p>${btn('privacy','Read data policies ↗','link')}`,btn('analyse','Send for feedback','btn','sound')+btn('dismiss','Keep offline','btn alt'));
+}
+function requestCoach(){
+ requested=item.id;
+ showBusy('Connecting to your coach');
+ send('analyse',{id:item.id,model:state.model,context:audioContext(item),allowCredits:state.allowCredits});
+}
+function noteError(s){
+ const recording=started&&(page==='record'||page==='setup');
+ stopCaption20();
+ wordJob22=dayRequest20=audioRequest20=null;closing20=false;
+ if(reviewProvider){reviewProvider='';reviewError=s;render(false)}
+ busy='';requested='';started=false;hide();feel('warn');toast(connectionAdvice22(s)||s);if(page==='record'&&!D.meter()){clearInterval(timer);page='setup';render()}
+ if(recording&&page==='setup')recordingFailure28(connectionAdvice22(s)||s,caption20);
+}
+function startRecord(){
+ clearInterval(timer);preparing=false;paused=false;met=null;
+ if(started)return;started=true;
+ caption20='';partial20=false;closing20=false;
+ if(lesson===cloudChoice20?.lesson){
+  const {model}=cloudChoice20;cloudChoice20=null;
+  if(!googleReady||model!==selectedModel('captions')){
+   started=false;page='setup';render();toast('Caption settings changed. Confirm the model again.');return;
+  }
+  if(!requestAllowed8(true)){started=false;page='setup';render();return}
+  new Dictation20(model).start();return;
+ }
+ send('record',{seconds:lesson.seconds,captions:!target21(lesson.phone21)&&device20()});
+}
+function startPrep(){
+ lesson.responded=false;lesson.responseAt=0;clearSound();if(!lesson.prep)return startRecord();
+ preparing=true;prepLeft=lesson.prep;paused=false;met=null;page='record';render();
+ timer=setInterval(()=>{if(--prepLeft<=0)return startRecord();$('time').textContent=clock(prepLeft)},1000);
+}
+let waveSamples=[];
+function meter(){
+ const raw=D.meter();if(!raw)return;
+ met=JSON.parse(raw);
+ if(met.done){hide();finish();return}
+ if(paused!==met.paused){paused=met.paused;render(false)}
+ $('time').textContent=clock(lesson.seconds-met.seconds);
+ waveSamples.push(met.amp);waveSamples=waveSamples.slice(-36);
+ [...$('waveform').children].reverse().forEach((el,i)=>el.style.height=4+(waveSamples[waveSamples.length-1-i]||0)*.6+'px');
+}
+function finish(){if(closing20)return;closing20=true;clearInterval(timer);send('stop');const b=$('app').querySelector?.('[data-a=finish]');if(b){b.disabled=true;b.textContent='Saving…'}}
+function completed(data){
+ hide();started=false;closing20=false;clearInterval(timer);
+ if(data.failed||data.seconds<1){
+   send('delete',{id:data.id});page='setup';render();recordingFailure28(data.failed?'Recording interrupted.':'No audio was saved.',clean20(data.caption||caption20,12000));return;
+ }
+ if(lesson.localClip)send('forgetClip');
+ item={...lesson,...data,planned:lesson.seconds,time:Date.now(),audio:true,keep:state.saveAudio,ai:null,caption:clean20(data.caption,60000),captionBy:data.captionBy||(data.caption?'Android on device':''),goal:state.goal};
+ if(!state.setup&&item.mode!=='placement'&&item.mode!=='monthly')state.setup=true;
+ state.log.unshift(item);
+ if(persist())lessonCue(item);page='report';
+ if(target21(item.phone21)){scoring21=item.id;send('score21',{id:item.id,target:item.phone21})}
+ render();
+}
+function retry(){
+ let r=item;
+ begin(r.mode,{override:{prompt:r.prompt,unit:r.unit,video21:r.video21,title20:r.video21?r.title20:undefined,listening:r.listening?{index:r.listening.index}:undefined,own:r.own,esl23:cleanEsl23(r.esl23),soundKey:r.soundKey,heading:guidedFix22(r)?r.heading:'Retry',text:r.text,question:r.question,context:r.context,seconds:r.planned||C.modes[r.mode][3],parent:r.id,prep:0,slot:r.slot??-1,repair:r.repair}});
+}
+function answer(){
+ let r=item;
+ let follow=r.ai?.follow||C.followups[(C.levels.indexOf(state.level)+r.turn)%6];
+ begin(r.mode==='debate'?'debate':'conversation',{override:{prompt:follow,heading:'Turn '+(r.turn+2),context:('Previous prompt: '+r.prompt+' | Learner: '+(r.ai?.transcript||'(not transcribed)')).slice(-2400),turn:r.turn+1,seconds:120}});
+}
+let transferring=false,verifyOnly10=false;
+function backup(action='export'){
+ if(D.commit){
+  if(action!=='import'&&!persist())return;
+  transferring=true;
+  sheet('Your backup','<div class="pending"><span class="spin"></span><b>'+(action==='import'?'Opening backup…':'Preparing your backup…')+'</b></div><p>Please keep Cadence open.</p>');
+  send(action);
+  return;
+ }
+ let data=JSON.stringify({...state,sharing:undefined,allowCredits:false,log:state.log.map(r=>({...r,audio:false,keep:false}))});
+ send('export',{data});
+}
+function validateBackup(raw){
+ const s=JSON.parse(raw);
+ if(s.version!==1||!C.levels.includes(s.level)||!Array.isArray(s.log)||s.log.length>50000||!Object.keys(C.scenes).includes(s.goal)||typeof s.model!=='string'||!/^[\w./:-]{3,128}$/.test(s.model))throw Error();
+ let seen=new Set();
+ const log=s.log.map(r=>{
+   if(typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||(r.parent!==undefined&&r.parent!==''&&(typeof r.parent!=='string'||!/^[a-f0-9]{32}$/.test(r.parent)))||seen.has(r.id)||!storedMode(r.mode)||!C.levels.includes(r.level)||typeof r.prompt!=='string'||!Number.isFinite(r.time)||r.time<=0||r.time>Date.now()+86400000||!Number.isFinite(r.voice)||!Number.isFinite(r.seconds)||r.seconds<(isFeedback(r)||typed28(r)?0:1)||r.seconds>(r.mode==='live'?86400:1800)||r.voice<0||r.voice>r.seconds||!Number.isInteger(r.pauses)||r.pauses<0)throw Error();
+   seen.add(r.id);
+   if(isFeedback(r))return restoreFeedback(r);
+   let x={id:r.id,time:r.time,mode:r.mode,level:r.level,prompt:r.prompt.slice(0,1500),planned:Number.isInteger(r.planned)&&r.planned>0&&r.planned<=1800?r.planned:C.modes[r.mode][3],seconds:r.seconds,voice:r.voice,pauses:r.pauses,audio:false,keep:false,usedHint:!!r.usedHint,responded:!!r.responded,responseAt:Number.isFinite(r.responseAt)?r.responseAt:0,turn:Number.isInteger(r.turn)?Math.min(99,Math.max(0,r.turn)):0,slot:Number.isInteger(r.slot)?r.slot:-1,ai:r.ai?C.normalise(r.ai):null};
+   for(const k of ['parent','context','text','heading','repair','question'])x[k]=typeof r[k]==='string'?r[k].slice(0,2400):'';
+   if(r.flagged===true)x.flagged=true;
+   if(x.mode==='review'&&has10(techniques10,r.method10))x.method10=r.method10;
+   if(validEpisode10(r.episode)&&['live','conversation'].includes(x.mode))x.episode=cleanEpisode10(r.episode);
+   if(r.own)x.own=customData(r.own);
+   restoreAudio20(x,r);
+   if(typed28(x)){
+    if(!x.caption||x.ai&&!x.textReview20)throw Error();
+    x.usedHint=true;x.slot=-1;x.pauses=0;x.captionBy='Typed';x.sound20='';
+   }
+   if(x.mode==='shadow'&&target21(r.phone21)){x.phone21=r.phone21;x.match21=cleanMatch21(r.match21)}
+   if(typeof r.video21==='string')x.video21=clean20(r.video21,40);
+   if(r.mode==='live')restoreConversation(x,r);else{
+    if(r.esl23)x.esl23=cleanEsl23(r.esl23);
+    if(r.audioReview23===true)x.audioReview23=true;
+    if(x.ai&&validProvider(r.provider))x.provider=r.provider;
+    if(x.ai&&typeof r.reportModel==='string')x.reportModel=r.reportModel.slice(0,180);
+    if(x.ai&&typeof r.reportedModel==='string')x.reportedModel=r.reportedModel.slice(0,180);
+    if(x.ai?.usable)C.groundQuotes(x.ai,[x.ai.transcript,x.mode==='shadow'?x.text:''].filter(Boolean));
+    restoreTraining(x,r);
+   }
+   if(r.mode!=='live'&&[4,5,6].includes(r.slot))x.slot=r.slot;
+   if(x.mode==='retell'&&Number.isInteger(r.listening?.index)&&listeningBank[C.levels.indexOf(x.level)][r.listening.index]){
+    x.listening={index:r.listening.index};x.listened=r.listened===true;
+    if(Array.isArray(r.listening.answers))x.listening.answers=[0,1].map(i=>typeof r.listening.answers[i]==='boolean'?r.listening.answers[i]:null);
+   }
+   if(!typed28(x)&&(x.mode==='live'||x.ai?.usable))x.speech=phraseStats(x);
+   indexCheck(x);
+   if(Number.isInteger(r.unit)&&Murphy[r.unit-1])x.unit=r.unit;
+   if(Array.isArray(r.spoken)&&!x.edited&&!x.usedHint&&!x.parent){
+    const text=' '+phraseText(x.mode==='live'?learnerText(x):x.ai?.transcript||'')+' ';
+    x.spoken=r.spoken.filter(v=>typeof v==='string'&&v.length<=220&&phraseText(v)&&text.includes(' '+phraseText(v)+' ')).slice(0,32);
+   }
+   return x;
+ }).sort((a,b)=>b.time-a.time);
+ return {version:1,studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:journal(s.journal),sharing:defaultSharing(),coaching:modeKey(s.coaching),allowCredits:false,setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,model:s.model,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,log};
+}
+function prune(){
+ const retained=state.log.filter(x=>x.audio&&x.keep).map(x=>x.id);
+ if(recoveredDraft?.audio)retained.push(recoveredDraft.id);
+ send('prune',{ids:retained});
+}
+function goBack(){
+ if(page==='report'&&!$('layer').innerHTML&&previousAudio22()){item=previousAudio22();render();return}
+ if(captionSocket20&&!captionSocket20.started)return stopCaption20();
+ if(reading){closeBook(true);return}
+ if(call){call.end();return}
+ if(busy||transferring||closing20)return;
+ if($('layer').innerHTML){wordJob22=null;if(importData)discardImport21();dayRequest20=audioRequest20=null;weekConsent=null;if($('layer').querySelector?.('#vReader'))clearSound();hide();picker=null;hold=importData=null;return}
+ if(page==='lab21')return go('practice','',true);
+ if(page==='setup'&&target21(lesson.phone21))return go('lab21');
+ if(page==='journal20')return go(dayOrigin20,'',true);
+ if(page==='report'&&fromDay20)return leaveReport20();
+ if(isDraft())return leaveConversation();
+ if(page==='exams'){
+  if(!exam)go(examOrigin,'',true);
+  else if(paperDone(exam)&&!exam.unsaved)exitPaper();
+  else sheet('Leave this paper?','<p>Your unsaved answers will be lost.</p>',btn('paperExit','Leave paper','btn danger')+btn('dismiss','Stay','btn alt'));
+  return;
+ }
+ if(page==='live'){liveWord='';go(liveFrom,'',true);return}
+ if(page==='tutor'){go(tutorFrom,'',true);return}
+ if(page==='record'){
+    if(preparing){clearInterval(timer);preparing=false;go('setup');return}
+    send('pause');sheet('Finish this take?','<p>Your recording is paused.</p>',btn('finish','Finish and review','btn')+btn('dismiss','Keep paused','btn alt'));return;
+ }
+ if(page==='practice'&&practiceCat){practiceCat='';render(true);return}
+ if(page==='settings'&&settingsGroup){settingsGroup='';render(true);return}
+ if(page==='report')go('progress','',true);
+ else if(page==='setup'){prune();go('practice','',true)}
+ else if(page!=='home')go('home','',true);
+ else send('exit');
+}
+window.goBack=goBack;
+window.nativeEvent=(name,v)=>{
+ try{
+ switch(name){
+ case 'paperDone':case 'paperError':paperFinished(v,name==='paperDone');break;
+ case 'providerAttempt':trackUse(v);break;
+ case 'sharedFeedback':if(!receiveSharedFeedback())toast('Open Progress to import the shared feedback.');break;
+ case 'nvidiaKey':catalog.nvidia=[];nvidiaReady=v;render(false);toast(v?'NVIDIA key added.':'NVIDIA key removed.');break;
+ case 'googleKey':testedLive='';googleImported=false;catalog.google=[];googleReady=v;render(false);toast(v?'Google key added.':'Google key removed.');break;
+ case 'clipReady':if(v&&page==='practice')beginClip8();break;
+ case 'clipPlaying':if(page==='setup'&&lesson?.localClip){lesson.clipPlaying=!!v;if(v)lesson.heardClip=true;render(false)}break;
+ case 'checkpointFailure':toast('Could not save the recovery copy. Save your call before leaving.');break;
+ case 'pcm20':captionSocket20?.pcm(v);break;
+ case 'live':if(captionSocket20)captionSocket20.native(v);else call?.native(v);break;
+ case 'liveFailure':call?.end('Live audio interrupted. Please start a new call.');break;
+ case 'key':catalog.free=[];ready=v;render(false);toast(v?'Key added. You can test it in Settings.':'Key removed.');break;
+ case 'modelList':case 'modelAnswer':pickerDone(name,v);break;
+ case 'testOK':hide();busy='';if(v==='Google'&&!state.prefs.testedGoogle)savePreferences({testedGoogle:true});render(false);toast(v+' accepted your key.');break;
+ case 'videoPractice21':videoLesson21(v);break;
+ case 'phoneMatch21':finishPhone21(v);break;
+ case 'phoneFailure21':finishPhone21({id:v});break;
+ case 'transcript20':finishAudio20(v);break;
+ case 'caption20':updateCaption20(v);break;
+ case 'liveReport':if(requested==='words22')receiveWords22(v);else if(requested==='day20')receiveDay20(v);else if(requested==='week')receiveWeek(v);else if(requested==='writing')receiveWriting(v);else receiveReview(v);break;
+ case 'error':if(picker?.wait)pickerDone('error',v);else noteError(v);break;
+ case 'message':toast(v);break;
+ case 'started':met=v;waveSamples=[];paused=false;page='record';render();clearInterval(timer);timer=setInterval(meter,150);break;
+ case 'stopped':if(captionSocket20)captionSocket20.finish(v);else completed(v);break;
+ case 'playing':playing=v;if(page==='report'||page==='journal20')render(false);break;
+ case 'playEnd':playing='';if(page==='report'||page==='journal20')render(false);break;
+ case 'suspended':
+   if(captionSocket20&&!captionSocket20.started)stopCaption20();
+   playing='';if(preparing){clearInterval(timer);preparing=false;page='setup';render()}
+   if(page==='report'||page==='journal20')render(false);break;
+ case 'status':if(requested==='audio20'&&String(v).startsWith('Transcribing part '))trackUse('google');if(busy&&$('status'))$('status').textContent=v;break;
+ case 'newTopic':
+   if(!busy||page!=='setup'||lesson.mode!=='topic')return;
+   if(typeof v.prompt!=='string'||v.prompt.trim().length<5)throw Error();
+   lesson.prompt=v.prompt.trim().slice(0,600);
+   lesson.heading=typeof v.heading==='string'?v.heading.slice(0,60):'Fresh topic';
+   if(Array.isArray(v.hints)){let hints=v.hints.filter(x=>typeof x==='string').slice(0,3).map(x=>x.slice(0,220));if(hints.length)lesson.hint=hints}
+   busy='';hide();render();break;
+ case 'result':
+   if(reviewProvider||!requested||item?.id!==requested)return;
+   receiveAudio22(v);break;
+ case 'packReady':transferring=false;hide();previewPack10(D.takeImport());break;
+ case 'backupDone':verifyOnly10=false;transferring=false;hide();if(page==='settings')render(false);if(v)toast(v);break;
+ case 'backupStatus':if(page==='settings'&&!transferring)render(false);break;
+ case 'backupReady':
+   transferring=false;
+   hide();
+   v=D.takeImport();
+   // fall through to the same validation used for legacy backups
+ case 'imported':
+   importData=null;
+   importData=validateBackup(v);
+   const audioCount21=attachBackup21(importData);
+   if(verifyOnly10){
+    verifyOnly10=false;
+    const summary=dataLine('Recordings',audioCount21)+dataLine('History entries',importData.log.length)+dataLine('Exam papers',importData.papers.length)+
+     dataLine('Installed packs',importData.studio.packs.length)+dataLine('Level',importData.level);
+    discardImport21();
+    sheet('Backup readable',summary+'<p>Cadence could open and validate this file. Your current data is unchanged.</p><small>Plain JSON has no authenticity check. Encrypted files must pass authentication to open.</small>',btn('dismiss','Done','btn'));
+    break;
+   }
+   sheet('Restore '+importData.log.length+' history entries?','<p>This replaces your current history and local recordings. Recordings in this backup · '+audioCount21+'. Your API keys stay unchanged. Local restore points will be cleared. Automatic backups, memory sharing and paid recording feedback will be off.</p>',btn('restore','Replace history','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+ }
+ }catch(e){if(['backupReady','imported'].includes(name)){importData=null;send('discardBundle21')}verifyOnly10=false;noteError(['backupReady','imported'].includes(name)?'Choose a valid Cadence backup.':'Unable to load that response. Your saved progress is unchanged.')}
+};
+function act(a,v){
+ if(call){
+  if(call.preview){
+   if(['back','hangup','dismiss','saveVoice','previewReader','previewPartner'].includes(a)){
+    call.end();
+    if(!['back','hangup'].includes(a))act(a,v);
+   }
+   return;
+  }
+  if(['back','hangup','dismiss'].includes(a))call.end();
+  else if(call.reconnecting)return;
+  else if(a==='showListening'&&liveTask.role==='listen'&&call.active&&!call.closing){
+   call.showText=!call.showText;if(call.showText)call.revealed=true;updateCall(true);
+  }
+  else if(a==='clarify')call.clarify(v);
+  else if(a==='mockNext')advanceMock();
+  else if(a==='mute')call.toggleMute();
+  else if(a==='finishCall')call.finish();
+  return;
+ }
+ if(transferring)return;
+ if(busy&&a==='dismiss')a='cancel';
+ if(busy&&a!=='cancel')return;
+ if(started&&page==='setup'&&a!=='start')return;
+ if(a==='dismiss'||a==='back'){dayRequest20=audioRequest20=googleAudioConsent=null;weekConsent=null;packDraft10=quiz10=recall10=null;}
+ if(closing20)return;
+ if((a==='dismiss'||a==='back')&&importData)discardImport21();
+ if(voiceAction28(a,v)||action22(a,v)||action21(a,v)||action20(a,v))return;
+ if(platformAction10(a,v)||brainAction10(a,v)||releaseAction(a,v)||weekAction(a)||tutorAction(a,v))return;
+ if(a==='recallTest'){recallTest();return}
+ if(a==='checkGuess'){checkGuess(v);return}
+ if(a==='roleLab'){openRole(v);return}
+ if(page==='setup'&&lesson?.repair&&['unit','unitExercises'].includes(a))lesson.usedHint=true;
+ if(a==='unitExercises'&&$('layer').innerHTML)hide();
+ if(bookAction(a,v)||examAction(a,v))return;
+ switch(a){
+ case 'type28':writeAnswer28();break;
+ case 'saveAnswer28':saveAnswer28();break;
+ case 'grammarRetry28':{
+  const t=item?.esl23;
+  if(t?.kind==='grammar'&&eslTopicById(t.id)){startConversation({kind:'grammar',level:item.level});act('pickTopic23',t.id)}
+  else if(item?.ai?.drill)drill22(item);
+  break}
+ case 'challenges':openChallenges();break;
+ case 'challenge':challenge(+v);break;
+ case 'listenAnswer':listenAnswer(v);break;
+ case 'checkLive':hide();startCheck();break;
+ case 'importPreset':if(googleReady){picker={role:'google',preset:true,wait:'list'};showBusy('Importing models');send('googleModels',{catalog:true})}break;
+ case 'recommended22':recommended22();break;
+ case 'applyRecommended22':applyRecommended22();break;
+ case 'cuePref':if(['sounds','haptics'].includes(v)&&savePreferences({[v]:!state.prefs[v]})){render(false);$('app').querySelector?.('[data-v="'+v+'"]')?.focus()}break;
+ case 'minutes':if(savePreferences({minutes:+v}))render(false);break;
+ case 'voiceSetup':voiceSettings();break;
+ case 'previewPartner':previewPartner();break;
+ case 'previewReader':{const f=voiceForm();send('speak',{reader:f.reader,rate:f.rate,text:sampleLine});break}
+ case 'saveVoice':if(savePreferences(voiceForm())){clearSound();hide();render(false)}break;
+ case 'importFeedback':if(!receiveSharedFeedback())openFeedback();break;
+ case 'copyGuide':send('copyFeedbackPrompt',{text:feedbackPrompt()});break;
+ case 'previewFeedback':previewFeedback();break;
+ case 'editFeedback':if(feedbackDraft)openFeedback(feedbackDraft.text,feedbackDraft.prompt);break;
+ case 'useFeedback':case 'noteFeedback':saveFeedback(a==='useFeedback');break;
+ case 'moreHistory':progressTab='history';historySize=Math.max(50,historySize+50);render(false);break;
+ case 'criterion':rateCriterion(+v);break;
+ case 'gradeTake':if(item?.voice>=5&&['good','again'].includes(v))setGrade('grade',v);break;
+ case 'moreSounds':soundLimit+=8;render(false);break;
+ case 'soundExample':case 'soundPractice':soundAction(+v,a==='soundExample');break;
+ case 'tutor':soundLimit=4;tutorFrom=page;phraseCount=8;go('tutor');break;
+ case 'editAim':editAim();break;
+ case 'saveAim':{
+  const j=state.journal,old=j.aim;
+  j.aim=$('captionEdit').value.trim().replace(/\s+/g,' ').slice(0,150);
+  if(!persist()){j.aim=old;return}
+  hide();render(false);break}
+ case 'morePhrases':phraseCount+=12;render(false);break;
+ case 'stretch':begin('drill',{override:{prompt:practiceTargets[Math.min(5,C.levels.indexOf(state.level)+1)],heading:'Speaking challenge',seconds:120}});break;
+ case 'memoryDrill':{const p=profile();begin('drill',{override:{prompt:p.last?.drill||p.focus+' Describe a recent experience.',heading:'Personal practice',text:'',seconds:60}});break}
+ case 'recall':recall(+v);break;
+ case 'hearPhrase':send('speak',{text:profile().deck[+v].phrase});break;
+ case 'good':case 'again':gradePhrase(+v,a);break;
+ case 'clearMemory':sheet('Start fresh?','<p>Remove combined daily reports. Exclude earlier sessions and mock exams from tutor memory and clear your weekly snapshot, personal goal, private notes, delayed checks, phrase reviews, level timeline and sharing choices. Keep your sessions and exam results in Progress and retain your current settings.</p>',btn('freshMemory','Start fresh','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+ case 'freshMemory':{const old=state.journal,sharing=state.sharing;state.journal=journal({since:Date.now()});state.sharing=defaultSharing();if(!persist()){state.journal=old;state.sharing=sharing}forgetCheckpoint();shareCall=shareReport=false;hide();render();break}
+ case 'memoryDefault':{
+  if(!['google','geminiText','nvidia'].includes(v))return;
+  state.sharing[v]=!state.sharing[v];
+  if(!persist())state.sharing[v]=!state.sharing[v];
+  render(false);break}
+ case 'shareCall':shareCall=!shareCall;render(false);break;
+ case 'shareReport':if(consent&&!asReview20(item)?.check){shareReport=!shareReport;reviewConsent(consent.provider)}break;
+ case 'coachMode':state.coaching=modeKey(v);persist();render(false);break;
+ case 'editTurn':editTurn(+v);break;
+ case 'applyEdit':applyEdit(+v);break;
+ case 'hearPractice':{
+  const n=C.notes(item)[Number(v||0)];
+  if(n?.practice)send('speak',{text:n.practice});break}
+ case 'repeatSound':{
+  const n=C.notes(item)[+v];if(!n?.practice)break;
+  begin('shadow',{override:{text:n.practice,soundKey:n.target||n.practice,heading:'Pronunciation practice',seconds:120}});break}
+ case 'confirmDiscard':leaveConversation();break;
+ case 'discardCall':if(isDraft()){if(item.audio)send('delete',{id:item.id});forgetCheckpoint();item=null;go('home')}break;
+ case 'saveCall':if(item?.mode==='live'&&saveConversation(true))go('progress');break;
+ case 'repeatLive':if(item.role==='sound'){startVoice28(voiceIndex28(item));break}if(item.role){openRole(item.role);break}liveTask={adaptive:!!(item.adaptive||item.esl23?.id),own:item.own,text:item.text||'',slot:-1};liveWord='';shareCall=state.sharing.google;
+  liveLevel=item.level;state.goal=item.goal;liveScene=Math.max(0,C.scenes[item.goal].indexOf(item.prompt));
+  if(item.esl23?.id&&eslTopicById(item.esl23.id)){const chosen=eslTopicById(item.esl23.id);liveKind23=chosen.kind;liveCat23='';liveTopic23=chosen.id;liveQ23=0}
+  liveFrom='progress';go('live');break;
+ case 'reportProvider':changeReportProvider(v);break;
+ case 'reviewWith':shareReport=!asReview20(item)?.check&&[v,...readyFallbacks(v,selectedModel(v)).map(f=>f.provider)].every(p=>p==='google'?state.sharing.geminiText:p==='nvidia'&&state.sharing.nvidia)&&shareable(item.id);reviewConsent(v);break;
+ case 'confirmReview':requestReview(v);break;
+ case 'nvidiaKey':case 'forgetNvidia':send(a);break;
+ case 'nvidiaKeys':send('link',{page:a});break;
+ case 'pickModel':case 'testModel':audioRequest20=null;openModels(v,a==='testModel');break;
+ case 'addFallback':openFallbackModels(state.reportProvider==='google'?'nvidia':state.reportProvider);break;
+ case 'moveFallbackUp':case 'moveFallbackDown':case 'removeFallback':{
+  const list=validFallbacks(state.reportFallbacks),idx=+v;
+  if(!Number.isInteger(idx)||idx<0||idx>=list.length)break;
+  const old=state.reportFallbacks,next=[...list];
+  if(a==='removeFallback')next.splice(idx,1);
+  else if(a==='moveFallbackUp'&&idx>0)[next[idx-1],next[idx]]=[next[idx],next[idx-1]];
+  else if(a==='moveFallbackDown'&&idx<next.length-1)[next[idx+1],next[idx]]=[next[idx],next[idx+1]];
+  else break;
+  state.reportFallbacks=next;
+  if(!persist()){state.reportFallbacks=old;return}
+  consent=null;render(false);break}
+ case 'chooseId':case 'importModels':case 'applyModel':case 'probeModel':case 'pickerKey':case 'defaultId':case 'fallbackProvider':pickerAction(a,v);break;
+ case 'testNvidia':showBusy('Testing NVIDIA');send('testNvidia',{model:state.nvidiaModel});break;
+ case 'credits':state.allowCredits=!state.allowCredits;if(!persist())state.allowCredits=!state.allowCredits;render(false);break;
+ case 'removeWord':liveWord='';render(false);break;
+ case 'ownTopic':openTopic();break;
+ case 'saveTopic':saveTopic();break;
+ case 'clearTopic':
+  if(page==='live'){delete liveTask.own;delete liveTask.text;delete liveTask.resume}
+  else lesson=C.lesson(learningState(),lesson.mode,{seconds:lesson.seconds,theme,slot:lesson.slot,override:{prep:lesson.prep}});
+  render();break;
+ case 'solo':soloPractice();break;
+ case 'wordCall':startVoice28(2,soundHistory()[+v]?.label);break;
+ case 'live':liveTask={};liveWord='';shareCall=state.sharing.google;liveFrom=page;liveScene=Math.floor(Math.random()*C.scenes[state.goal].length);liveLevel=state.level;go('live');break;
+ case 'liveRoles24':liveRolesSheet24();break;
+ case 'nextScene':liveScene=(liveScene+1)%C.scenes[state.goal].length;pickLive23(liveKind23,liveCat23,true);render(false);break;
+ case 'liveKind23':if(['topic','grammar'].includes(v)){liveKind23=v;liveCat23='';pickLive23(v,'',false);render(false)}break;
+ case 'browseLive23':openLiveBrowser23();break;
+ case 'browseKind23':if(['topic','grammar'].includes(v)){liveKind23=v;liveCat23='';liveBrowseCat23='';liveQuery23='';pickLive23(v,'',false);renderLiveBrowser23()}break;
+ case 'browseCat23':liveBrowseCat23=v;renderLiveBrowser23();break;
+ case 'pickTopic23':{const chosen=eslTopicById(v);if(chosen){liveKind23=chosen.kind;liveCat23=chosen.category;liveTopic23=chosen.id;liveQ23=0}hide();render(false);break}
+ case 'pickQ23':{const t=ensureLiveItem23();const qi=+v;if(t&&Number.isInteger(qi)&&qi>=0&&qi<t.questions.length){liveQ23=qi;render(false)}break}
+ case 'startLive':startLive(false);break;
+ case 'testGoogle':startLive(true);break;
+ case 'googleKey':case 'forgetGoogle':send(a);break;
+ case 'googleKeys':send('link',{page:a});break;
+ case 'saveLiveModel':case 'resetLiveModel':{
+   const id=a==='resetLiveModel'?LIVE_MODEL:$('liveModel').value.trim().replace(/^models\//,'');
+   if(!validLiveModel(id))return toast('Enter a Gemini Live model ID such as '+LIVE_MODEL+'.');
+   state.liveModel=id;persist();render(false);toast('Live model saved.');break}
+ case 'go':navigateTab(v);break;
+ case 'openFind':openFindSheet();break;
+ case 'runFind':{
+  const [actName,actVal='',adv='0']=v.split('|');
+  hide();
+  if(adv==='1'&&!state.prefs.advanced)savePreferences({advanced:true});
+  act(actName,actVal);
+  break}
+ case 'openCat':if(practiceCategories.some(([id])=>id===v)){page='practice';practiceCat=v;render(true)}break;
+ case 'practiceHome':practiceCat='';render(true);break;
+ case 'progressSeg':if(['overview','mistakes','history'].includes(v)){progressTab=v;render(false)}break;
+ case 'settingsCat':page='settings';settingsGroup=v;render(true);break;
+ case 'settingsHome':settingsGroup='';render(true);break;
+ case 'toggleAdvanced':if(savePreferences({advanced:!state.prefs.advanced})){if(!state.prefs.advanced&&settingsGroup.startsWith('advanced-'))settingsGroup='';render(false)}break;
+ case 'openPlan8':openPlan8();break;
+ case 'deviceAccent':toggleAccent();break;
+ case 'allSessions':case 'seeHistory':
+  if(a==='allSessions'){filter=0;historySize=5;go('progress');progressTab='history';render(false)}
+  else{progressTab='history';render(false)}
+  $('sessionHistory')?.scrollIntoView?.();break;
+ case 'settings':case 'progress':go(a);break;
+ case 'back':case 'abort':goBack();break;
+ case 'dismiss':if($('layer').querySelector?.('#vReader'))clearSound();picker=null;hold=importData=null;hide();break;
+ case 'chooseLevel':hold=null;levelPicker();break;
+ case 'level':if(!saveLevel(v))return;hide();if(hold){
+   let h=hold;hold=null;
+   if(h.check)startCheck();else if(h.challenge!==undefined)challenge(h.challenge);
+   else if(h.daily!==undefined)startStep(h.daily);else begin(h.mode,h.opts);
+  }else render(false);break;
+ case 'useLevel':saveLevel(C.estimate(item));render(false);toast('Your daily plan has been updated.');break;
+ case 'advance':if(C.passes(learningState()).length>=C.required&&saveLevel(next())){render();toast('Welcome to '+state.level+' practice!')}break;
+ case 'coursePractice':startCourseFocus(v);break;
+ case 'courseStretch':courseStretch();break;
+ case 'slot':if(!state.setup&&+v!==3){hold={daily:+v};levelPicker()}else startStep(+v);break;
+ case 'reportStep':if(item?.ai?.usable)startStep(+v,reportSteps(item));break;
+ case 'surprise':begin('topic');break;
+ case 'mode':hide();begin(v);break;
+ case 'duration':lesson.seconds=+v*60;render(false);break;
+ case 'topicAI':sheet('Generate a fresh topic?', '<p>Send your practice goal, level, topic category and duration to OpenRouter and your model provider. No recording or history is sent. This uses one AI request.</p>',btn('generate','Generate topic','btn','bolt')+btn('dismiss','Cancel','btn alt'));break;
+ case 'generate':if(!recordingAI())return;showBusy('Writing a fresh challenge');send('topic',{allowCredits:true,model:state.model,preferences:{topic:theme||'random',level:lesson.level,seconds:lesson.seconds,goal:state.goal,seed:Math.floor(100000*Math.random())}});break;
+ case 'reroll':lesson=C.lesson(learningState(),'topic',{seconds:lesson.seconds,slot:lesson.slot,exclude:lesson.prompt,override:{prep:lesson.prep}});theme='';render(false);break;
+ case 'reveal':showText=!showText;lesson.usedHint=true;render(false);break;
+ case 'hear':if(lesson.listening)lesson.listened=true;send('speak',{text:lesson.own?[lesson.prompt,lesson.text].filter(Boolean).join('. '):lesson.text||lesson.prompt});break;
+ case 'read':if(v==='follow'||C.rewriteKeys.includes(v))send('speak',{text:item.ai[v]});break;
+ case 'hearWord':send('speak',{text:[item.ai.phrases[+v],item.ai.examples?.[+v]].filter(Boolean).join('. ')});break;
+ case 'correct':send('speak',{text:item.ai.corrections[+v].better});break;
+ case 'prep':lesson.prep=lesson.prep?0:30;render(false);break;
+ case 'start':
+  if(lesson.localClip&&!lesson.heardClip){toast('Listen to your clip before recording.');break}
+  if(lesson.localClip){send('silence');lesson.clipPlaying=false}
+  if(lesson.listening&&!lesson.listened&&!lesson.usedHint){toast('Tap Listen first, or show the story for guided practice.');break}
+  if(!started)startPrep();break;
+ case 'record':startRecord();break;
+ case 'pause':send(paused?'resume':'pause');break;
+ case 'finish':hide();finish();break;
+ case 'hint':visibleHints++;lesson.usedHint=true;render(false);$('app').querySelector?.('.hint:last-of-type')?.scrollIntoView({block:'nearest'});break;
+ case 'followCheck':if(['check','monthly'].includes(lesson.mode)&&(met?.seconds||0)<8){toast('Give your first answer for at least 8 seconds.');break}lesson.responded=true;lesson.responseAt=met?.seconds||0;render();break;
+ case 'play':if(playing===v){clearSound();render(false)}else send('play',{id:v,speed:rate20});break;
+ case 'retain':if(change20(item,{keep:!item.keep})){render(false);if(item.keep){feel('success');toast('Recording kept on this phone.')}}break;
+ case 'done':if(item?.ai?.usable&&state.log.includes(item))toast('Review complete. Find it in your history.');if(fromDay20)leaveReport20();else go('home');break;
+ case 'retry':retry();break;
+ case 'send':confirmSend();break;
+ case 'savedAudio22':case 'retryAudio22':{
+  const saved=previousAudio22();
+  if(saved){item=saved;render();if(a==='retryAudio22'){if(googleReady)askGoogleAudio();else if(recordingAI())confirmSend()}}
+  break}
+ case 'sendGoogleAudio':askGoogleAudio();break;
+ case 'analyse':if(!recordingAI())return;clearSound();requestCoach();break;
+ case 'analyseGoogle':requestGoogleAudio();break;
+ case 'cancel':stopCaption20();dayRequest20=audioRequest20=googleAudioConsent=null;picker=null;send('cancel');busy=requested=reviewProvider='';hide();toast('Cancelled. Already sent data cannot be recalled.');break;
+ case 'reply':answer();break;
+ case 'drill':drill22(item);break;
+ case 'useWords':begin('vocab',{override:{level:item.level,text:item.ai.phrases.join(' • ')}});break;
+ case 'repeatFix22':repeatFix22(+v);break;
+ case 'independent22':if(guidedFix22(item))begin('review',{seconds:60,override:{level:item.level,heading:'Independent recall',
+  prompt:'Use '+item.repair+' in two new sentences about your day.',repair:item.repair,text:'',hint:[],question:''}});break;
+ case 'repair':{let er=item.ai.corrections[+v];begin('review',{override:{level:item.level},error:{...er,tag:er.tag.toLowerCase(),drill:item.ai.drill}});break}
+ case 'notebook':begin('review',{error:C.errors(learningState())[+v]});break;
+ case 'filter':historySize=5;filter=+v;render(false);break;
+ case 'history':shareReport=false;reviewError='';openSession(v);break;
+ case 'remove':
+  if(isFeedback(item)){
+   sheet('Delete feedback?','<p>Remove the imported reply and its learning points from Cadence.</p>',btn('removeNow','Delete feedback','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+  }
+  sheet('Delete this session?','<p>This removes its report and any recording from this device.</p>',btn('removeNow','Delete session','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+ case 'removeNow':{
+   const old=state.log,grades=state.journal.reviews;
+   state.log=old.filter(x=>x!==item);
+   state.journal.reviews=grades.filter(g=>!g.key.startsWith(item.id+':'));
+   if(!persist()){state.log=old;state.journal.reviews=grades;return}
+   if(unsavedReport===item)unsavedReport=null;
+   if(!isFeedback(item)&&(item.mode!=='live'||item.audio))send('delete',{id:item.id});
+   item=null;go('progress');break}
+ case 'goal':state.goal=v;persist();render(false);break;
+ case 'audio':state.saveAudio=!state.saveAudio;if(!persist())state.saveAudio=!state.saveAudio;render(false);break;
+ case 'connect':send('key');break;
+ case 'keys':case 'privacy':send('link',{page:a});break;
+ case 'test':showBusy('Checking your API key');send('test');break;
+ case 'forget':send('forget');break;
+ case 'saveModel':case 'resetModel':{
+   let name=a==='resetModel'?defaults().model:$('model').value.trim();
+   if(!/^[\w./:-]{3,128}$/.test(name)||!name.includes('/'))return toast('Enter a model ID like google/gemini-3.5-flash.');
+   state.model=name;persist();render(false);toast('Model saved.');break}
+ case 'plainWarning':sheet('Export readable text?','<p>Anyone with the JSON file can read your transcripts, reports and learning profile.</p>',btn('export','Export plain JSON','btn')+btn('dismiss','Cancel','btn alt'));break;
+ case 'verify10':verifyOnly10=true;hide();backup('import');break;
+ case 'autoStop':send('autoStop');break;
+ case 'autoNow':send('autoNow');break;
+ case 'autoSetup':case 'protectedExport':case 'export':case 'import':hide();backup(a);break;
+ case 'restore':{
+   if(!importData)return;
+   const old=state;state=importData;
+   try{initJournal();if(!persist('replace'))throw Error()}
+   catch(e){state=old;discardImport21();hide();toast('Restore failed. Your existing progress is unchanged.');break}
+   forgetCheckpoint();unsavedReport=item=importData=null;shareCall=shareReport=false;prune();resetNavigation();applyAccent();go('progress');break}
+ case 'reset':sheet('Clear personal data?','<p>This deletes all local recordings, reports, exam results, practice goals and saved API keys. Automatic backup stops and local restore points are removed. External backup files and provider accounts are unaffected.</p>',btn('erase','Clear all data','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+ case 'erase':picker=null;catalog.google=[];catalog.nvidia=[];catalog.free=[];{const old=state;state=defaults();if(!persist('replace')){state=old;return}}shareCall=shareReport=false;forgetCheckpoint();unsavedReport=item=importData=null;prune();resetNavigation();applyAccent();send('forgetNvidia');send('forget');send('forgetGoogle');go('home');break;
+ }
+}
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&!b.disabled){if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
+document.addEventListener('input',e=>{
+ if(e.target.id==='liveFind23'&&$('liveBrowserBody23')){
+  liveQuery23=e.target.value;
+  $('liveBrowserBody23').innerHTML=liveBrowserBody23();
+ }
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='liveStyle'&&page==='live'&&!call&&!liveTask.check){
+  savePreferences({style:styleKey(e.target.value)});render(false);
+ }
+ if(e.target.id==='liveGoal'&&Object.keys(C.scenes).includes(e.target.value)){state.goal=e.target.value;liveScene=0;persist();render(false)}
+ if(e.target.id==='liveLevel'&&C.levels.includes(e.target.value)){
+  if(liveTask.role||saveLevel(e.target.value))liveLevel=e.target.value;
+  render(false);
+ }
+ if(e.target.id==='theme'){
+ theme=e.target.value;lesson=C.lesson(learningState(),'topic',{seconds:lesson.seconds,slot:lesson.slot,theme,override:{prep:lesson.prep}});render(false);
+}});
+function setNight(night){
+ document.documentElement?.setAttribute?.('data-theme',night?'dark':'light');applyAccent();
+}
+function boot(){
+ setNight(D?.isNight?.()??window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+ if(!D){$('app').textContent='Open Cadence from its Android app to practise.';return;}
+ try{let raw=D.load();if(raw==null)throw Error();if(raw)state=JSON.parse(raw);ready=D.ready();googleReady=D.googleReady();nvidiaReady=D.nvidiaReady();
+ D.useVoiceFolder?.(state.voiceSet21||'');
+ state.studio=studio10(state.studio);
+ state.prefs=preferences(state.prefs);applyAccent();
+ initJournal();
+ state.coaching=modeKey(state.coaching);state.allowCredits=state.allowCredits===true;
+ if(!validId('nvidia',state.nvidiaModel))state.nvidiaModel=NV_MODEL;
+ if(!validId('google',state.googleText))state.googleText='';
+ if(!validLiveModel(state.liveModel))state.liveModel=LIVE_MODEL;
+ Object.assign(state,transcriptionSettings(state));
+ state.reportFallbacks=validFallbacks(state.reportFallbacks);
+ for(let r of state.log)if(!r.keep)r.audio=false;
+ if(D.commit&&raw&&!saveJournal('boot'))throw Error();
+ compactHistory();loadCheckpoint();prune();render();
+ }catch(e){$('app').textContent='Could not load your progress. Reopen Cadence to try again.'}
+}
+boot();

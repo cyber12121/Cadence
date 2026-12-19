@@ -1,0 +1,252 @@
+'use strict';
+// Profiles are derived from retained, unflagged evidence. Deleting the source
+// session or resetting tutor memory also removes its influence on the next plan.
+const intervals10=[1,3,7,14,30,60,90];
+const techniques10={
+ contrast:'Compare two meanings',story:'Tell a short story',explain:'Explain the rule'
+};
+const skills10={
+ past:['Past simple',5,'Describe something that went wrong yesterday.',/past (simple|tense)|simple past/,
+ 'Use a past form for a finished event.',[
+ ['Yesterday I ___ my keys.','lost','lose'],['Last year she ___ to Dublin.','moved','moves'],['We ___ the results last Friday.','got','get'],['I ___ the payment yesterday.','sent','send'],['Two days ago we ___ the director.','met','meet'],['Last night the battery ___ flat.','went','goes'],['I ___ him a week ago.','called','call'],['They ___ in 2012.','arrived','arrive']]],
+ agreement:['Subject–verb agreement',2,'Describe what one neighbour usually does on weekends.',/subject.?verb|agreement|third person/,
+ 'A singular third-person subject usually takes a verb ending in s in the present simple.',[
+ ['My cousin ___ here every weekend.','works','work'],['The bus ___ at six every day.','leaves','leave'],['Each student ___ a locker.','has','have'],['The price of tickets ___ every spring.','rises','rise'],['One of the windows ___ a new lock.','needs','need'],['This shop ___ at noon.','closes','close'],['Our guide ___ two languages.','speaks','speak'],['Every bottle ___ a label.','carries','carry']]],
+ articles:['Articles',72,'Introduce an unfamiliar object and explain why it matters.',/article|a an the/,
+ 'Use an before a vowel sound and a before a consonant sound.',[
+ ['It took ___ hour.','an','a'],['She works at ___ university.','a','an'],['We need ___ umbrella.','an','a'],['That was ___ honest answer.','an','a'],['He sent ___ useful link.','a','an'],['We rented ___ old boat.','an','a'],['They opened ___ European office.','a','an'],['It was ___ unusual request.','an','a']]],
+ perfect:['Present perfect',7,'Explain what has changed since you joined a club.',/present perfect|since and for/,
+ 'Connect a past event to the present with have or has and the past participle.',[
+ ['I have never ___ snow.','seen','saw'],['Our guests have just ___.','arrived','arrive'],['She has already ___ home.','gone','went'],['We have ___ this twice.','done','did'],['Have you ever ___ abroad?','flown','flew'],['Nobody has ___ a seat yet.','taken','took'],['They have ___ a new bridge.','built','build'],['The price has ___ again.','risen','rose']]],
+ duration:['For and since',12,'Tell a new friend how long you have lived or worked somewhere.',/for (vs|or|and) since|since vs for|duration/,
+ 'Use since for a starting point and for with a duration.',[
+ ['I have lived here ___ May.','since','for'],['We have waited ___ three hours.','for','since'],['It has been raining ___ midnight.','since','for'],['They have known us ___ years.','for','since'],['She has been away ___ Monday.','since','for'],['He has been ill ___ a fortnight.','for','since'],['It has been closed ___ 2018.','since','for'],['I have been busy ___ a week.','for','since']]],
+ hypothetical:['Conditionals',39,'Imagine you could change one rule in your town. Explain the consequences.',/conditional|hypothe|unreal/,
+ 'For an imagined present or future, pair if plus past simple with would plus the base verb.',[
+ ['If I ___ more time, I would travel.','had','would have'],['If it snowed, we ___ stay home.','would','will'],['If she ___ nearby, I would visit.','lived','would live'],['What would you do if you ___ the prize?','won','would win'],['If we knew, we ___ tell you.','would','will'],['If he ___ less, he would sleep better.','worked','would work'],['If they offered, I ___ accept.','would','will'],['If I ___ her number, I would call.','knew','would know']]],
+ passive:['Passive voice',42,'Describe how the parcels in a small shop are processed.',/passive/,
+ 'Use a form of be and the past participle to focus on the receiver of the action.',[
+ ['The door was ___ at six.','locked','lock'],['The forms were ___ online.','sent','send'],['All meals are ___ on site.','prepared','prepare'],['Our car was ___ yesterday.','stolen','stole'],['The book was ___ in 1990.','written','wrote'],['Cards are ___ here.','accepted','accept'],['The winner will be ___ soon.','chosen','chose'],['The goods were ___ by rail.','taken','took']]],
+ gerund:['Verb patterns',56,'Discuss a hobby you enjoy and something you avoid doing.',/gerund|infinitive|verb pattern/,
+ 'The first verb determines whether an ing form or a to-infinitive comes next.',[
+ ['We enjoy ___ together.','cooking','to cook'],['I hope ___ soon.','to return','returning'],['She avoids ___ at night.','driving','to drive'],['He decided ___ early.','to leave','leaving'],['I miss ___ by the sea.','living','to live'],['We agreed ___ outside.','to meet','meeting'],['They finished ___ the wall.','painting','to paint'],['He offered ___ us.','to help','helping']]]
+};
+const has10=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
+function skill10(tag){
+ const key=C.skillTag(tag);
+ return Object.keys(skills10).find(k=>skills10[k][3].test(key));
+}
+function cleanBrain10(v){
+ const notes=Array.isArray(v?.notes)?v.notes.filter(n=>typeof n==='string'&&n.trim()&&n.length<=160).slice(0,24):[];
+ const results=Array.isArray(v?.results)?v.results.filter(r=>has10(skills10,r?.key)&&Number.isInteger(r.index)&&skills10[r.key][5][r.index]&&
+  typeof r.answer==='string'&&r.answer.length<=60&&has10(techniques10,r.method)&&r.time>0&&Number.isFinite(r.time)&&r.time<=Date.now()+86400000)
+  .map(({key,index,answer,method,time,practised})=>({key,index,answer,method,time,practised:practised===true})).sort((a,b)=>a.time-b.time).slice(-4000):[];
+ const seen=Array.isArray(v?.seen)?[...new Set(v.seen.filter(n=>Number.isInteger(n)&&n>=0&&n<48))]:[];
+ return {notes,results,seen};
+}
+function concepts10(s){
+ const aliases=[['work','job','career','office','company','interview','salary','colleague','meeting','manager','client','presentation'],['trip','travel','hotel','airport','train','tour','flight','holiday'],['learn','education','class','exam','study','college','school','university'],['shop','buy','store','order','return','price','money'],['friend','family','parent','relative','sister','brother'],['speak','speech','conversation','talk','voice','pronunciation']];
+ const tokens=phraseText(s).split(' ').filter(t=>t.length>2&&!/^(and|the|for|with|you|your|this|that|from|about|are|have|can|how|english|want|would)$/.test(t));
+ const tags=new Set(tokens);
+ for(const group of aliases)if(tokens.some(t=>group.some(w=>t===w||t===w+'s'||t===w+'ing')))tags.add(group[0]);
+ return tags;
+}
+function recallNotes10(p,query=''){
+ const keys=concepts10([query,state.goal,state.journal.aim,p.focus,p.log[0]?.prompt].join(' '));
+ return (state.journal.brain?.notes||[]).map(text=>({text,score:[...concepts10(text)].filter(t=>keys.has(t)).length}))
+  .filter(x=>x.score).sort((a,b)=>b.score-a.score).slice(0,2).map(x=>x.text);
+}
+function method10(stats,previous){
+ const names=Object.keys(stats);
+ const ranked=names.sort((a,b)=>{
+  const utility=k=>stats[k].n?(stats[k].right+1)/(stats[k].n+2):1;
+  return utility(b)-utility(a)||stats[a].n-stats[b].n;
+ });
+ return ranked.find(n=>n!==previous)||ranked[0];
+}
+function brain10(log=learningState().log,now=Date.now()){
+ const today=C.dayNo(now),records=new Map(),stats=Object.fromEntries(Object.keys(techniques10).map(k=>[k,{n:0,right:0}]));
+ for(const r of log){
+  if(!r.ai?.usable||r.flagged||r.edited||isFeedback(r)||r.time>now)continue;
+  const encountered=new Set();
+  for(const c of r.ai.corrections){
+   if(C.optionalWording(c))continue;
+   const key=skill10(c.tag);if(!key||encountered.has(key))continue;
+   encountered.add(key);
+   if(!records.has(key))records.set(key,{key,c,r,count:0,uses:new Set(),contexts:new Set(),examples:new Set()});
+   records.get(key).count++;
+  }
+ }
+ for(const t of records.values()){
+  t.stage=0;t.fails=0;t.due=C.dayNo(t.r.time)+1;t.seen=new Set();
+  for(const r of log){
+   if(r.time<=t.r.time||r.time>now||isFeedback(r)||r.usedHint||r.edited||r.parent||r.memoryUsed||r.repair||r.focusKey||r.flagged||!r.ai?.usable||!['live','conversation','topic','debate','check','placement','monthly'].includes(r.mode))continue;
+   const use=r.ai.grammarUse?.find(x=>x.key===t.key);
+   if(!use||phraseText(t.r.prompt)===phraseText(r.prompt)||phraseText(use.quote)===phraseText(t.c.better)||t.contexts.has(phraseText(r.prompt))||t.examples.has(phraseText(use.quote)))continue;
+   if(C.dayNo(r.time)>C.dayNo(t.r.time)){t.contexts.add(phraseText(r.prompt));t.examples.add(phraseText(use.quote));t.uses.add(C.dayNo(r.time))}
+  }
+ }
+ for(const result of state.journal.brain?.results||[]){
+  const t=records.get(result.key);
+  if(!t||result.time<=t.r.time||result.time>now)continue;
+  const day=C.dayNo(result.time);
+  if(day<t.due||t.seen.has(result.index))continue;
+  const ok=result.answer.trim().toLowerCase()===skills10[t.key][5][result.index][1].toLowerCase();
+  if(result.practised){const stat=stats[result.method];stat.n++;stat.right+=+ok;}
+  t.seen.add(result.index);
+  t.last=result.time;t.failed=!ok;t.fails+=+!ok;t.method=result.method;
+  t.stage=ok?Math.min(intervals10.length,t.stage+1):0;
+  t.due=day+(intervals10[t.stage]||90);
+  if(t.seen.size===skills10[t.key][5].length)t.seen.clear();
+ }
+ const all=[...records.values()].sort((a,b)=>a.due-b.due||b.count-a.count);
+ for(const t of all){
+  t.next=method10(stats,t.failed?t.method:'');
+  t.solid=t.stage>=5&&t.uses.size>=2;
+ }
+ return {all,stats,today,due:all.filter(t=>t.due<=today)};
+}
+function targets10(p){
+ const model=brain10(p.log);
+ const t=model.due[0];
+ if(!t)return '';
+ return list(line('Check your recall',skills10[t.key][0]+' · '+model.due.length+' due today','refresh','recall10',t.key));
+}
+function daily10(plan,p){
+ const b=brain10(p.log);
+ const t=b.all.find(t=>t.last&&C.dayNo(t.last)===b.today)||b.all.find(t=>t.due===b.today+1&&!t.solid);
+ if(!t)return plan;
+ const [name,unit,scene,,rule]=skills10[t.key];
+ if(!plan[1].done&&!plan[1].override?.focusKey&&(!plan[1].error||skill10(plan[1].error.tag)===t.key)){
+  const exercise={contrast:'Compare your first version with the correction. Change the person or the time.',story:'Use the pattern in a three-sentence story with a surprise ending.',explain:'Teach the pattern to a friend and invent a different example.'}[t.next];
+  plan[1]={slot:1,mode:'review',seconds:plan[1].seconds,title:name,done:false,reason:techniques10[t.next]+' · delayed practice',override:{heading:name,unit,repair:t.c.tag,text:t.c.better,prompt:exercise+' '+rule,method10:t.next,hint:[]}};
+ }
+ if(plan[3].mode==='conversation'&&!plan[3].done&&plan[3].scene&&!plan[3].role&&!plan[3].override){
+  plan[3]={...plan[3],title:name+' in conversation',scene:scene+' '+['A friend asks for details.','Someone disagrees with one detail.','A visitor needs your help.'][b.today%3],reason:'Use a recent pattern in a new situation.'};
+ }
+ return plan;
+}
+let recall10=null;
+function showRecall10(key){
+ const t=brain10().due.find(t=>t.key===key);
+ if(!t)return;
+ const bank=skills10[key][5],pool=bank.map((_,i)=>i).filter(i=>!t.seen.has(i));
+ const index=pool[Math.floor(Math.random()*pool.length)];
+ const practice=learningState().log.find(r=>r.time>(t.last||t.r.time)&&C.dayNo(r.time)<C.dayNo(Date.now())&&r.repair&&skill10(r.repair)===key&&r.voice>=5&&has10(techniques10,r.method10));
+ recall10={key,index,method:practice?.method10||t.next,practised:!!practice};
+ sheet('Delayed review',eyebrow('One missing word or phrase')+'<h2>'+esc(bank[index][0])+'</h2><label>Your answer<input id="blank10" maxlength="60" autocomplete="off" spellcheck="false"></label><small>Choose from “'+esc(lemma10(bank[index]))+'”.</small>',
+  btn('grade10','Check answer','btn','tick')+btn('dismiss','Later','link'));
+}
+function lemma10(row){
+ const pair=[row[1],row[2]];
+ return pair.sort().join(' / ');
+}
+function grade10(){
+ const a=recall10,answer=$('blank10')?.value?.trim();if(!a||!answer)return toast('Enter an answer first.');
+ const t=brain10().due.find(t=>t.key===a.key);if(!t)return;
+ const [name,unit,scene,,rule,bank]=skills10[a.key],q=bank[a.index],ok=answer.toLowerCase()===q[1].toLowerCase();
+ const old=state.journal.brain.results;
+ state.journal.brain.results=old.concat({...a,time:Date.now(),answer:ok?q[1]:''}).slice(-4000);
+ if(!persist()){state.journal.brain.results=old;return}
+ recall10=null;
+ const next=brain10().all.find(x=>x.key===a.key);
+ hide();render(false);
+ if(ok)feel('correct');
+ sheet(ok?'Correct':'Try this pattern',eyebrow(name)+'<h2>'+esc(q[0].replace('___',q[1]))+'</h2><p>'+esc(rule)+'</p>'+dataLine('Next check','In '+(next.due-C.dayNo(Date.now()))+' days')+
+  '<small>Short answer practice is tracked separately from use in conversation.</small>',
+  btn('apply10','Use it in conversation','btn','chat',a.key)+btn('unitExercises','Murphy · Unit '+unit,'btn alt','book',unit)+btn('dismiss','Done','link'));
+}
+
+function panel10(p){
+ const b=brain10(p.log),notes=state.journal.brain.notes;
+ const cards=b.all.map(t=>{
+  const [label,unit]=skills10[t.key];
+  return '<div class="target10">'+eyebrow(t.solid?'Retained in practice':t.due<=b.today?'Due today':'Due in '+(t.due-b.today)+'d')+
+   '<h2>'+label+'</h2><p>'+esc(t.c.said)+' → '+esc(t.c.better)+'</p>'+
+   dataLine('Delayed checks in a row',t.stage+' / 7')+dataLine('Use in new contexts',t.uses.size+' days')+
+   dataLine('Suggested approach',techniques10[t.next])+
+   (t.due<=b.today?btn('recall10','Check recall','btn','tick',t.key):'')+
+   '<div class="tools">'+btn('learn10','Practise','soft','mic',t.key)+btn('unitExercises','Unit '+unit,'soft','book',unit)+'</div></div>';
+ }).join('');
+ return fold('strategy10','Learning strategy',b.all.length?b.due.length+' due · '+b.all.filter(t=>t.solid).length+' retained':'How your tutor adapts',
+ '<p>Corrections from your speech start short checks after 1, 3, 7, 14, 30, 60 and 90 days. Another mistake restarts the sequence.</p>'+
+ '<small>Eight core grammar patterns have typed checks. Retention needs five successful checks plus coach evidence from two other days in new contexts. Other topics stay in your notebook. AI can misinterpret speech.</small>'+
+ cards+section('After practice')+Object.entries(b.stats).map(([k,v])=>dataLine(techniques10[k],v.n?v.right+' / '+v.n+' later correct':'No checks yet')).join('')+
+ '<small>Cadence tries unused methods, then favours better delayed results. It changes method after a miss. These patterns are tentative.</small>','target')+
+ fold('memory10','Memory notes',notes.length+' saved · local only',
+ '<p>Add interests or learning preferences. Cadence matches related topics on this phone. Notes stay out of AI requests and are included in backups.</p>'+
+ notes.map((n,i)=>line(n,'Edit or remove','book','editNote10',i)).join('')+
+ (notes.length<24?btn('editNote10','Add a note','btn alt','book','new'):'')+
+ '<small>To remove a correction from planning, flag its session or delete it from History.</small>','book');
+}
+function relevant10(p,query=''){
+ const notes=recallNotes10(p,query);
+ return notes.length?fold('reminder10','From your notes','Private reminders for this topic',notes.map(n=>'<p>'+esc(n)+'</p>').join(''),'book'):'';
+}
+function learn10(key){
+ const t=brain10().all.find(t=>t.key===key);if(!t)return;
+ const [name,unit,scene,,rule]=skills10[key];
+ begin('review',{seconds:120,override:{heading:name,unit,repair:t.c.tag,text:t.c.better,method10:t.next,hint:[],
+  prompt:techniques10[t.next]+'. '+rule+' '+scene}});
+}
+function summary10(p){
+ const days=filter||0,today=C.dayNo(Date.now());
+ function sample(offset){
+  const within=r=>r.time>state.journal.since&&r.time<=Date.now()&&(!days||today-C.dayNo(r.time)>=offset&&today-C.dayNo(r.time)<offset+days);
+  const rows=p.log.filter(r=>within(r)&&!isFeedback(r));
+  const speech=rows.reduce((n,r)=>n+(r.mode==='live'?r.flow?.active||0:r.voice||0),0);
+  const delays=rows.map(r=>r.flow?.delay).filter(Number.isFinite).sort((a,b)=>a-b);
+  const papers=state.papers.filter(r=>within(r)&&!r.repeat&&r.answers);
+  const mark=rows=>rows.length?rows.reduce((n,r)=>n+paperMark(r),0)+' / '+(4*rows.length):'—';
+  const seen=new Set(),again=new Set();
+  for(const r of rows)for(const k of new Set((r.ai?.corrections||[]).filter(c=>!C.optionalWording(c)).map(x=>C.skillTag(x.tag)))){
+   if(seen.has(k))again.add(k);seen.add(k);
+  }
+  const phrases=new Set(rows.filter(r=>!r.edited&&!r.usedHint&&!r.parent&&!r.memoryUsed&&!r.repair&&!r.focusKey&&['live','topic','conversation','debate','check','placement','monthly'].includes(r.mode)).flatMap(r=>r.spoken||[]));
+  const checks=state.journal.brain.results.filter(within);
+  const tests=state.studio.exams.filter(t=>within(t)&&!t.repeat);
+  return [speech?short(speech):'—',phrases.size,again.size,checks.length?checks.filter(r=>r.answer===skills10[r.key][5][r.index][1]).length+' / '+checks.length:'—',
+   delays.length?(delays[Math.floor(delays.length/2)]/1000).toFixed(1)+' s':'—',mark(papers.filter(r=>r.version===41)),mark(papers),tests.length?tests.reduce((n,t)=>n+packResult10(benchmarkPack10(),t).hits,0)+' / '+4*tests.length:'—'];
+ }
+ const now=sample(0),before=days?sample(days):[];
+ const b=brain10(p.log);
+ return fold('month10','Learning report',days?'Previous '+days+' days → last '+days+' days':'Since the last memory reset',
+ ['Speech estimate','Phrases used unaided','Recurring patterns','Delayed answers','Median reply delay','New listening papers','New objective papers','New benchmarks']
+ .map((title,i)=>dataLine(title,(days?before[i]+' → ':'')+now[i])).join('')+
+ dataLine('Currently retained',b.all.filter(t=>t.solid).length+' / '+b.all.length)+
+ '<small>Speech uses detected activity and excludes old Live calls without measurements. Phrase matches do not prove accuracy. Counts exclude flagged sessions. Paper totals use the first attempt only.</small>'+
+ providerEvidence10(p.log),'chart');
+}
+function providerEvidence10(log){
+ const groups=new Map();
+ for(const r of log){
+  if(!(r.check||r.mode==='check')||!r.ai?.usable||r.memoryUsed||r.edited||r.usedHint||r.parent)continue;
+  const key=r.reportedModel||r.reportModel||r.provider||'Earlier coach',g=groups.get(key)||[0,0];
+  g[1]++;if(['accuracy','range','interaction','coherence'].every(k=>r.ai.proof?.[k]&&r.ai.levels?.[k]))g[0]++;
+  groups.set(key,g);
+ }
+ return groups.size?section('Evidence by coach')+[...groups].slice(0,5).map(([k,v])=>dataLine(k,v[0]+' / '+v[1])).join('')+
+ '<small>All-time checks with supporting quotes for all four text skills. Use objective papers to compare progress when changing models. This does not measure model accuracy.</small>':'';
+}
+function brainAction10(a,v){
+ if(a==='editNote10'){
+  const n=state.journal.brain.notes[v]||'';
+  sheet('Private reminder','<label>Interest or preference<textarea id="private10" rows="3" maxlength="160">'+esc(n)+'</textarea></label><small>Avoid sensitive details. This note is included in your backups.</small>',
+   btn('note10','Save note','btn','tick',v)+(n?btn('dropNote10','Delete note','link negative','',v):''));
+ }else if(a==='note10'||a==='dropNote10'){
+  const b=state.journal.brain,old=b.notes;let next=old.slice();
+  const text=$('private10').value.trim().slice(0,160);
+  if(a==='dropNote10')next.splice(+v,1);
+  else if(!text)return true;
+  else if(v==='new'&&next.length<24)next.push(text);
+  else if(Number.isInteger(+v)&&next[+v])next[+v]=text;
+  b.notes=next;
+  if(!persist()){b.notes=old;return true}
+  hide();render(false);
+ }else if(a==='recall10')showRecall10(v);
+ else if(a==='grade10')grade10();
+ else if(a==='learn10')learn10(v);
+ else if(a==='apply10'&&has10(skills10,v))startConversation({scene:skills10[v][2],seconds:180});
+ else return false;
+ return true;
+}

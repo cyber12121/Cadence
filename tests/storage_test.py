@@ -1,0 +1,209 @@
+"""Run production Journal and Archive on the host. Android SQLite calls go to Python SQLite in memory."""
+import os,subprocess,sys,tempfile
+from pathlib import Path
+
+root=Path(__file__).resolve().parents[1]
+java=root/'app/src/main/java/app/cadence/coach'
+jdk=Path(os.environ['JAVA_HOME'])/'bin'
+sdk=Path(os.environ.get('ANDROID_HOME') or os.environ['ANDROID_SDK_ROOT'])
+gson = next((sdk/'cmdline-tools').rglob('gson-*.jar'),None)
+if not gson:
+    cache=Path(os.environ.get('GRADLE_USER_HOME',Path.home()/'.gradle'))
+    gson=next((cache/'wrapper/dists').glob('gradle-*/**/lib/gson-*.jar'),None)
+if not gson:
+    raise SystemExit("Install Android SDK command-line tools (for the host test's Gson library).")
+sources={
+'JournalKey.java':'''package app.cadence.coach;
+import javax.crypto.*;
+class JournalKey{
+ static SecretKey key;
+ static SecretKey get(boolean create)throws Exception{
+  if(create&&key==null)key=KeyGenerator.getInstance("AES").generateKey();
+  return key;
+ }
+}''',
+'db.py':r'''
+import base64,json,sqlite3,sys
+db=sqlite3.connect(':memory:',isolation_level=None)
+for line in sys.stdin:
+    query,params=json.loads(line)
+    params=[base64.b64decode(arg['blob']) if isinstance(arg,dict) else arg for arg in params]
+    rows=db.execute(query,params).fetchall()
+    print(json.dumps(rows,default=lambda b:base64.b64encode(b).decode()),flush=True)
+''',
+'android/content/Context.java':'''package android.content;
+import java.io.File;
+public class Context {public File getFilesDir(){return new File(".");}}
+''',
+'android/util/AtomicFile.java':'''package android.util;
+import java.io.*;
+public class AtomicFile {
+ File file;
+ public AtomicFile(File f){file=f;}
+ public File getBaseFile(){return file;}
+ public byte[] readFully()throws IOException{try(FileInputStream in=new FileInputStream(file)){return in.readAllBytes();}}
+ public void delete(){file.delete();}
+}''',
+'android/database/Cursor.java':'''package android.database;
+import com.google.gson.*;
+public class Cursor implements AutoCloseable{
+ private final JsonArray rows;private int pos=-1;
+ public Cursor(JsonArray rows){this.rows=rows;}
+ public boolean moveToNext(){return ++pos<rows.size();}
+ public boolean moveToFirst(){pos=0;return rows.size()>0;}
+ public boolean isFirst(){return pos==0;}
+ public int getCount(){return rows.size();}
+ public String getString(int i){return rows.get(pos).getAsJsonArray().get(i).getAsString();}
+ public byte[] getBlob(int i){return java.util.Base64.getDecoder().decode(getString(i));}
+ public void close(){}
+}''',
+'android/database/sqlite/SQLiteDatabase.java':'''package android.database.sqlite;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import com.google.gson.*;
+import android.database.Cursor;
+public class SQLiteDatabase {
+ final Process db;
+ final PrintWriter out;final BufferedReader in;
+ boolean success;
+ public SQLiteDatabase(){
+  try{
+   db=new ProcessBuilder(System.getProperty("python"),"db.py").redirectError(ProcessBuilder.Redirect.INHERIT).start();
+   out=new PrintWriter(db.getOutputStream(),true,StandardCharsets.UTF_8);
+   in=new BufferedReader(new InputStreamReader(db.getInputStream(),StandardCharsets.UTF_8));
+  }catch(IOException ex){throw new AssertionError(ex);}
+ }
+ private JsonArray query(String sql,Object[] params){
+  JsonArray values=new JsonArray();
+  if(params!=null)for(Object arg:params){
+   if(arg instanceof byte[]){
+    JsonObject obj=new JsonObject();obj.addProperty("blob",java.util.Base64.getEncoder().encodeToString((byte[])arg));values.add(obj);
+   }else values.add(new Gson().toJsonTree(arg));
+  }
+  JsonArray line=new JsonArray();line.add(sql);line.add(values);
+  out.println(line);
+  try{return JsonParser.parseString(in.readLine()).getAsJsonArray();}catch(Exception e){throw new AssertionError(sql,e);}
+ }
+ public Cursor rawQuery(String q,String[] p){return new Cursor(query(q,p));}
+ public void execSQL(String sql){query(sql,null);}
+ public void execSQL(String sql,Object[] args){query(sql,args);}
+ public void delete(String table,String where,String[] args){
+  query("DELETE FROM "+table+(where==null?"":" WHERE "+where),args);
+ }
+ public void beginTransaction(){success=false;execSQL("BEGIN");}
+ public void setTransactionSuccessful(){success=true;}
+ public void endTransaction(){execSQL(success?"COMMIT":"ROLLBACK");}
+ public void close(){out.close();}
+}''',
+'android/database/sqlite/SQLiteOpenHelper.java':'''package android.database.sqlite;
+import android.content.Context;
+public abstract class SQLiteOpenHelper {
+ private SQLiteDatabase db;
+ public SQLiteOpenHelper(Context c,String file,Object f,int v){}
+ public abstract void onCreate(SQLiteDatabase db);
+ public abstract void onUpgrade(SQLiteDatabase db,int old,int next);
+ public SQLiteDatabase getReadableDatabase(){return getWritableDatabase();}
+ public SQLiteDatabase getWritableDatabase(){if(db==null){db=new SQLiteDatabase();onCreate(db);}return db;}
+ public void close(){db.close();}
+}''',
+'org/json/JSONObject.java':'''package org.json;
+import com.google.gson.*;
+public class JSONObject {
+ final JsonObject o;
+ public JSONObject(String s){o=JsonParser.parseString(s).getAsJsonObject();}
+ public JSONObject put(String k,boolean v){o.addProperty(k,v);return this;}
+ public void remove(String k){o.remove(k);}
+ public String toString(){return o.toString();}
+}''',
+'org/json/JSONArray.java':'''package org.json;
+import com.google.gson.*;
+public class JSONArray {
+ final JsonArray a;
+ public JSONArray(String s){a=JsonParser.parseString(s).getAsJsonArray();}
+ public JSONArray getJSONArray(int i){return new JSONArray(a.get(i).toString());}
+ public int length(){return a.size();}
+ public String getString(int i){return a.get(i).getAsString();}
+ public long getLong(int i){return a.get(i).getAsLong();}
+}''',
+'Probe.java':r'''package app.cadence.coach;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.io.*;
+import com.google.gson.*;
+public class Probe {
+ static String change(String id,long time,String extra){
+  JsonArray row=new JsonArray();
+  row.add(id);row.add(time);
+  row.add("{\"id\":\""+id+"\",\"audio\":true,\"keep\":true,\"turns\":\""+extra+"\"}");
+  row.add("{\"id\":\""+id+"\"}");
+  JsonArray rows=new JsonArray();rows.add(row);return rows.toString();
+ }
+ static char[] password(){return "test only • 春天 12345".toCharArray();}
+ static JsonObject json(String data){return JsonParser.parseString(data).getAsJsonObject();}
+ public static void main(String[] args)throws Exception{
+  Journal j=new Journal(new android.content.Context());
+  assert j.load().equals("");
+  Journal migrated=new Journal(new android.content.Context());
+  var db=migrated.getWritableDatabase();
+  db.execSQL("DROP TABLE envelope");
+  db.execSQL("INSERT INTO profile VALUES(0,?)",new Object[]{"{\"aim\":\"personal\"}".getBytes(StandardCharsets.UTF_8)});
+  db.execSQL("INSERT INTO sessions VALUES('abc',111,?,?)",new Object[]{"{\"turns\":\"private\"}","{\"id\":\"abc\"}"});
+  db.beginTransaction();migrated.onUpgrade(db,1,2);db.setTransactionSuccessful();db.endTransaction();
+  var field=Journal.class.getDeclaredField("dataKey");field.setAccessible(true);field.set(migrated,null);
+  assert migrated.load().contains("personal")&&migrated.session("abc").contains("private");
+  try(var c=db.rawQuery("SELECT data FROM sessions",null)){
+   assert c.moveToFirst()&&!new String(c.getBlob(0),StandardCharsets.UTF_8).contains("private");
+  }
+  db.execSQL("UPDATE sessions SET data=summary");
+  try{migrated.session("abc");throw new AssertionError();}catch(IllegalStateException expected){}
+  Path old=Path.of("learning.json");Files.writeString(old,"legacy");
+  assert j.load().equals("legacy");
+  String large="é".repeat(70000);
+  String meta="{\"version\":1,\"aim\":\""+large+"\",\"allowCredits\":true,\"log\":[]}";
+  assert !j.commit(meta,"[[1]]","[]",0);
+  assert j.load().equals("legacy");
+  assert j.stage(change("one",1,"dialogue"),true);
+  assert j.stage(change("two",2,"other"),false);
+  assert j.commit(meta,"[]","[]",2);
+  assert !Files.exists(old);
+  assert json(j.load()).get("aim").getAsString().equals(large);
+  assert !j.load().contains("dialogue");
+  assert json(j.load()).getAsJsonArray("log").get(0).getAsJsonObject().get("id").getAsString().equals("two");
+  assert j.session("one").contains("dialogue");
+  assert j.stage(change("three",3,"staged"),true);
+  assert !j.commit("{}","[[0]]","[\"one\"]",1);
+  assert j.load().contains("one")&&!j.load().contains("three");
+  assert j.session("one").contains("dialogue");
+  assert j.commit(meta,change("one",1,"amended"),"[\"two\"]",0);
+  assert j.session("one").contains("amended");
+  assert !j.load().contains("two");
+  byte[] plain=Archive.encode(j::export,null);
+  String text=new String(plain,StandardCharsets.UTF_8);
+  assert text.contains("amended")&&!text.contains("\"keep\":true")&&!text.contains("\"audio\":true");
+  assert !text.contains("\"allowCredits\":true")&&!text.contains("indexed");
+  char[] secret=password();
+  byte[] data=Archive.encode(j::export,secret);
+  assert secret[0]==0&&Archive.encrypted(data)&&!Archive.encrypted(plain);
+  assert !Arrays.equals(data,Archive.encode(j::export,password()));
+  assert Archive.open(data,password()).equals(text);
+  try{Archive.open(data,"other secret".toCharArray());throw new AssertionError();}catch(javax.crypto.AEADBadTagException expected){}
+  data[data.length-1]^=1;
+  try{Archive.open(data,password());throw new AssertionError();}catch(javax.crypto.AEADBadTagException expected){}
+  try{Archive.read(new ByteArrayInputStream(plain),100);throw new AssertionError();}catch(IOException expected){}
+  String big="Practice today. ".repeat(850000);
+  assert Archive.open(Archive.encode(w->w.write(big),password()),password()).equals(big);
+  j.close();
+  System.out.println("PASS: SQLite migration, rollback, upsert, lazy loading and cleartext exclusions. Encrypted backup passed large round trip, wrong password and tamper checks.");
+ }
+}'''
+}
+with tempfile.TemporaryDirectory(dir=root/'build') as directory:
+    d=Path(directory)
+    for name,content in sources.items():
+        p=d/name
+        p.parent.mkdir(parents=True,exist_ok=True)
+        p.write_text(content,encoding='utf8')
+    ext='.exe' if os.name=='nt' else ''
+    subprocess.run([jdk/('javac'+ext),'-encoding','UTF-8','-cp',gson,'-d',d,java/'Journal.java',java/'Archive.java',*d.rglob('*.java')],check=True)
+    subprocess.run([jdk/('java'+ext),'-Dpython='+sys.executable,'-ea','-cp',str(d)+os.pathsep+str(gson),'app.cadence.coach.Probe'],cwd=d,timeout=60,check=True)

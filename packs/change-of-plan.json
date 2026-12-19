@@ -1,0 +1,72 @@
+{
+  "format": "cadence-pack-1",
+  "title": "A change of plan",
+  "items": [
+    {
+      "type": "phrase",
+      "level": "B1",
+      "prompt": "Explain why a project is late. Give two ways to catch up.",
+      "text": "fall behind schedule"
+    },
+    {
+      "type": "scene",
+      "level": "B2",
+      "prompt": "Your customer needs the delivery on Friday. Negotiate a partial shipment and a later date for the rest."
+    },
+    {
+      "type": "listen",
+      "level": "B1",
+      "prompt": "Listen, then explain the change and suggest a solution.",
+      "text": "The train was supposed to leave at eight. Now it will leave at ten. The last bus from the station departs at ten thirty, before we arrive."
+    },
+    {
+      "type": "grammar",
+      "level": "B1",
+      "prompt": "We ___ the supplier yesterday.",
+      "options": [
+        "have called",
+        "called",
+        "call"
+      ],
+      "key": 1,
+      "why": "Yesterday gives a finished past time.",
+      "unit": 5
+    },
+    {
+      "type": "quiz",
+      "level": "B2",
+      "prompt": "Which reply acknowledges the impact before proposing a solution?",
+      "options": [
+        "Our van failed.",
+        "I know this disrupts your plans. Could we split the delivery?",
+        "Please reschedule."
+      ],
+      "key": 1,
+      "why": "It recognises the problem for the customer and asks about an alternative."
+    },
+    {
+      "type": "quiz",
+      "level": "C1",
+      "prompt": "Which line avoids a firm promise while giving a useful forecast?",
+      "options": [
+        "It should arrive by noon, subject to customs clearance.",
+        "It will arrive at noon.",
+        "There are no guarantees."
+      ],
+      "key": 0,
+      "why": "Should signals an expectation and the final phrase states the condition."
+    },
+    {
+      "type": "quiz",
+      "level": "C2",
+      "prompt": "A colleague says “That timeline is certainly ambitious” and hesitates. Which reply checks the implication without presuming intent?",
+      "options": [
+        "So you oppose it.",
+        "Thanks for supporting me.",
+        "Are there particular assumptions you would like us to revisit?"
+      ],
+      "key": 2,
+      "why": "The question invites clarification without treating hesitation as proof."
+    }
+  ]
+}
