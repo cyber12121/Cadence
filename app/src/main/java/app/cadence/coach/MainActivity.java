@@ -24,12 +24,16 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
 
 public final class MainActivity extends CadenceHost {
     static final String HOST="cadence.invalid", KEY="cadence-key-v1";
     private FrameLayout holder;
+    private final ExecutorService workers=Executors.newFixedThreadPool(3);
+    private Runnable unregisterBack;
     private volatile String offlineVoices="[]";
         private final Map<String,android.speech.tts.Voice> installed=new HashMap<>();
         private String defaultEnglish="";
@@ -68,7 +72,8 @@ public final class MainActivity extends CadenceHost {
     MediaPlayer player;
     volatile Take take;
     volatile Coach coach;
-    volatile String token="",googleToken="",nvidiaToken="";
+    volatile String googleToken="",nvidiaToken="";
+    private String themePref="system";
     LiveSession live;
     int pendingLive;
     volatile boolean dead;
@@ -84,8 +89,12 @@ public final class MainActivity extends CadenceHost {
         new java.util.concurrent.atomic.AtomicReference<>("");
     private boolean acceptFeedback(Intent intent){
         if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction())||
-           !"text/plain".equals(intent.getType())||
            (intent.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return false;
+        String type=intent.getType();
+        if(type==null)return false;
+        int semi=type.indexOf(';');
+        if(semi>=0)type=type.substring(0,semi);
+        if(!"text/plain".equals(type.trim().toLowerCase(Locale.ROOT)))return false;
         try{
             CharSequence value=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
             if(value==null||value.length()==0)return false;
@@ -93,7 +102,11 @@ public final class MainActivity extends CadenceHost {
                 Toast.makeText(this,"Share up to 24,000 characters at a time.",Toast.LENGTH_LONG).show();
                 return false;
             }
-            return sharedFeedback.compareAndSet("",value.toString());
+            if(!sharedFeedback.compareAndSet("",value.toString())){
+                Toast.makeText(this,"Previous shared text is still waiting to be imported.",Toast.LENGTH_LONG).show();
+                return false;
+            }
+            return true;
         }catch(RuntimeException invalid){return false;}
     }
     @Override protected void onNewIntent(Intent intent){
@@ -106,9 +119,18 @@ public final class MainActivity extends CadenceHost {
         automatic=AutoBackup.get(this);
         store=automatic.journal;
         automatic.observer=refreshBackup;
-        try{token=unlock("");}catch(Exception ignored){}
-        try{googleToken=unlock("google-");}catch(Exception ignored){}
-        try{nvidiaToken=unlock("nvidia-");}catch(Exception ignored){}
+        List<String> failedKeys=new ArrayList<>();
+        if(prefs().contains("cipher")||prefs().contains("iv"))prefs().edit().remove("cipher").remove("iv").apply();
+        themePref=prefs().getString("theme","system");
+        if(!"light".equals(themePref)&&!"dark".equals(themePref))themePref="system";
+        googleToken=unlockSaved("google-","Google AI Studio",failedKeys);
+        nvidiaToken=unlockSaved("nvidia-","NVIDIA",failedKeys);
+        if(!failedKeys.isEmpty()){
+            String msg=failedKeys.size()==1
+                ?"Could not unlock your saved "+failedKeys.get(0)+" API key. Please add it again."
+                :"Could not unlock saved API keys ("+android.text.TextUtils.join(", ",failedKeys)+"). Please add them again.";
+            Toast.makeText(this,msg,Toast.LENGTH_LONG).show();
+        }
         holder=new FrameLayout(this);
         web=new WebView(this);
         attachCadence(holder,web);
@@ -120,6 +142,12 @@ public final class MainActivity extends CadenceHost {
             });
         }
         setContentView(holder);
+        if(Build.VERSION.SDK_INT>=33){
+            android.window.OnBackInvokedDispatcher dispatcher=getOnBackInvokedDispatcher();
+            android.window.OnBackInvokedCallback callback=this::navigateBack;
+            dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);
+            unregisterBack=()->dispatcher.unregisterOnBackInvokedCallback(callback);
+        }
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -158,13 +186,21 @@ public final class MainActivity extends CadenceHost {
         }));
     }
     private boolean nightMode(){
+        if("dark".equals(themePref))return true;
+        if("light".equals(themePref))return false;
         return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
     }
     private void applyTheme(){
         boolean dark=nightMode();
-        int color=dark?Color.rgb(16,23,22):Color.rgb(246,248,246);
+        int color=dark?Color.rgb(15,21,20):Color.rgb(245,247,245);
         holder.setBackgroundColor(color);
         web.setBackgroundColor(color);
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController controller=getWindow().getInsetsController();
+            int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(controller!=null)controller.setSystemBarsAppearance(dark?0:light,light);
+            return;
+        }
         getWindow().setStatusBarColor(color);
         getWindow().setNavigationBarColor(color);
         int icons=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -187,47 +223,67 @@ public final class MainActivity extends CadenceHost {
           .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return g.generateKey();
     }
+    private String unlockSaved(String prefix,String label,List<String> failed){
+        if(prefs().getString(prefix+"cipher","").isEmpty())return "";
+        try{return unlock(prefix);}
+        catch(Exception e){failed.add(label);return "";}
+    }
     String unlock(String prefix)throws Exception{
         String code=prefs().getString(prefix+"cipher","");
         if(code.isEmpty())return "";
-        Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.DECRYPT_MODE,master(),new GCMParameterSpec(128,Base64.decode(prefs().getString(prefix+"iv",""),Base64.NO_WRAP)));
-        return new String(c.doFinal(Base64.decode(code,Base64.NO_WRAP)),StandardCharsets.UTF_8);
+        byte[] iv=Base64.decode(prefs().getString(prefix+"iv",""),Base64.NO_WRAP);
+        byte[] data=Base64.decode(code,Base64.NO_WRAP);
+        SecretKey key=master();
+        byte[] aad=("Cadence/Key/"+prefix).getBytes(StandardCharsets.UTF_8);
+        try{
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,iv));
+            c.updateAAD(aad);
+            return new String(c.doFinal(data),StandardCharsets.UTF_8);
+        }catch(javax.crypto.AEADBadTagException legacy){
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,iv));
+            return new String(c.doFinal(data),StandardCharsets.UTF_8);
+        }
     }
     void setToken(String prefix,String value,boolean remember)throws Exception{
+        boolean google="google-".equals(prefix),nvidia="nvidia-".equals(prefix);
+        if(!google&&!nvidia)return;
         SharedPreferences.Editor e=prefs().edit().remove(prefix+"cipher").remove(prefix+"iv");
         if(remember&&!value.isEmpty()){
-            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,master());
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE,master());
+            c.updateAAD(("Cadence/Key/"+prefix).getBytes(StandardCharsets.UTF_8));
             e.putString(prefix+"cipher",Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP));
             e.putString(prefix+"iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP));
         }
         if(!e.commit())throw new IOException();
-        if("google-".equals(prefix))googleToken=value;
-        else if("nvidia-".equals(prefix))nvidiaToken=value;
-        else token=value;
-        send("google-".equals(prefix)?"googleKey":"nvidia-".equals(prefix)?"nvidiaKey":"key",!value.isEmpty());
+        if(google)googleToken=value;
+        else nvidiaToken=value;
+        send(google?"googleKey":"nvidiaKey",!value.isEmpty());
     }
     void keyDialog(String prefix){
         boolean google="google-".equals(prefix),nvidia="nvidia-".equals(prefix);
-        String provider=google?"Google AI Studio":nvidia?"NVIDIA":"OpenRouter";
+        if(!google&&!nvidia)return;
+        String provider=google?"Google AI Studio":"NVIDIA";
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
         int d=(int)(20*getResources().getDisplayMetrics().density);box.setPadding(d,d/2,d,0);
         EditText input=new EditText(this);input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint(google?"Gemini API key":nvidia?"nvapi-…":"sk-or-…");
+        input.setHint(google?"Gemini API key":"nvapi-…");
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         CheckBox remember=new CheckBox(this);remember.setText("Remember on this device (encrypted)");
         box.addView(input);box.addView(remember);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Your "+provider+" key")
-            .setMessage((google?"Use a free-tier AI Studio project for live speaking.":nvidia?
-                "Use your NVIDIA developer key for text reviews.":"Use a separate key with a spending limit.")+
+            .setMessage((google?"Use a free-tier AI Studio project for live speaking.":
+                "Use your NVIDIA developer key for text reviews.")+
                 " Leave the box unticked for this session only.")
             .setView(box).setNegativeButton("Cancel",null).setPositiveButton("Use key",null).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String k=input.getText().toString().trim();
-            boolean wrongProvider=google?(k.startsWith("sk-")||k.startsWith("nvapi-")):nvidia?!k.startsWith("nvapi-"):!k.startsWith("sk-or-");
+            boolean wrongProvider=google?(k.startsWith("sk-")||k.startsWith("nvapi-")):!k.startsWith("nvapi-");
             if(wrongProvider||!k.matches("[!-~]{20,300}")){
                 input.setError("Enter a valid "+provider+" API key.");return;
             }
@@ -236,8 +292,10 @@ public final class MainActivity extends CadenceHost {
         });
     }
     void send(String event,Object object){
-        String json=object instanceof String?JSONObject.quote((String)object).replace("\u2028","\\u2028").replace("\u2029","\\u2029"):String.valueOf(object);
-        runOnUiThread(()->{if(!dead)web.evaluateJavascript("window.nativeEvent && window.nativeEvent('"+event+"',"+json+")",null);});
+        String payload=object instanceof String?JSONObject.quote((String)object):String.valueOf(object);
+        String script=("window.nativeEvent && window.nativeEvent("+JSONObject.quote(event)+","+payload+")")
+            .replace("\u2028","\\u2028").replace("\u2029","\\u2029");
+        runOnUiThread(()->{if(!dead)web.evaluateJavascript(script,null);});
     }
     void warn(String text){send("error",text);}
     private volatile String voiceSet="";
@@ -270,7 +328,7 @@ public final class MainActivity extends CadenceHost {
     }
     private VideoPractice videoPractice;
     private void analysePhone(String id,int target){
-        new Thread(()->{
+        workers.execute(()->{
             try(VoiceArchive clip=new VoiceArchive(audio(id),master());InputStream bank=getAssets().open("phonemes.bin")){
                 if(clip.length()>16*32000+44)throw new IOException();
                 byte[] samples=new byte[(int)clip.length()-44];
@@ -279,7 +337,7 @@ public final class MainActivity extends CadenceHost {
                 send("phoneMatch21",new JSONObject().put("id",id).put("target",target).put("issue",result.issue)
                     .put("score",result.score).put("votes",result.agreement).put("start",result.start).put("end",result.end));
             }catch(Exception e){send("phoneFailure21",id);}
-        },"cadence-phone-compare").start();
+        });
     }
     private Uri selectedClip;
     private boolean clipPlaying;
@@ -290,15 +348,44 @@ public final class MainActivity extends CadenceHost {
         try{startActivityForResult(pick,74);}
         catch(Exception ex){warn("Open an audio file with the Android document picker.");}
     }
+    private AudioFocusRequest playbackFocus;
+    private static AudioAttributes speechAttributes(){
+        return new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+    }
+    private boolean requestPlaybackFocus(){
+        AudioManager manager=getSystemService(AudioManager.class);
+        if(manager==null)return true;
+        abandonPlaybackFocus();
+        AudioFocusRequest request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(speechAttributes())
+            .setOnAudioFocusChangeListener(change->{
+                if(!dead&&live==null&&player!=null&&(change==AudioManager.AUDIOFOCUS_LOSS||change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT))silence();
+            }).build();
+        if(manager.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return false;
+        playbackFocus=request;
+        return true;
+    }
+    private void abandonPlaybackFocus(){
+        AudioFocusRequest prior=playbackFocus;
+        playbackFocus=null;
+        if(prior!=null){
+            AudioManager manager=getSystemService(AudioManager.class);
+            if(manager!=null)manager.abandonAudioFocusRequest(prior);
+        }
+    }
     private void playClip(){
         silence();
         if(selectedClip==null||!foreground||take!=null||live!=null){warn("Choose an audio clip again.");return;}
         try{
             player=new MediaPlayer();
+            player.setAudioAttributes(speechAttributes());
             clipPlaying=true;
             player.setDataSource(this,selectedClip);
             player.setOnPreparedListener(m->{
                 if(m!=player||!foreground||!clipPlaying)return;
+                if(!requestPlaybackFocus()){silence();warn("Audio is in use by another app.");return;}
                 try{m.start();send("clipPlaying",true);}
                 catch(IllegalStateException e){silence();warn("Could not play the file.");}
             });
@@ -326,10 +413,12 @@ public final class MainActivity extends CadenceHost {
         paperToken=token;
         try(android.content.res.AssetFileDescriptor fd=getAssets().openFd("listening/"+clip+".mp3")){
             player=new MediaPlayer();
+            player.setAudioAttributes(speechAttributes());
             player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
             player.setOnPreparedListener(m->{
                 if(player!=m)return;
                 if(!foreground){paperEnd(m,false);return;}
+                if(!requestPlaybackFocus()){paperEnd(m,false);return;}
                 try{m.start();}catch(IllegalStateException ex){paperEnd(m,false);}
             });
             player.setOnCompletionListener(m->paperEnd(m,true));
@@ -343,6 +432,7 @@ public final class MainActivity extends CadenceHost {
         if(paperToken!=null){send("paperError",paperToken);paperToken=null;}
         if(player!=null){try{player.release();}catch(Exception ignored){}player=null;}
         if(tts!=null)tts.stop();
+        abandonPlaybackFocus();
     }
     private CaptionStream captions;
     private boolean wantCaptions,finishingTake;
@@ -394,6 +484,9 @@ public final class MainActivity extends CadenceHost {
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             wantedSeconds=seconds;askMicrophone(31,"Cadence needs your microphone to record your spoken answers.",()->warn("Microphone access was cancelled."));return;
         }
+        if(getFilesDir().getUsableSpace()<(long)Math.max(10,Math.min(seconds,1800))*20*Take.BLOCK*2+5_000_000L){
+            warn("Not enough free storage to start recording. Free up space and try again.");return;
+        }
         silence();
         try{
             Take t=new Take(audio(UUID.randomUUID().toString().replace("-","")),seconds);
@@ -435,6 +528,9 @@ public final class MainActivity extends CadenceHost {
         beginLive(id,false);
     }
     private AudioFocusRequest liveFocus;
+    private BroadcastReceiver noisyReceiver;
+    private int savedAudioMode=AudioManager.MODE_NORMAL;
+    private boolean audioModeChanged,commDeviceSet;
     private boolean focusForLive(int id){
         AudioManager manager=getSystemService(AudioManager.class);
         if(manager==null)return false;
@@ -449,7 +545,46 @@ public final class MainActivity extends CadenceHost {
                 liveEvent(id,"error","Another app needed audio. Review the available captions before starting a new call.");
             }).build();
         if(manager.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return false;
-        liveFocus=request;return true;
+        liveFocus=request;
+        try{
+            savedAudioMode=manager.getMode();
+            manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            audioModeChanged=true;
+        }catch(RuntimeException ignored){}
+        if(Build.VERSION.SDK_INT>=31){
+            try{
+                android.media.AudioDeviceInfo preferred=null;
+                for(android.media.AudioDeviceInfo dev:manager.getAvailableCommunicationDevices()){
+                    int t=dev.getType();
+                    if(t==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        ||t==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+                        ||t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET
+                        ||t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                        ||t==android.media.AudioDeviceInfo.TYPE_USB_HEADSET){
+                        preferred=dev;
+                        if(t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET
+                            ||t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                            ||t==android.media.AudioDeviceInfo.TYPE_USB_HEADSET)break;
+                    }
+                }
+                if(preferred!=null&&manager.setCommunicationDevice(preferred))commDeviceSet=true;
+            }catch(RuntimeException ignored){}
+        }
+        BroadcastReceiver receiver=new BroadcastReceiver(){
+            @Override public void onReceive(Context context,Intent intent){
+                if(dead||live==null||live.test||live.id!=id)return;
+                if(!AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction()))return;
+                endLive();
+                liveEvent(id,"error","Audio output disconnected. Review the available captions before starting a new call.");
+            }
+        };
+        try{
+            IntentFilter filter=new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(receiver,filter);
+            noisyReceiver=receiver;
+        }catch(RuntimeException ignored){}
+        return true;
     }
     void beginLive(int id,boolean test){
         if(!foreground||take!=null||live!=null||pendingLive!=0||googleToken.isEmpty()){
@@ -478,38 +613,85 @@ public final class MainActivity extends CadenceHost {
         }));
         keepAwake(true);
         if(!test&&liveTapeId.matches("[a-f0-9]{32}")){
-            try{
+            if(getFilesDir().getUsableSpace()<5_000_000L){
+                liveTapeId="";
+                send("message","Low storage: Live audio will not be saved. Your captions are separate.");
+            }else try{
                 tape=new VoiceTape(audio(liveTapeId));
                 live.capture=tape::write;
-            }catch(IOException e){send("message","Could not save Live audio. Check available storage.");}
+            }catch(IOException e){
+                liveTapeId="";
+                send("message","Could not save Live audio. Check available storage. Your captions are separate.");
+            }
         }
         live.connect(googleToken);
     }
     void endLive(){
         pendingLive=0;
-        if(live!=null){live.close();live=null;keepAwake(false);}
-        if(tape!=null){
-            if(!tape.finish())send("message","Live recording unavailable. Your captions are separate.");
-            else if(liveTapeId.matches("[a-f0-9]{32}"))protectVoice(audio(liveTapeId));
-            tape=null;
-        }
-        liveTapeId="";
-        if(liveFocus!=null){
-            AudioFocusRequest prior=liveFocus;liveFocus=null;
+        try{
+            if(noisyReceiver!=null){
+                BroadcastReceiver r=noisyReceiver;noisyReceiver=null;
+                // Best-effort receiver teardown if already unregistered.
+                try{unregisterReceiver(r);}catch(RuntimeException ignored){}
+            }
+            if(live!=null){LiveSession active=live;live=null;keepAwake(false);active.close();}
+            if(tape!=null){
+                VoiceTape finished=tape;tape=null;
+                String tapeId=liveTapeId;
+                if(!finished.finish())send("message","Live recording unavailable. Your captions are separate.");
+                else if(tapeId.matches("[a-f0-9]{32}"))protectVoice(audio(tapeId));
+            }
+        }finally{
+            liveTapeId="";
             AudioManager manager=getSystemService(AudioManager.class);
-            if(manager!=null)manager.abandonAudioFocusRequest(prior);
+            if(commDeviceSet){
+                commDeviceSet=false;
+                if(Build.VERSION.SDK_INT>=31&&manager!=null){
+                    // Best-effort Bluetooth/headset route reset.
+                    try{manager.clearCommunicationDevice();}catch(RuntimeException ignored){}
+                }
+            }
+            if(audioModeChanged){
+                int mode=savedAudioMode;audioModeChanged=false;
+                if(manager!=null){
+                    // Best-effort audio mode restoration.
+                    try{manager.setMode(mode);}catch(RuntimeException ignored){}
+                }
+            }
+            if(liveFocus!=null){
+                AudioFocusRequest prior=liveFocus;liveFocus=null;
+                if(manager!=null)manager.abandonAudioFocusRequest(prior);
+            }
         }
     }
     private String playbackId="";
     private static final java.util.concurrent.ExecutorService sealing=
         java.util.concurrent.Executors.newSingleThreadExecutor();
     private void protectVoice(File source){
+        final java.lang.ref.WeakReference<MainActivity> ref=new java.lang.ref.WeakReference<>(this);
+        SecretKey captured=null;
+        if(dead){
+            try{captured=master();}catch(Exception ignored){}
+        }
+        final SecretKey fallbackKey=captured;
         sealing.execute(()->{
             if(!source.exists())return;
-            try(RandomAccessFile check=new RandomAccessFile(source,"r")){
-                if(check.readInt()==0x52494646)VoiceArchive.protect(source,master());
+            try{
+                boolean plain;
+                try(RandomAccessFile check=new RandomAccessFile(source,"r")){
+                    plain=check.readInt()==0x52494646;
+                }
+                if(!plain)return;
+                SecretKey key=fallbackKey;
+                if(key==null){
+                    MainActivity owner=ref.get();
+                    if(owner==null)return;
+                    key=owner.master();
+                }
+                VoiceArchive.protect(source,key);
             }catch(Exception e){
-                if(source.exists())send("message","Could not encrypt a recording. Check storage. It remains in app-private storage.");
+                MainActivity owner=ref.get();
+                if(owner!=null&&!owner.dead&&source.exists())owner.send("message","Could not encrypt a recording. Check storage. It remains in app-private storage.");
             }
         });
     }
@@ -540,34 +722,40 @@ public final class MainActivity extends CadenceHost {
     void play(String id,int position,double speed,int from,int to){
         silence();
         try{
-            player=new MediaPlayer();player.setDataSource(voiceSource(id,from,to));
-            player.setOnCompletionListener(m->{silence();send("playEnd",true);});
-            player.setOnErrorListener((m,a,b)->{silence();send("playEnd",true);return true;});
-            player.prepare();
-            if(position>0)player.seekTo(Math.min(position,player.getDuration()-1));
-            player.start();playbackId=id;
-            try{player.setPlaybackParams(player.getPlaybackParams().setSpeed((float)Math.max(.75,Math.min(1.5,speed))));}
-            catch(Exception ignored){}
-            send("playing",id);
+            player=new MediaPlayer();player.setAudioAttributes(speechAttributes());player.setDataSource(voiceSource(id,from,to));
+            player.setOnCompletionListener(m->{if(player==m){silence();send("playEnd",true);}});
+            player.setOnErrorListener((m,a,b)->{if(player==m){silence();send("playEnd",true);warn("This recording is unavailable.");}return true;});
+            player.setOnPreparedListener(m->{
+                if(player!=m||dead)return;
+                if(!foreground){silence();return;}
+                if(!requestPlaybackFocus()){silence();send("playEnd",true);warn("Audio is in use by another app.");return;}
+                try{
+                    if(position>0)m.seekTo(Math.max(0,Math.min(position,m.getDuration()-1)));
+                    m.start();playbackId=id;
+                    try{m.setPlaybackParams(m.getPlaybackParams().setSpeed((float)Math.max(.75,Math.min(1.5,speed))));}
+                    catch(Exception ignored){}
+                    send("playing",id);
+                }catch(RuntimeException e){silence();send("playEnd",true);warn("This recording is unavailable.");}
+            });
+            player.prepareAsync();
         }catch(Exception e){silence();warn("This recording is unavailable.");}
     }
     void external(String which){
-        String url="https://openrouter.ai/"+("keys".equals(which)?"settings/keys":"docs/guides/privacy/data-collection");
-        if("nvidiaKeys".equals(which))url="https://build.nvidia.com/settings/keys";
-        if("googleKeys".equals(which))url="https://aistudio.google.com/apikey";
+        String url="nvidiaKeys".equals(which)?"https://build.nvidia.com/settings/keys"
+            :"googleKeys".equals(which)?"https://aistudio.google.com/apikey":null;
+        if(url==null)return;
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){warn("Visit "+url+" in a browser.");}
     }
     private String secretFor(Coach.Service service){
-        return service==Coach.Service.GOOGLE?googleToken:service==Coach.Service.NVIDIA?nvidiaToken:token;
+        return service==Coach.Service.GOOGLE?googleToken:nvidiaToken;
     }
     private static Coach.Service serviceFor(String provider){
         if("google".equals(provider))return Coach.Service.GOOGLE;
         if("nvidia".equals(provider))return Coach.Service.NVIDIA;
-        if("free".equals(provider))return Coach.Service.FREE;
         return null;
     }
     private static String providerKey(Coach.Service service){
-        return service==Coach.Service.GOOGLE?"google":service==Coach.Service.NVIDIA?"nvidia":"free";
+        return service==Coach.Service.GOOGLE?"google":"nvidia";
     }
     private static String errorMessage(Exception e){
         return e instanceof Coach.Issue?e.getMessage():e instanceof JSONException?
@@ -583,7 +771,7 @@ public final class MainActivity extends CadenceHost {
     }
     void ask(JSONObject job,boolean test,boolean audioAnalyse,Coach.Service service){
         if(coach!=null){warn("Finish the current request first.");return;}
-        boolean review=!audioAnalyse&&service!=Coach.Service.AUDIO;
+        boolean review=!audioAnalyse;
         java.util.List<Coach.Service> services=new java.util.ArrayList<>();
         java.util.List<String> models=new java.util.ArrayList<>();
         services.add(service);
@@ -609,7 +797,7 @@ public final class MainActivity extends CadenceHost {
             send("status",text);
         }));
         coach=initial;
-        new Thread(()->{
+        workers.execute(()->{
             Coach c=initial;
             Exception lastError=null;
             for(int i=0;i<services.size();i++){
@@ -633,7 +821,6 @@ public final class MainActivity extends CadenceHost {
                 final Coach current=c;
                 try{
                     JSONObject result=new JSONObject();
-                    boolean topic=!audioAnalyse&&!review&&job.has("preferences");
                     boolean sample=test&&s==Coach.Service.GOOGLE&&job.optBoolean("captionSample");
                     boolean list=test&&job.optBoolean("catalog"),probe=sample||test&&job.has("prompt");
                     if(list)result=current.models();
@@ -642,25 +829,21 @@ public final class MainActivity extends CadenceHost {
                     else if(test)current.test();
                     else if(audioAnalyse){
                         result=current.analyse(audio(job.getString("id")),job,master());
-                        if(s!=Coach.Service.AUDIO){
-                            result.put("_provider",providerKey(s));
-                            result.put("_model",m==null||m.isEmpty()?s.model:m);
-                        }
+                        result.put("_provider",providerKey(s));
+                        result.put("_model",m==null||m.isEmpty()?s.model:m);
                     }
-                    else if(review&&job.optBoolean("captionJob")){
+                    else if(job.optBoolean("captionJob")){
                         if(s!=Coach.Service.GOOGLE)throw new Coach.Issue("Choose a Gemini audio model.");
                         result=current.transcribe(audio(job.getString("id")),master());
                         result.put("id",job.getString("id"));
                     }
-                    else if(review){
+                    else{
                         final String attempted=providerKey(s);
                         runOnUiThread(()->send("providerAttempt",attempted));
                         result=current.review(job);
                         result.put("_provider",providerKey(s));
                         result.put("_model",m==null||m.isEmpty()?s.model:m);
                     }
-                    else if(topic)result=current.newTopic(job);
-                    else result=current.analyse(audio(job.getString("id")),job,master());
                     current.check();
                     JSONObject response=result;
                     runOnUiThread(()->{
@@ -671,7 +854,7 @@ public final class MainActivity extends CadenceHost {
                         if(list)send("modelList",response);
                         else if(probe)send("modelAnswer",response);
                         else if(test)send("testOK",s.label);
-                        else send(audioAnalyse?"result":job.optBoolean("captionJob")?"transcript20":review?"liveReport":topic?"newTopic":"result",response);
+                        else send(audioAnalyse?"result":job.optBoolean("captionJob")?"transcript20":"liveReport",response);
                     });
                     return;
                 }catch(Exception e){
@@ -688,14 +871,14 @@ public final class MainActivity extends CadenceHost {
                 }
                 warn(msg);
             });
-        },"cadence-ai").start();
+        });
     }
     void cancel(){Coach c;synchronized(this){c=coach;coach=null;}if(c!=null)c.cancel();}
     private void backupPassword(byte[] encrypted,boolean recurring){
         backupPassword(encrypted,recurring,null,false);
     }
     private void transferVoices(Uri uri,boolean writing,char[] passphrase){
-        new Thread(()->{
+        workers.execute(()->{
             try{
                 if(writing){
                     byte[] json=Archive.encode(store::export,null);
@@ -710,16 +893,20 @@ public final class MainActivity extends CadenceHost {
                     try(InputStream in=getContentResolver().openInputStream(uri)){
                         result=AudioBackup.open(in,dir,master(),passphrase);
                     }
-                    if(dead){result.clear();return;}
-                    stagedVoices=result;
-                    String json=result.json;result.json=null;
+                    final String json;
+                    synchronized(this){
+                        if(dead){result.clear();return;}
+                        stagedVoices=result;
+                        json=result.json;
+                        result.json=null;
+                    }
                     deliverImport(json);
                 }
             }catch(Exception e){
                 forgetStagedVoices();
                 finishTransfer(writing?"Audio backup failed. Check recordings and available storage. Do not use the incomplete file.":"Cannot verify the audio backup. Check the passphrase, file and available space. History is unchanged.");
             }finally{Arrays.fill(passphrase,(char)0);}
-        },"cadence-recording-backup").start();
+        });
     }
     private void backupPassword(byte[] encrypted,boolean recurring,Uri bundle,boolean exporting){
         final boolean writing=bundle!=null?exporting:encrypted==null;
@@ -754,15 +941,15 @@ public final class MainActivity extends CadenceHost {
             if(bundle!=null)transferVoices(bundle,writing,secret);
             else if(recurring)chooseAutomatic(secret);
             else if(writing)prepareExport(secret);
-            else new Thread(()->{
+            else workers.execute(()->{
                 try{deliverImport(Archive.open(encrypted,secret));}
                 catch(Exception e){finishTransfer("Could not unlock the backup. Check the passphrase and file.");}
                 finally{Arrays.fill(secret,'\0');}
-            },"cadence-unlock").start();
+            });
         });
     }
     private void chooseAutomatic(char[] secret){
-        new Thread(()->{
+        workers.execute(()->{
             try{
                 final String seal=automatic.seal(secret);
                 runOnUiThread(()->{
@@ -777,7 +964,7 @@ public final class MainActivity extends CadenceHost {
                 });
             }catch(Exception e){finishTransfer("Android could not protect the passphrase. Try a manual backup.");}
             finally{Arrays.fill(secret,'\0');}
-        },"cadence-protect").start();
+        });
     }
     private String displayName(Uri uri){
         String field=android.provider.OpenableColumns.DISPLAY_NAME;
@@ -787,7 +974,7 @@ public final class MainActivity extends CadenceHost {
         return "Cadence automatic backup";
     }
     private void prepareExport(char[] password){
-        new Thread(()->{
+        workers.execute(()->{
             try{
                 byte[] data=Archive.encode(store::export,password);
                 runOnUiThread(()->{
@@ -797,7 +984,7 @@ public final class MainActivity extends CadenceHost {
                 });
             }catch(Exception e){finishTransfer("Could not create the backup. Check storage and the 48 MB uncompressed limit.");}
             finally{if(password!=null)Arrays.fill(password,'\0');}
-        },"cadence-backup").start();
+        });
     }
     private void finishTransfer(String message){
         runOnUiThread(()->{
@@ -828,12 +1015,12 @@ public final class MainActivity extends CadenceHost {
             if(code!=RESULT_OK||data==null||data.getData()==null){finishTransfer("");return;}
             Uri doc=data.getData();
             if(!"content".equals(doc.getScheme())){finishTransfer("Select a local or drive document.");return;}
-            new Thread(()->{
+            workers.execute(()->{
                 try(InputStream in=getContentResolver().openInputStream(doc)){
                     imported=new String(Archive.read(in,256000),StandardCharsets.UTF_8);
                     send("packReady",true);
                 }catch(Exception e){finishTransfer("Choose a JSON pack up to 256 KB.");}
-            },"cadence-pack").start();
+            });
             return;
         }
         if(req==74){
@@ -849,7 +1036,7 @@ public final class MainActivity extends CadenceHost {
         Uri uri=data.getData();byte[] backup=pendingBackup;pendingBackup=null;
         String seal=pendingSeal;pendingSeal=null;
         if(!"content".equals(uri.getScheme())){finishTransfer("Choose a file in the Android document picker.");return;}
-        new Thread(()->{
+        workers.execute(()->{
             try{
                 if(req==73){
                     if(seal==null)throw new IOException();
@@ -861,7 +1048,10 @@ public final class MainActivity extends CadenceHost {
                         return;
                     }
                     if(backup==null)throw new IOException();
-                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){out.write(backup);}
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null)throw new IOException("Cannot open backup destination");
+                        out.write(backup);
+                    }
                     finishTransfer(Archive.encrypted(backup)?"Encrypted backup saved.":"Plain JSON backup saved.");
                 }else{
                     byte[] bytes;
@@ -883,12 +1073,28 @@ public final class MainActivity extends CadenceHost {
                     }
                 }
             }catch(Exception e){finishTransfer(req==73?"Choose a location that allows ongoing write access, or use a manual backup.":"Could not read or write the file. Check permissions, file size and available space.");}
-        },"cadence-document").start();
+        });
     }
     private static final java.util.concurrent.ExecutorService drafts=
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private android.util.AtomicFile draftFile(){
         return new android.util.AtomicFile(new File(getNoBackupFilesDir(),"live.resume"));
+    }
+    private static short[] tone(int start,int end,int n){
+        short[] pcm=new short[n];
+        for(int i=0;i<n;i++){
+            int hz=i<n/2?start:end;
+            double envelope=Math.sin(Math.PI*i*(start==end?1:2)/n);
+            pcm[i]=(short)(1450*envelope*envelope*Math.sin(2*Math.PI*hz*i/16000));
+        }
+        return pcm;
+    }
+    private static final short[] CONNECTED=tone(440,660,2080),ENDED=tone(660,440,2080),
+        CORRECT=tone(740,740,1120),STEP=tone(523,659,2080),DONE=tone(523,784,3200);
+    private final Handler cueReleases=new Handler(Looper.getMainLooper());
+    private final Set<android.media.AudioTrack> cueTracks=new HashSet<>();
+    private void releaseCue(android.media.AudioTrack track){
+        if(cueTracks.remove(track))try{track.release();}catch(RuntimeException ignored){}
     }
     // Local earcons only. Never request audio focus or override system haptic settings.
     private void cue(String event,boolean sound,boolean touch){
@@ -896,36 +1102,29 @@ public final class MainActivity extends CadenceHost {
         if(touch)web.performHapticFeedback("tap".equals(event)?
             HapticFeedbackConstants.VIRTUAL_KEY:HapticFeedbackConstants.CONTEXT_CLICK);
         if(!sound)return;
-        int start,end;
+        short[] pcm;
         switch(event){
-            case "connected":start=440;end=660;break;
-            case "ended":start=660;end=440;break;
-            case "correct":start=740;end=740;break;
-            case "step":start=523;end=659;break;
-            case "done":start=523;end=784;break;
+            case "connected":pcm=CONNECTED;break;
+            case "ended":pcm=ENDED;break;
+            case "correct":pcm=CORRECT;break;
+            case "step":pcm=STEP;break;
+            case "done":pcm=DONE;break;
             default:return;
         }
-        android.media.AudioTrack track=null;
         try{
-            int n="done".equals(event)?3200:start==end?1120:2080;
-            short[] pcm=new short[n];
-            for(int i=0;i<n;i++){
-                int hz=i<n/2?start:end;
-                double envelope=Math.sin(Math.PI*i*(start==end?1:2)/n);
-                pcm[i]=(short)(1450*envelope*envelope*Math.sin(2*Math.PI*hz*i/16000));
-            }
-            track=new android.media.AudioTrack.Builder()
+            int n=pcm.length;
+            android.media.AudioTrack track=new android.media.AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(16000)
                     .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
                     .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
                 .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(n*2).build();
+            cueTracks.add(track);
+            cueReleases.postDelayed(()->releaseCue(track),500);
             if(track.write(pcm,0,n)==n)track.play();
         }catch(RuntimeException ignored){
             // Feedback is optional on devices without a usable audio route.
-        }finally{
-            if(track!=null)new Handler(Looper.getMainLooper()).postDelayed(track::release,500);
         }
     }
 
@@ -934,7 +1133,7 @@ public final class MainActivity extends CadenceHost {
             runOnUiThread(()->cue(event,sound,touch));
         }
         @JavascriptInterface public void checkpoint(String value){
-            if(value==null||value.length()>DraftVault.MAX)return;
+            if(value==null||value.length()>DraftVault.MAX||value.getBytes(StandardCharsets.UTF_8).length>DraftVault.MAX)return;
             drafts.execute(()->{
                 android.util.AtomicFile file=draftFile();
                 if(value.isEmpty()){file.delete();return;}
@@ -960,8 +1159,12 @@ public final class MainActivity extends CadenceHost {
             }catch(Exception ex){return "unavailable";}
         }
         @JavascriptInterface public String availableVoices(){return offlineVoices;}
-            @JavascriptInterface public String load(){
-            try{return store.load();}catch(Exception e){return null;}
+        @JavascriptInterface public String load(){
+            try{return store.load(true);}catch(Exception e){return null;}
+        }
+        @JavascriptInterface public String loadPage(int limit,int offset){
+            if(limit<1||limit>100||offset<0)return null;
+            try{return store.loadPage(limit,offset);}catch(Exception e){return null;}
         }
         @JavascriptInterface public String takeImport(){
             String result=imported;imported=null;return result;
@@ -998,11 +1201,14 @@ public final class MainActivity extends CadenceHost {
             if(replacing){voiceSet=next;forgetStagedVoices();runOnUiThread(()->{if(videoPractice!=null)videoPractice.dispose();});}
             return true;
         }
-        @JavascriptInterface public boolean ready(){return !token.isEmpty();}
         @JavascriptInterface public boolean nvidiaReady(){return !nvidiaToken.isEmpty();}
         @JavascriptInterface public boolean googleReady(){return !googleToken.isEmpty();}
         @JavascriptInterface public String reportInstruction(){return Coach.REVIEW_INSTRUCTION;}
         @JavascriptInterface public String grammarInstruction(){return Coach.GRAMMAR_REVIEW_INSTRUCTION;}
+        @JavascriptInterface public String writingInstruction(){return Coach.WRITING_INSTRUCTION;}
+        @JavascriptInterface public String vocabInstruction(){return Coach.VOCAB_INSTRUCTION;}
+        @JavascriptInterface public String weeklyInstruction(){return Coach.WEEKLY_INSTRUCTION;}
+        @JavascriptInterface public String shadowInstruction(){return Coach.SHADOW_INSTRUCTION;}
         @JavascriptInterface public String takeFeedback(){return sharedFeedback.getAndSet("");}
         // Android 12 system tones follow wallpaper changes and the system colour picker.
         // Only public palette values are read. The wallpaper itself stays with Android.
@@ -1046,18 +1252,26 @@ public final class MainActivity extends CadenceHost {
                     JSONObject x=new JSONObject(payload);String id=x.optString("id");
                     switch(action){
                         case "copyFeedbackPrompt":{
+                            String text=x.getString("text");
+                            if(text.length()>24000){
+                                warn("Prompt is too long to copy (max 24,000 characters).");
+                                break;
+                            }
                             ClipboardManager clipboard=getSystemService(ClipboardManager.class);
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Cadence feedback prompt",x.getString("text")));
+                            if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("Cadence feedback prompt",text));
                             if(Build.VERSION.SDK_INT<33)Toast.makeText(MainActivity.this,"Prompt copied",Toast.LENGTH_SHORT).show();
                             break;
                         }
-                        case "key":keyDialog("");break;
-                        case "forget":setToken("","",false);break;
                         case "nvidiaKey":keyDialog("nvidia-");break;
                         case "forgetNvidia":setToken("nvidia-","",false);break;
                         case "googleKey":keyDialog("google-");break;
                         case "forgetGoogle":endLive();setToken("google-","",false);break;
                         case "liveStart":if(live==null&&pendingLive==0)liveTapeId=x.optString("voiceId","");beginLive(x.getInt("id"),x.optBoolean("test"));break;
+                        case "liveReconnectToken":
+                            if(live!=null&&live.id==x.getInt("id")&&!live.test&&foreground&&!googleToken.isEmpty()){
+                                live.refreshToken(googleToken);
+                            }
+                            break;
                         case "liveEnd":
                             int liveId=x.getInt("id");
                             if((live!=null&&live.id==liveId)||pendingLive==liveId)endLive();
@@ -1126,7 +1340,6 @@ public final class MainActivity extends CadenceHost {
                                 else VoiceArchive.delete(f);
                             }
                             break;
-                        case "freeModels":ask(x,true,Coach.Service.FREE);break;
                         case "googleModels":ask(x,true,Coach.Service.GOOGLE);break;
                         case "testNvidia":ask(x,true,Coach.Service.NVIDIA);break;
                         case "transcribe20":
@@ -1136,21 +1349,23 @@ public final class MainActivity extends CadenceHost {
                             x.remove("captionJob");
                             if("nvidia".equals(x.optString("provider")))ask(x,false,Coach.Service.NVIDIA);
                             else if("google".equals(x.optString("provider")))ask(x,false,Coach.Service.GOOGLE);
-                            else if("free".equals(x.optString("provider")))ask(x,false,Coach.Service.FREE);
                             else warn("Unknown coach.");
-                            break;
-                        case "test":ask(x,true,Coach.Service.AUDIO);break;
-                        case "topic":
-                            if(x.optBoolean("allowCredits"))ask(x,false,false,Coach.Service.AUDIO);
-                            else warn("Recorded AI requests are off. Check Settings.");
                             break;
                         case "analyse":
                             if("google".equals(x.optString("provider"))){
                                 x.remove("fallbacks");
                                 ask(x,false,true,Coach.Service.GOOGLE);
-                            }else if(x.optBoolean("allowCredits"))ask(x,false,true,Coach.Service.AUDIO);
-                            else warn("Recorded AI requests are off. Check Settings.");
+                            }else warn("Choose a Gemini audio model.");
                             break;
+                        case "setTheme":{
+                            String next=x.optString("theme","system");
+                            if(!"light".equals(next)&&!"dark".equals(next))next="system";
+                            themePref=next;
+                            prefs().edit().putString("theme",next).apply();
+                            applyTheme();
+                            web.evaluateJavascript("window.setNight && window.setNight("+nightMode()+")",null);
+                            break;
+                        }
                         case "cancel":cancel();break;
                         case "export":prepareExport(null);break;
                         case "autoSetup":backupPassword(null,true);break;
@@ -1161,12 +1376,12 @@ public final class MainActivity extends CadenceHost {
                             break;
                         case "retention":automatic.retention(x.getInt("days"));automatic.changed(true);refreshBackup.run();break;
                         case "localRestore":
-                            new Thread(()->{
+                            workers.execute(()->{
                                 try{
                                     byte[] bytes=automatic.restore(id);
                                     runOnUiThread(()->{if(!dead)backupPassword(bytes,false);});
                                 }catch(Exception e){finishTransfer("Unable to open restore point.");}
-                            },"cadence-snapshot").start();
+                            });
                             break;
                         case "autoNow":automatic.changed(true);refreshBackup.run();break;
                         case "autoStop":automatic.disable();refreshBackup.run();break;
@@ -1193,7 +1408,11 @@ public final class MainActivity extends CadenceHost {
             });
         }
     }
-    @Override public void onBackPressed(){web.evaluateJavascript("window.goBack ? window.goBack() : Device.command('exit','{}')",null);}
+    private void navigateBack(){
+        if(!dead)web.evaluateJavascript("window.goBack ? window.goBack() : Device.command('exit','{}')",null);
+    }
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed(){navigateBack();} // Android 8–12 and legacy dispatch.
     @Override protected void onResume(){
         super.onResume();foreground=true;automatic.resume();
         if(web!=null){
@@ -1212,11 +1431,16 @@ public final class MainActivity extends CadenceHost {
     }
     @Override protected void onDestroy(){
         dead=true;if(videoPractice!=null)videoPractice.dispose();endLive();cancel();silence();forgetStagedVoices();
+        if(unregisterBack!=null){unregisterBack.run();unregisterBack=null;}
+        // Let ongoing backup writes finish and clear their passphrases.
+        workers.shutdown();
+        cueReleases.removeCallbacksAndMessages(null);
+        for(android.media.AudioTrack track:new ArrayList<>(cueTracks))releaseCue(track);
         if(take!=null){take.finish();take.file.delete();}
         if(captions!=null)captions.complete(true);
         if(tts!=null)tts.shutdown();
-        web.removeJavascriptInterface("Surface21");web.removeJavascriptInterface("Device");web.destroy();pendingBackup=null;pendingSeal=null;imported=null;
-        if(automatic.observer==refreshBackup)automatic.observer=null;
+        if(web!=null){web.removeJavascriptInterface("Surface21");web.removeJavascriptInterface("Device");web.destroy();}pendingBackup=null;pendingSeal=null;imported=null;
+        if(automatic!=null&&automatic.observer==refreshBackup)automatic.observer=null;
         super.onDestroy();
     }
 }

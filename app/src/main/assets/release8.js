@@ -173,8 +173,8 @@ function startGuide8(){
 function dataNotice8(){
  sheet('Privacy on this phone',
  '<p>Cadence stores saved sessions, reports, goals and progress in the app’s private storage. Kept recordings stay on this phone. Journal text and reports use authenticated encryption with a key protected by Android Keystore. Saved keys and temporary captions are encrypted. Recording starts in a private WAV file. Cadence encrypts kept audio on this device after review. If encryption fails, the private WAV remains and Cadence warns you.</p>'+
- '<p>Google receives your microphone audio during Gemini Live. Only if enabled, Cadence saves your Live microphone track on this device. Audio for Gemini transcription requires separate approval. During a call, an encrypted copy of captions and basic session information is refreshed periodically. Saving, discarding or clearing data removes it. Copies older than 24 hours are discarded on the next check.</p>'+
- '<p>Text requests go to the providers you approve. Review fallback providers before sending. Optional OpenRouter recording analysis sends your recording. Tests, model lists and previews contact the selected service. Provider quotas and retention policies apply.</p>'+
+ '<p>Google receives your microphone audio during Gemini Live. Only if enabled, Cadence saves your Live microphone track on this device. Audio for Gemini transcription and audio coaching requires separate approval. During a call, an encrypted copy of captions and basic session information is refreshed periodically. Saving, discarding or clearing data removes it. Copies older than 24 hours are discarded on the next check.</p>'+
+ '<p>Text requests go to the providers you approve. Review fallback providers before sending. Tests, model lists and previews contact the selected service. Provider quotas and retention policies apply.</p>'+
  '<p>The local study plan and fixed exam answer keys run offline. Choose an offline English voice for Android speech. Only encrypted audio backups include kept recordings. Backups omit videos, recovery drafts and keys. Readable JSON exports include personal text. Clear local data in Settings and remove external backups separately.</p>'+
  '<p>You can flag a saved response to exclude its session from tutor memory. Flags stay local in this personal edition.</p>',btn('dismiss','Done','btn'));
 }
@@ -182,7 +182,7 @@ const capChoices8=[0,5,10,20,30,50,100,200,500];
 const cap8=x=>capChoices8.includes(x)?x:0;
 function allowance8(live){
  const key=live?'callCap':'reportCap',cap=cap8(state.prefs[key]),c=state.usage?.month===monthCode(Date.now())?state.usage:{};
- const used=(live?['live']:['google','nvidia','free','audio']).reduce((sum,k)=>sum+(c[k]||0),0);
+ const used=(live?['live']:['google','nvidia']).reduce((sum,k)=>sum+(c[k]||0),0);
  const limit=cap8(live?state.studio.liveDay:state.studio.textDay);
  const today=c.day===C.dayNo(Date.now())?(live?c.voiceToday:c.textToday)||0:0;
  const monthly=cap?Math.max(0,cap-used):Infinity,daily=limit?Math.max(0,limit-today):Infinity;

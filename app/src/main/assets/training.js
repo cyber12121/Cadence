@@ -25,7 +25,7 @@ function dailyPlan(p=profile()){
   const steps=reportSteps(report);
   for(let i=0;i<steps.length;i++){
    if(plan[i].done||i===1&&plan[i].error)continue;
-   if(i===1&&steps[i].error&&C.errors({log:p.log}).some(e=>e.mastered&&e.tag===C.skillTag(steps[i].error.tag)))continue;
+   if(i===1&&steps[i].error&&(p.errors||C.errors({log:p.log})).some(e=>e.mastered&&e.tag===C.skillTag(steps[i].error.tag)))continue;
    if(i===2&&p.due.length){
     steps[i].mode='vocab';
     steps[i].override.text=p.due[0].phrase;
@@ -155,7 +155,7 @@ function lessonCue(r){
  if(plan[r.slot]?.id!==r.id||!plan[r.slot].done)return false;
  const all=plan.every(s=>s.done);
  feel(all?'done':'step');
- toast(all?'✓ Today’s lesson complete!':'✓ Step complete · '+plan.filter(s=>s.done).length+' of '+plan.length,all?'lessonWin':'stepWin');
+ toast(all?'Today’s lesson complete!':'Step complete · '+plan.filter(s=>s.done).length+' of '+plan.length,all?'lessonWin':'stepWin');
  return true;
 }
 function setGrade(key,value,correct=false){

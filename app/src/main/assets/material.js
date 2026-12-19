@@ -69,6 +69,7 @@ function categoryItems(cat){
   {title:C.modes.retell[0],sub:C.modes.retell[1],icon:C.modes.retell[2],a:'mode',v:'retell'},
   {title:roleLab.listen[0],sub:roleLab.listen[1],icon:'ear',a:'roleLab',v:'listen'},
   {title:'Pronunciation coach',sub:'Listen and repeat with Gemini Live',icon:'sound',a:'roleLab',v:'sound'},
+  {title:'Tongue twisters',sub:'Repeat sounds after Gemini Live',icon:'sound',a:'twister28',v:''},
   {title:'Listen to my audio',sub:'Choose a clip, then retell it',icon:'ear',a:'clip8',v:''},
   {title:'Video immersion',sub:'Loop, shadow and summarise a clip',icon:'play',a:'video21',v:''},
   ...soundLessons.map(([label,pair],i)=>({title:label,sub:pair,icon:'sound',a:'soundLesson7',v:String(i)}))
@@ -76,7 +77,7 @@ function categoryItems(cat){
  if(cat==='grammar')return [
   {title:'Grammar coach',sub:'Guided questions with Gemini Live',icon:'book',a:'grammar28',v:''},
   {title:'Vocabulary bank',sub:'Recall words from your reports',icon:'book',a:'bank22',v:''},
-  {title:'Murphy grammar',sub:state.grammar.done.length+' of '+Murphy.length+' units complete',icon:'book',a:'book',v:''},
+  {title:'Murphy grammar',sub:state.grammar.done.length+' of '+murphyCount()+' units complete',icon:'book',a:'book',v:''},
   {title:C.modes.vocab[0],sub:C.modes.vocab[1],icon:C.modes.vocab[2],a:'mode',v:'vocab'},
   {title:C.modes.upgrade[0],sub:C.modes.upgrade[1],icon:C.modes.upgrade[2],a:'mode',v:'upgrade'},
   {title:C.modes.review[0],sub:C.modes.review[1],icon:C.modes.review[2],a:'mode',v:'review'}
@@ -132,7 +133,6 @@ function searchCatalog(){
   ['Data and backup','Storage, backups and reset','lock','settingsCat','data'],
   ['Privacy and data','How Cadence stores and sends data','lock','data8',''],
   ['Text reports and fallbacks','Default provider and backup models','book','settingsCat','advanced-reports',true],
-  ['OpenRouter','Backup key and paid recording options','chat','settingsCat','advanced-providers',true],
   ['AI usage limits','Daily and monthly caps','flag','settingsCat','advanced-usage',true],
   ['Connection and device checks','Permissions, storage and tests','bolt','settingsCat','advanced-checks',true]
  ];
@@ -198,13 +198,41 @@ function applyAccent(){
  if(!root?.style)return;
  const roles=['primary','on-primary','teal','pale','dark','lime','secondary','on-secondary'];
  for(const role of roles)root.style.removeProperty('--'+role);
+ root.style.removeProperty('--hero-bg');
+ root.style.removeProperty('--hero-border');
  systemAccent=null;
  try{
   const colours=JSON.parse(D?.materialPalette?.()||'null');
   if(!colours||!roles.every(k=>/^#[0-9a-f]{6}$/i.test(colours[k])))return;
   systemAccent=colours;
-  if(state.prefs.deviceAccent)for(const key of roles)root.style.setProperty('--'+key,colours[key]);
+  if(state.prefs.deviceAccent){
+   for(const key of roles)root.style.setProperty('--'+key,colours[key]);
+   root.style.setProperty('--hero-bg',colours.dark);
+   root.style.setProperty('--hero-border',colours.dark);
+  }
  }catch(e){/* An older Android build keeps the bundled palette. */}
+}
+const themeChoices={system:'System',light:'Light',dark:'Dark'};
+function themeKey(v){return validChoice(themeChoices,v,'system')}
+function resolvedNight(systemNight){
+ const mode=themeKey(state?.prefs?.theme);
+ return mode==='dark'?true:mode==='light'?false:!!systemNight;
+}
+function themeControl(){
+ const mode=themeKey(state?.prefs?.theme);
+ return '<div class="themeSetting"><span class="themeLabel"><b>Theme</b><small>Follow your phone or choose Light or Dark</small></span>'+
+  '<div class="segControl themeSeg" role="group" aria-label="Theme">'+
+  Object.entries(themeChoices).map(([k,label])=>'<button data-a="themeMode" data-v="'+k+'" aria-pressed="'+(mode===k)+'">'+label+'</button>').join('')+
+  '</div></div>';
+}
+function setThemeMode(mode){
+ const next=themeKey(mode);
+ if(!savePreferences({theme:next}))return;
+ const osNight=typeof window!=='undefined'&&window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)').matches:false;
+ D?.command?.('setTheme',JSON.stringify({theme:next}));
+ setNight(D?.isNight?.()??osNight);
+ const group=$('app')?.querySelector?.('.themeSeg');
+ if(group)for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===next));
 }
 function appearanceControl(){
  if(!systemAccent)return '';

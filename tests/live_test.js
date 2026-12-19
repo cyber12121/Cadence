@@ -41,7 +41,7 @@ vm.runInContext('('+function(){
  act('go','practice');act('live');
  assert.match($('app').innerHTML,/Add Google API key/);
  act('googleKey');assert.equal(last()[0],'googleKey');
- nativeEvent('googleKey',true);assert.equal(ready,false);
+ nativeEvent('googleKey',true);assert.equal(googleReady,true);
  const scene=liveScene;act('nextScene');assert.notEqual(liveScene,scene);
  goBack();assert.equal(page,'practice');
  act('settings');act('testGoogle');
@@ -111,9 +111,10 @@ vm.runInContext('('+function(){
  assert.equal(socket.sent[2].realtimeInput.audio.mimeType,'audio/pcm;rate=16000');
  assert.equal(socket.sent[2].realtimeInput.audio.data,'AAEC');
  act('mute');ev('pcm','do-not-send');assert.equal(socket.sent.length,4);
+ ev('level',900);assert.equal(peak,0);
  assert.ok(last()[1].muted&&socket.sent[3].realtimeInput.audioStreamEnd);
  act('mute');assert.equal(last()[1].muted,false);
- ev('pcm','AQID');assert.equal(socket.sent.length,5);assert.ok(peak>0);
+ ev('pcm','AQID');assert.equal(socket.sent.length,5);ev('level',900);assert.ok(peak>0);
  const packet={inlineData:{mimeType:'audio/pcm;rate=24000',data:'AQI='}};
  socket.frame({serverContent:{modelTurn:{parts:[packet,{text:'ignored'},packet]},
    inputTranscription:{text:'my private answer'},outputTranscription:{text:'<img>'}}},true);
@@ -141,13 +142,13 @@ vm.runInContext('('+function(){
  goBack();assert.match($('layer').innerHTML,/Keep this conversation/);act('discardCall');act('live');
  assert.equal(validateBackup(JSON.stringify(legacy)).liveModel,LIVE_MODEL);
  act('startLive');ev('token','auth_tokens/late',old);assert.equal(call.socket,undefined);
- ev('error','Permission denied');assert.equal(call,null);assert.equal($('toast').textContent,'Permission denied');
+ ev('error','Permission denied');assert.equal(call,null);assert.match($('layer').innerHTML,/Recording unavailable/);assert.match($('layer').innerHTML,/Permission denied/);assert.match($('layer').innerHTML,/Type instead/);act('dismiss');
  act('startLive');expire();assert.equal(call,null);
  const slow=start();slow.bufferedAmount=70000;ev('pcm','AAEC');assert.equal(call,null);
  const lost=start();lost.onclose({code:1008});assert.equal(call,null);
  const leave=start();ev('error','Left Cadence');assert.equal(leave.readyState,3);
  assert.equal(state.coaching,'natural');
- assert.equal(state.allowCredits,false);
+ assert.equal(state.allowCredits,undefined);
  act('nvidiaKey');assert.equal(last()[0],'nvidiaKey');nativeEvent('nvidiaKey',true);
  act('pickModel','nvidia');form('vendor/sample','Say hello');act('probeModel');
  assert.deepEqual(last()[1],{model:'vendor/sample',prompt:'Say hello'});
@@ -218,9 +219,14 @@ vm.runInContext('('+function(){
  assert.equal(item.ai.levels.fluency,null);assert.equal(item.ai.levels.accuracy,'B1');
  assert.equal(item.ai.confidence,'medium');assert.equal(C.estimate(item),'');assert.equal(C.errors(state).length,1);
  assert.match($('app').innerHTML,/Your practice plan/);assert.match($('app').innerHTML,/C1 example/);
+ assert.equal(item.ai.promptVersion,REVIEW_PROMPT_VERSION);
+ const reportHtml=$('app').innerHTML;
+ assert.ok(reportHtml.indexOf('id="facts22"')>=0&&reportHtml.indexOf(item.ai.promptVersion)>reportHtml.indexOf('id="facts22"'));
+ assert.equal(reportHtml.split(item.ai.promptVersion).length,2);
  act('hearPractice');assert.equal(last()[1].text,'We missed the bus.');
  act('export');const copy=last()[1].data;assert.doesNotMatch(copy,/auth_tokens|hiddenbytes|private answer/);
  const roundtrip=validateBackup(copy);assert.equal(roundtrip.log[0].ai.usable,true);
+ assert.equal(roundtrip.log[0].ai.promptVersion,REVIEW_PROMPT_VERSION);
  assert.equal(roundtrip.nvidiaModel,'vendor/sample');assert.equal(roundtrip.googleText,'gemini-text');
  assert.equal(roundtrip.captionModel,'gemini-demo-live');assert.equal(roundtrip.transcriptionModel,'gemini-audio');
  assert.equal(roundtrip.log[0].voiceModel,LIVE_MODEL);assert.equal(roundtrip.log[0].reportModel,'vendor/sample');
@@ -239,10 +245,11 @@ vm.runInContext('('+function(){
  instant.frame({serverContent:{outputTranscription:{text:'Pronunciation recap. Keep that pace.'},turnComplete:true}});
  fire(550);
  assert.equal(item.note.observation,'Keep that pace.');
+ assert.equal(item.note.source,'spoken_fallback');
  act('saveCall');assert.equal(page,'progress');const savedId=state.log[0].id;
- act('history',savedId);nativeEvent('key',true);
- assert.ok(!recordingAI());act('reviewWith','free');assert.match($('layer').innerHTML,/OpenRouter/);
- act('confirmReview','free');assert.equal(last()[1].provider,'free');
+ act('history',savedId);
+ act('reviewWith','nvidia');assert.match($('layer').innerHTML,/NVIDIA/);
+ act('confirmReview','nvidia');assert.equal(last()[1].provider,'nvidia');
  nativeEvent('liveReport',liveResult);assert.equal(state.log.length,2);assert.equal(state.log[0].ai.levels.accuracy,null);
  act('remove');act('removeNow');assert.ok(!saved.includes(savedId));
  act('live');act('coachMode','end');const end=start();
@@ -265,8 +272,8 @@ vm.runInContext('('+function(){
  act('fallbackProvider','nvidia');
  form('nvidia/nemotron-3-ultra-550b-a55b','hello');act('applyModel');
  act('addFallback');
- act('fallbackProvider','free');
- act('applyModel');
+ act('fallbackProvider','google');
+ form('gemini-fallback-test','hello');act('applyModel');
  assert.equal(state.reportFallbacks.length,3);
  act('moveFallbackDown','0');
  assert.equal(state.reportFallbacks[0].model,'nvidia/nemotron-3-ultra-550b-a55b');
@@ -301,7 +308,7 @@ vm.runInContext('('+function(){
   assert.doesNotMatch($('app').innerHTML,/<img>|<script>/);
  };
  googleReady=true;act('mode','conversation');assert.equal(page,'live');
- assert.match($('app').innerHTML,/Two-way conversation/);
+ assert.match($('app').innerHTML,/Guided Q&amp;A/);
  assert.equal(preferences({style:'untrusted words'}).style,'adaptive');
  for(const [key,style] of Object.entries(stylesLive)){
   const prefs=preferences({style:key});
@@ -697,13 +704,26 @@ vm.runInContext('('+function(){
  assert.ok(disk.includes('change my plans'));assert.doesNotMatch(disk,/private-handle|auth_tokens|key|memory/);
  act('mute');s.onclose({code:1006});assert.ok(call.reconnecting);
  const n=calls.length;ev('pcm','AA==');assert.equal(calls.length,n);
- fire(900);const next=sockets.at(-1);next.onopen();
+ const beforeSockets=sockets.length;
+ fire(900);
+ assert.equal(sockets.length,beforeSockets);
+ assert.equal(calls.at(-1)[0],'liveReconnectToken');
+ ev('reconnectToken','bad-token');assert.equal(sockets.length,beforeSockets);
+ ev('reconnectToken','auth_tokens/reconnect-1');
+ const next=sockets.at(-1);
+ assert.ok(next.url.includes('auth_tokens%2Freconnect-1'));
+ assert.ok(!next.url.includes('auth_tokens%2Fprivate'));
+ next.onopen();
  assert.equal(next.sent[0].setup.sessionResumption.handle,'private-handle');
  next.frame({setupComplete:{}});assert.ok(call.muted);assert.equal(calls.at(-1)[1].muted,true);
  assert.equal(next.sent.length,1);assert.equal(call.turns.length,1);
  act('mute');next.frame({sessionResumptionUpdate:{resumable:true,newHandle:'second'}});
  next.frame({goAway:{timeLeft:'5s'}});fire(2000);fire(2800);
- const last=sockets.at(-1);last.onopen();assert.equal(last.sent[0].setup.sessionResumption.handle,'second');
+ assert.equal(calls.at(-1)[0],'liveReconnectToken');
+ ev('reconnectToken','auth_tokens/reconnect-2');
+ const last=sockets.at(-1);
+ assert.ok(last.url.includes('auth_tokens%2Freconnect-2'));
+ last.onopen();assert.equal(last.sent[0].setup.sessionResumption.handle,'second');
  last.frame({setupComplete:{}});last.onclose({code:1006});assert.equal(call,null);
  assert.equal(page,'report');assert.ok(disk);const savedDraft=disk;
  item=null;go('home');loadCheckpoint();assert.ok(recoveredDraft?.usedHint);
@@ -715,7 +735,7 @@ vm.runInContext('('+function(){
  disk=JSON.stringify({...JSON.parse(savedDraft),id:'2'.repeat(32),time:Date.now()-86500000});
  loadCheckpoint();assert.equal(disk,'');assert.equal(recoveredDraft,null);
  go('settings');$('callCap8').value='5';$('reportCap8').value='10';act('caps8');
- state.usage={month:monthCode(Date.now()),live:5,free:8,google:1,audio:1};
+ state.usage={month:monthCode(Date.now()),live:5,nvidia:8,google:2};
  assert.equal(allowance8(false).left,0);assert.equal(allowance8(true).left,0);
  act('live');act('startLive');assert.equal(call,null);
  const before=calls.length;send('liveReview',{text:'blocked'});assert.equal(calls.length,before);
@@ -776,7 +796,7 @@ vm.runInContext('('+function(){
  previewPack10(JSON.stringify({...sample,title:'<script>alert(1)</script>',enabled:true,auto:true,allowCredits:true}));
  assert.doesNotMatch($('layer').innerHTML,/<script>/);
  act('install10');assert.doesNotMatch($('layer').innerHTML,/<script>/);
- assert.equal(state.studio.enabled,false);assert.equal(state.studio.auto,false);assert.equal(state.allowCredits,false);
+ assert.equal(state.studio.enabled,false);assert.equal(state.studio.auto,false);assert.equal(state.allowCredits,undefined);
  act('quiz10','0');
  assert.equal(quiz10.ids.length,4);
  for(let i=0;i<4;i++){
@@ -817,14 +837,32 @@ vm.runInContext('('+function(){
  assert.equal(validateBackup(JSON.stringify(state)).log[0].episode.choice,'Start on Tuesday');
  state.log[0].flagged=true;assert.equal(journey10(0).step,0);state.log[0].flagged=false;
  go('settings');
- state.studio.auto=true;act('pickModel','free');assert.equal(calls.at(-1)[0],'freeModels');
- nativeEvent('modelList',{rows:[{id:'vendor/demo:free'},{id:'vendor/paid'}]});
- assert.equal(picker.matches.length,1);
- $('candidate').value='vendor/paid';act('applyModel');assert.ok(picker.error);
- $('candidate').value='vendor/demo:free';act('applyModel');assert.equal(selectedModel('free'),'vendor/demo:free');
- state.allowCredits=true;state.reportFallbacks=[{provider:'google',model:'gemini-example'}];act('setFree10');
- assert.equal(state.reportProvider,'free');assert.equal(state.allowCredits,false);
- assert.equal(selectedModel('free'),'openrouter/free');assert.equal(state.reportFallbacks.length,0);
+ assert.equal(providerName('free'),'Legacy provider');
+ act('reportProvider','free');
+ assert.notEqual(state.reportProvider,'free');
+ const legacyOrBackup=validateBackup(JSON.stringify({
+  ...state,
+  model:'openrouter/free',
+  allowCredits:true,
+  googleText:'',
+  reportProvider:'free',
+  reportFallbacks:[{provider:'free',model:'openrouter/free'},{provider:'nvidia',model:'nvidia/nemotron-3-ultra-550b-a55b'}],
+  studio:{...state.studio,freeModel:'openrouter/free'},
+  log:[{id:'9'.repeat(32),time:Date.now()-9000,mode:'live',level:'B1',goal:'Work',prompt:'Old session',turns:[{who:'input',text:'Hello'}],ai:{usable:true,focus:'Past tense',strength:'Clear',drill:'Try again'},provider:'free',voice:0,seconds:30,pauses:0,slot:-1}]
+ }));
+ assert.equal(legacyOrBackup.allowCredits,undefined);
+ assert.equal(legacyOrBackup.model,undefined);
+ assert.equal(legacyOrBackup.studio.freeModel,undefined);
+ assert.equal(legacyOrBackup.reportProvider,'nvidia');
+ assert.deepEqual(legacyOrBackup.reportFallbacks,[{provider:'nvidia',model:'nvidia/nemotron-3-ultra-550b-a55b'}]);
+ assert.equal(legacyOrBackup.log[0].provider,'free');
+ const legacyGoogleBackup=validateBackup(JSON.stringify({
+  ...state,
+  googleText:'gemini-text',
+  reportProvider:'free',
+  reportFallbacks:[]
+ }));
+ assert.equal(legacyGoogleBackup.reportProvider,'google');
  state.studio.textDay=5;
  for(let n=0;n<5;n++)trackUse('google');
  assert.equal(allowance8(false).left,0);assert.equal(allowance8(true).left,Infinity);
@@ -856,7 +894,7 @@ vm.runInContext('('+function(){
  const evalItem={id:'f'.repeat(32),time:Date.now(),mode:'live',level:'B1',goal:'Work',prompt:'Test',coaching:'natural',turns:[{who:'input',text:'I went to work yesterday and talked with my manager about our schedule.'}],seconds:45,voice:0,pauses:0,ai:C.normalise({usable:true,strength:'Clear order',focus:'Original saved focus',drill:'Original drill',transcript:''})};
  state.log.unshift(evalItem);item=evalItem;page='report';render();
  assert.match($('app').innerHTML,/Re-evaluate session/);
- act('reviewWith','free');act('confirmReview','free');
+ act('reviewWith','nvidia');act('confirmReview','nvidia');
  nativeEvent('liveReport',{usable:true,strength:'Second strength',focus:'Second opinion focus',drill:'Second drill',corrections:[],phrases:[]});
  assert.match($('layer').innerHTML,/Second opinion/);
  assert.equal(evalItem.ai.focus,'Original saved focus');

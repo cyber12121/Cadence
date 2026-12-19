@@ -5,6 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const assert=require('node:assert/strict');
 const assets=path.resolve(__dirname,'../app/src/main/assets');
 const scripts=Array.from(fs.readFileSync(path.join(assets,'index.html'),'utf8').matchAll(/<script src="([^"]+)"/g),m=>m[1]);
+if(!scripts.includes('murphy.js')){const gi=scripts.indexOf('grammar.js');scripts.splice(gi>=0?gi:0,0,'murphy.js');}
 const day=86400000;
 let now=new Date(2026,7,10,12).getTime();
 class Clock extends Date {
@@ -78,11 +79,10 @@ assert.doesNotMatch(run('profile().brief'),/Private dialogue/);
 assert.ok(run('profile().brief.length')<1100);
 run("act('tutor');act('editAim');$('captionEdit').value='Handle difficult interviews <img>';act('saveAim');act('level','B1')");
 assert.doesNotMatch(run("$('app').innerHTML"),/<img>/);
-run("$('liveModel').value='gemini-future-live';act('saveLiveModel');$('model').value='new/engine';act('saveModel')");
+run("$('liveModel').value='gemini-future-live';act('saveLiveModel')");
 run=restart();
 assert.equal(updates,48);assert.equal(reads,0);
 assert.equal(run('state.liveModel'),'gemini-future-live');
-assert.equal(run('state.model'),'new/engine');
 assert.equal(run('state.journal.aim'),'Handle difficult interviews <img>');
 assert.equal(run('state.journal.levels.map(x=>x.level).join()'),'A1,A2,B1');
 const newCall=()=>run("act('live');act('startLive');call.connect('auth_tokens/test');call.socket.onopen();call.socket.setup.systemInstruction.parts[0].text");
@@ -127,9 +127,9 @@ assert.match(run('consent.text'),/Handle difficult interviews/);
 run("act('shareReport')");
 assert.doesNotMatch(run('consent.text'),/Handle difficult interviews/);
 run("act('shareReport')");assert.match(run('consent.text'),/Handle difficult interviews/);
-run("act('dismiss');act('reviewWith','free')");assert.doesNotMatch(run('consent.text'),/Handle difficult interviews/);
-run("act('shareReport');act('confirmReview','free')");
-const [kind,req]=commands.at(-1);assert.equal(kind,'liveReview');assert.equal(req.provider,'free');
+run("act('dismiss');state.googleText='gemini-text';state.sharing.geminiText=false;act('reviewWith','google')");assert.doesNotMatch(run('consent.text'),/Handle difficult interviews/);
+run("act('shareReport');act('confirmReview','google')");
+const [kind,req]=commands.at(-1);assert.equal(kind,'liveReview');assert.equal(req.provider,'google');
 assert.match(req.text,/Handle difficult interviews/);assert.doesNotMatch(req.text,/Private dialogue/);
 run("act('cancel');act('saveCall');act('settings');act('protectedExport')");
 assert.equal(commands.at(-1)[0],'protectedExport');
@@ -139,7 +139,7 @@ fail=true;run("act('restore')");fail=false;
 assert.equal(run("state.level"),'B1');assert.ok(!rows.has(source));
 run("act('import')");importing=JSON.stringify(old);run("nativeEvent('backupReady',true);act('restore')");
 assert.equal(lastAction,'replace');
-run=restart();assert.equal(run('state.level'),'A2');assert.ok(rows.has(source));assert.equal(run('state.allowCredits'),false);
+run=restart();assert.equal(run('state.level'),'A2');assert.ok(rows.has(source));assert.equal(run('state.allowCredits'),undefined);
 assert.equal(run('state.journal.aim'),'');
 assert.equal(run('state.sharing.google||state.sharing.nvidia'),false);assert.equal(run('state.grammar.done.length'),0);
 // Exercise actual saved attempts rather than only testing the scoring functions.
@@ -593,6 +593,12 @@ assert.match(progressSince22(review22),/median 120 wpm/);
 assert.match(progressSince22(review22),/Earlier correction/);
 assert.doesNotMatch(progressSince22({...review22,ai:{transcript:'I stayed home.'}}),/Earlier correction/);
 assert.equal(progressSince22({...review22,edited:true}),'');
+const priorRecallId='c'.repeat(32);
+state.journal.reviews=[{key:priorRecallId+':0',stage:1,day:C.dayNo(now22)-2,due:C.dayNo(now22)}];
+state.log=[{id:priorRecallId,mode:'topic',time:now22-86400000,ai:{usable:true,corrections:[],phrases:['call ahead']}}];
+assert.match(progressSince22({mode:'topic',time:now22,spoken:['Calling ahead!'],ai:{transcript:'We always call ahead before visiting.'}}),/Previously reviewed and used here · “call ahead”/);
+state.journal.reviews=[];
+state.log=[];
 `);
 
 run(`
@@ -667,6 +673,7 @@ nativeEvent('result',{
  pronunciation:[{target:'walked',observation:'Clear final sound.',practice:'I walked home.'}]
 });
 assert.equal(item.provider,'google');assert.equal(item.reportModel,'gemini-audio');assert.equal(item.textReview20,false);
+assert.match(item.ai.promptVersion,/^audio-/);
 assert.equal(item.ai.levels.fluency,'B1');assert.equal(item.ai.levels.clarity,'B1');assert.equal(C.estimate(item),'B1');
 assert.match($('app').innerHTML,/Gemini · gemini-audio · Audio review/);
 
@@ -880,6 +887,7 @@ assert.ok(!gramSys.includes('Match their conversational energy'));
 assert.ok(gramSys.includes('ONE AT A TIME'));
 assert.ok(gramSys.includes(secondCond.title));
 assert.ok(gramSys.includes(secondCond.questions[1]));
+assert.ok(!gramSys.split(untrustedTag)[0].includes(secondCond.title));
 assert.equal(call.lesson.eslTopic.kind,'grammar');
 call.socket.onmessage({data:JSON.stringify({setupComplete:{}})});
 nativeEvent('live',{id:call.id,type:'ready',data:true});
@@ -889,7 +897,7 @@ act('clarify','next');
 assert.match(call.socket.sent.at(-1).realtimeInput.text,/exact next unused question in the questions array verbatim/);
 call.turns=[
  {who:'output',text:'Partner: '+secondCond.questions[1]},
- {who:'input',text:'learner answer '.repeat(12)+'If I have more time I would travel abroad every single year with friends.'}
+ {who:'input',text:'learner answer '.repeat(34)+'If I have more time I would travel abroad every single year with friends.'}
 ];
 act('finishCall');
 assert.ok(!call.socket.sent.some(m=>m.realtimeInput?.text?.includes('closing recap')));
@@ -951,7 +959,7 @@ call.socket.onmessage({data:JSON.stringify({setupComplete:{}})});
 nativeEvent('live',{id:call.id,type:'ready',data:true});
 call.turns=[
  {who:'output',text:eslTopicItem.questions[0]},
- {who:'input',text:'I work in a software office and handle challenging projects with teammates every week. '.repeat(3)}
+ {who:'input',text:'I work in a software office and handle challenging projects with teammates every week. '.repeat(6)}
 ];
 call.draftId='9'.repeat(32);
 call.end();
@@ -985,6 +993,9 @@ nativeEvent('liveReport',{usable:true,_provider:'google',_model:'gemini-text',
  levels:{accuracy:'B1',range:'B1',coherence:'B1',interaction:'B1',fluency:'C1',clarity:'C1'}});
 assert.equal(item.ai.usable,true);
 assert.equal($('layer').innerHTML,'');
+assert.equal(item.ai.promptVersion,REVIEW_PROMPT_VERSION);
+assert.ok($('app').innerHTML.indexOf('id="facts22"')>=0);
+assert.ok($('app').innerHTML.indexOf(REVIEW_PROMPT_VERSION)>$('app').innerHTML.indexOf('id="facts22"'));
 assert.equal(item.ai.levels.accuracy,'B1');assert.equal(item.ai.levels.fluency,null);assert.equal(item.ai.levels.clarity,null);
 assert.match($('app').innerHTML,/Check all 6 skills with audio/);
 // Verify audioContext trims oversized Live conversations strictly under Coach.java 9500 limit
@@ -1075,3 +1086,227 @@ assert.equal(state.prefs.style,'tutor');assert.equal(state.prefs.voice,'Sulafat'
 bridge.exists=()=>false;
 delete bridge.grammarInstruction;
 console.log('PASS: ESL topics (73) and Grammar (46) live Q&A, grammar-only reviews, 6-skill audio+Q&A, Level 2 consolidation and backup preservation');
+
+// Restore legacy sessions without exclusions, dismiss one disputed quote and
+// verify the independently derived counters, including after a cold launch.
+const legacyPair=JSON.stringify({...old,log:[makeRow(0),makeRow(1)]});
+run('importData=validateBackup('+JSON.stringify(legacyPair)+');act("restore")');
+run(`
+openSession(state.log[0].id);
+assert.equal(item.ai.promptVersion,undefined);
+assert.equal(item.ai.dismissedCorrections,undefined);
+assert.equal(profile().recurring[0][1].count,2);
+assert.equal(brain10().all[0].count,2);
+assert.match($('app').innerHTML,/data-a="dismissCorrection"/);
+`);
+fail=true;
+run("act('dismissCorrection','0');assert.equal(item.ai.corrections.length,1);assert.equal(item.ai.dismissedCorrections,undefined)");
+fail=false;
+run(`
+act('dismissCorrection','0');
+assert.equal(item.ai.corrections.length,0);
+assert.equal(item.ai.dismissedCorrections[0],'i go yesterday');
+assert.equal(profile().recurring.length,0);assert.equal(brain10().all[0].count,1);
+`);
+run=restart();
+const disputedBackup=run(`
+openSession(state.log[0].id);
+assert.equal(item.ai.corrections.length,0);
+assert.equal(item.ai.dismissedCorrections[0],'i go yesterday');
+JSON.stringify({...state,log:state.log.map(read20)});
+`);
+run('importData=validateBackup('+JSON.stringify(disputedBackup)+');act("restore")');
+run=restart();
+run(`
+openSession(state.log[0].id);
+assert.equal(item.ai.corrections.length,0);
+assert.equal(item.ai.dismissedCorrections[0],'i go yesterday');
+assert.equal(profile().recurring.length,0);
+openSession(state.log[1].id);act('dismissCorrection','0');
+assert.equal(brain10().all.length,0);
+assert.equal(C.errors(learningState()).length,0);
+`);
+console.log('PASS: disputed correction rollback, journal reload, backup restore, legacy reports and tutor counts');
+
+// Android passes the profile separately. Fill one page plus one older summary
+// so a single-page boot cannot silently erase history or recall grades.
+const savedHeader=JSON.parse(meta);
+delete savedHeader.log;
+bridge.load=()=>JSON.stringify({...savedHeader,indexed:true});
+const offsets=[];
+let pageSize;
+bridge.loadPage=(limit,offset)=>{
+ assert.ok(Number.isInteger(limit)&&limit>0&&limit<=1000);
+ pageSize??=limit;
+ assert.equal(limit,pageSize);
+ offsets.push(offset);
+ const page=Array.from({length:Math.min(limit,pageSize+1-offset)},(_,i)=>{
+  const row=makeRow(offset+i);
+  delete row.turns;
+  return row;
+ });
+ return JSON.stringify(page);
+};
+const beforePaging=updates;
+run=restart();
+assert.deepEqual(offsets,pageSize===1?[0,1,2]:[0,pageSize]);
+assert.equal(run('state.log.length'),pageSize+1);
+assert.equal(run('state.log.at(-1).id'),makeId(pageSize));
+assert.equal(run('state.log.every(row=>compactRows.has(row))'),true);
+assert.equal(updates,beforePaging);
+bridge.loadPage=()=>null;
+assert.throws(()=>run('loadProfile(Device.load())'));
+assert.equal(run('state.log.length'),pageSize+1);
+console.log('PASS: paged journal boot preserves older summaries without writing them back');
+
+// Restore normal bridge.loadPage and run unified learner memory checks.
+bridge.load=()=>JSON.stringify({...JSON.parse(meta),indexed:true,log:[...rows.values()].map(r=>JSON.parse(r[3])).sort((a,b)=>b.time-a.time)});
+delete bridge.loadPage;
+run=restart();
+
+// 1. Cross-model tag normalization: variants group into one canonical skill & align with C.skillKey.
+{
+ const s1={...makeRow(0),id:makeId(901),time:now-day,turns:[{who:'input',text:'I go yesterday to the park.'}],ai:{usable:true,focus:'Past forms',drill:'Tell a story.',strength:'Good flow.',transcript:'',
+  corrections:[{tag:'Simple past',said:'I go yesterday',better:'I went yesterday',why:'Finished time.'}],levels:{accuracy:'A2'},phrases:[]}};
+ const s2={...makeRow(1),id:makeId(902),time:now-2*day,turns:[{who:'input',text:'She eat lunch at noon.'}],ai:{usable:true,focus:'Verb endings',drill:'Talk about last week.',strength:'Clear pace.',transcript:'',
+  corrections:[{tag:'Past tense',said:'She eat lunch',better:'She ate lunch',why:'Past time.'}],levels:{accuracy:'A2'},phrases:[]}};
+ const s3={...makeRow(2),id:makeId(903),time:now-3*day,turns:[{who:'input',text:'He go daily to the office.'}],ai:{usable:true,focus:'Agreement',drill:'Describe your team.',strength:'Good examples.',transcript:'',
+  corrections:[{tag:'Subject verb agreement',said:'He go daily',better:'He goes daily',why:'Third person singular.'}],levels:{accuracy:'A2'},phrases:[]}};
+ const s4={...makeRow(3),id:makeId(904),time:now-4*day,turns:[{who:'input',text:'I bought apple at the shop.'}],ai:{usable:true,focus:'Articles',drill:'Describe a room.',strength:'Clear detail.',transcript:'',
+  corrections:[{tag:'a/an/the',said:'I bought apple',better:'I bought an apple',why:'Singular noun.'}],levels:{accuracy:'A2'},phrases:[]}};
+ const normBackup=JSON.stringify({...old,log:[s1,s2,s3,s4]});
+ run('importData=validateBackup('+JSON.stringify(normBackup)+');act("restore")');
+ run(`(()=>{
+  assert.equal(C.skillTag('Simple past'),'past tense');
+  assert.equal(C.skillTag('Past tense'),'past tense');
+  assert.equal(C.skillKey('Simple past'),'past');
+  assert.equal(C.skillKey('Past tense'),'past');
+  assert.equal(C.skillTag('Subject verb agreement'),'subject-verb agreement');
+  assert.equal(C.skillKey('Subject verb agreement'),'agreement');
+  assert.equal(C.skillTag('a/an/the'),'articles');
+  assert.equal(C.skillKey('a/an/the'),'articles');
+  const p=profile();
+  assert.equal(p.recurring.length,1);
+  assert.equal(p.recurring[0][0],'past tense');
+  assert.equal(p.recurring[0][1].count,2);
+ })()`);
+}
+
+// 2. Multi-session focus stability & fallback priority (recurring -> due brain10 -> last.focus -> level default).
+{
+ const rec1={...makeRow(0),id:makeId(911),time:now-5*day,turns:[{who:'input',text:'Yesterday I walk home late.'}],ai:{usable:true,focus:'Past simple focus',drill:'Tell a story.',strength:'Good pace.',transcript:'',
+  corrections:[{tag:'Past tense',said:'I walk home',better:'I walked home',why:'Yesterday.'}],levels:{accuracy:'A2'},phrases:['run late']}};
+ const rec2={...makeRow(1),id:makeId(912),time:now-10*day,turns:[{who:'input',text:'Last night I see him at the station.'}],ai:{usable:true,focus:'Past simple focus',drill:'Tell a story.',strength:'Good pace.',transcript:'',
+  corrections:[{tag:'Simple past',said:'I see him',better:'I saw him',why:'Last night.'}],levels:{accuracy:'A2'},phrases:[]}};
+ const noisy={...makeRow(2),id:makeId(913),time:now-day,turns:[{who:'input',text:'I want to make a photo of the bridge.'}],ai:{usable:true,focus:'One-off noisy idiom focus',drill:'Use idioms.',strength:'Good tone.',transcript:'',
+  corrections:[{tag:'Word choice',said:'make a photo',better:'take a photo',why:'Collocation.'}],levels:{accuracy:'A2'},phrases:[]}};
+ const stableBackup=JSON.stringify({...old,log:[noisy,rec1,rec2]});
+ run('importData=validateBackup('+JSON.stringify(stableBackup)+');act("restore")');
+ run(`(()=>{
+  const p=profile();
+  assert.match(p.focus,/past tense/i);
+  assert.doesNotMatch(p.focus,/One-off noisy idiom focus/);
+  // Fallback when recurring is empty: due brain10 beats last.focus.
+  const bOnly=computeFocus([],[{key:'articles',tag:'articles'}],{focus:'Latest report focus'},null);
+  assert.match(bOnly,new RegExp('articles|a/an/the','i'));
+  // Fallback when no recurring and no due brain10: last.focus beats level default.
+  const lOnly=computeFocus([],[],{focus:'Latest report focus'},{practice:'Mind final sounds.'});
+  assert.equal(lOnly,'Latest report focus');
+  // Fallback when none exist: sound practice / level default.
+  const dOnly=computeFocus([],[],null,null);
+  assert.equal(dOnly,practiceTargets[C.levels.indexOf(state.level)]);
+ })()`);
+}
+
+// 3. Dismissed corrections exclude skill from recurring, errors, brain10().due, focus, and AI summary (+ avoidRepeating).
+{
+ const d1={...makeRow(0),id:makeId(921),time:now-2*day,turns:[{who:'input',text:'I go yesterday to work.'}],ai:{usable:true,focus:'Past forms',drill:'Tell a story.',strength:'Good.',transcript:'',
+  corrections:[{tag:'Simple past',said:'I go yesterday',better:'I went yesterday',why:'Time.'}],levels:{accuracy:'A2'},phrases:[]}};
+ const d2={...makeRow(1),id:makeId(922),time:now-4*day,turns:[{who:'input',text:'He eat early every Sunday.'}],ai:{usable:true,focus:'Past forms',drill:'Tell a story.',strength:'Good.',transcript:'',
+  corrections:[{tag:'Past tense',said:'He eat early',better:'He ate early',why:'Time.'}],levels:{accuracy:'A2'},phrases:[]}};
+ run('importData=validateBackup('+JSON.stringify(JSON.stringify({...old,log:[d1,d2]}))+');act("restore")');
+ run(`(()=>{
+  assert.equal(profile().recurring.length,1);
+  openSession(state.log[0].id);act('dismissCorrection','0');
+  assert.ok(item.ai.dismissedTags.includes('past tense'));
+  assert.equal(profile().recurring.length,0);
+  openSession(state.log[1].id);act('dismissCorrection','0');
+  const p=profile();
+  assert.equal(p.recurring.length,0);
+  assert.equal(p.errors.length,0);
+  assert.equal(brain10().due.length,0);
+  assert.doesNotMatch(p.focus,/Practise past tense/i);
+  assert.ok(p.dismissedTags.includes('past tense'));
+  const cmLive=conciseMemory(p,false),cmReport=conciseMemory(p,true);
+  assert.match(cmLive,/avoidRepeating:.*past tense/);
+  assert.match(cmReport,/avoidRepeating:.*past tense/);
+  assert.doesNotMatch(cmLive,/activeFocus:.*past tense/i);
+  assert.equal(p.brief,cmLive);
+ })()`);
+}
+
+// 4. Phrase matching across punctuation and inflected forms.
+run(`(()=>{
+ assert.equal(C.normalizePhrase('Running late!'),C.normalizePhrase('run late'));
+ assert.equal(normalPhrase('called ahead!'),normalPhrase('call ahead'));
+ assert.equal(normalPhrase('missed the bus.'),normalPhrase('miss the bus'));
+ const t1=Date.now()-2*86400000,t2=Date.now()-86400000;
+ const used=usageByPhrase([
+  {id:'${makeId(931)}',time:t1,mode:'live',edited:false,usedHint:false,parent:'',turns:[{who:'input',text:'I am running late! I called ahead yesterday.'}],spoken:['run late','call ahead']},
+  {id:'${makeId(932)}',time:t2,mode:'live',edited:false,usedHint:false,parent:'',turns:[{who:'input',text:'We missed the bus again.'}],spoken:['miss the bus']}
+ ]);
+ assert.equal(used.get(normalPhrase('run late')).contexts.size,1);
+ assert.equal(used.get(normalPhrase('call ahead')).contexts.size,1);
+ assert.equal(used.get(normalPhrase('miss the bus')).contexts.size,1);
+})()`);
+
+// 5. memorySnapshot persistence, paginated log accuracy, old-backup rebuild, privacy (no brain.notes / transcripts), and payload budget.
+{
+ const rawSecret='PRIVATE_TRANSCRIPT_SHOULD_NOT_LEAK';
+ const noteSecret='SECRET_USER_NOTE_DO_NOT_LEAK';
+ const snapRows=[
+  {...makeRow(0),id:makeId(941),time:now-day,turns:[{who:'input',text:rawSecret+' I go there yesterday.'}],ai:{usable:true,focus:'Past simple',drill:'Describe yesterday.',strength:'Clear.',transcript:rawSecret,
+   corrections:[{tag:'Simple past',said:'I go there',better:'I went there',why:'Past time.'}],levels:{accuracy:'A2'},phrases:['run late']}},
+  {...makeRow(1),id:makeId(942),time:now-2*day,turns:[{who:'input',text:rawSecret+' She come late.'}],ai:{usable:true,focus:'Past simple',drill:'Describe a trip.',strength:'Clear.',transcript:rawSecret,
+   corrections:[{tag:'Past tense',said:'She come late',better:'She came late',why:'Past time.'}],levels:{accuracy:'A2'},phrases:['call ahead']}},
+  {...makeRow(2),id:makeId(943),time:now-3*day,turns:[{who:'input',text:rawSecret+' I saw cat outside.'}],ai:{usable:true,focus:'Articles',drill:'Describe home.',strength:'Clear.',transcript:rawSecret,
+   corrections:[{tag:'a/an/the',said:'I saw cat',better:'I saw a cat',why:'Article.'}],levels:{accuracy:'A2'},phrases:[]}},
+  {...makeRow(3),id:makeId(944),time:now-4*day,turns:[{who:'input',text:rawSecret+' She has car now.'}],ai:{usable:true,focus:'Articles',drill:'Describe city.',strength:'Clear.',transcript:rawSecret,
+   corrections:[{tag:'Articles',said:'She has car',better:'She has a car',why:'Article.'}],levels:{accuracy:'A2'},phrases:[]}}
+ ];
+ // Old backup WITHOUT memorySnapshot
+ const oldBackup=JSON.stringify({...old,journal:{aim:'Speak clearly at work',notes:[noteSecret],reviews:[],levels:[]},log:snapRows});
+ run('importData=validateBackup('+JSON.stringify(oldBackup)+');act("restore")');
+ const snapCheck=run(`(()=>{
+  const s=state.journal.memorySnapshot;
+  assert.ok(s&&s.v===1);
+  assert.equal(s.logCount,4);
+  assert.equal(s.daysCount,4);
+  const serialized=JSON.stringify(s);
+  assert.ok(!serialized.includes('${rawSecret}'));
+  assert.ok(!serialized.includes('${noteSecret}'));
+  const pFull=profile();
+  const cmLive=conciseMemory(pFull,false),cmRep=conciseMemory(pFull,true);
+  assert.ok(cmLive.length<=560,'live memory too long: '+cmLive.length);
+  assert.ok(cmRep.length<=560,'report memory too long: '+cmRep.length);
+  assert.ok(Math.ceil(cmLive.length/4)<=150,'live token estimate too high');
+  assert.ok(Math.ceil(cmRep.length/4)<=150,'report token estimate too high');
+  assert.ok(!cmLive.includes('${noteSecret}')&&!cmRep.includes('${noteSecret}'));
+  assert.ok(!cmLive.includes('${rawSecret}')&&!cmRep.includes('${rawSecret}'));
+  // Simulate paginated state.log with only the newest row loaded
+  const savedLog=state.log;
+  state.partialLog=true;state.log=savedLog.slice(0,1);
+  const pPaged=profile();
+  assert.equal(pPaged.days,4);
+  assert.ok(pPaged.streak>=4);
+  assert.ok(pPaged.recurring.some(([t,v])=>t==='past tense'&&v.count>=2));
+  assert.ok(pPaged.due.some(w=>normalPhrase(w.phrase)==='call ahead'));
+  state.log=savedLog;state.partialLog=false;
+  return {liveLen:cmLive.length,repLen:cmRep.length,liveTokens:Math.ceil(cmLive.length/4),repTokens:Math.ceil(cmRep.length/4)};
+ })()`);
+ // Cold restart keeps rebuilt memorySnapshot
+ run=restart();
+ assert.equal(run('state.journal.memorySnapshot.v'),1);
+ assert.equal(run('state.journal.memorySnapshot.logCount'),4);
+ console.log('PASS: unified memory (normalization, focus stability, dismissal, inflected phrases, snapshot pagination/old-backup rebuild, payload live='+snapCheck.liveLen+'ch/~'+snapCheck.liveTokens+'tok report='+snapCheck.repLen+'ch/~'+snapCheck.repTokens+'tok)');
+}

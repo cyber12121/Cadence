@@ -6,7 +6,7 @@ const grammarTransfer=[
  [['Past simple','Describe three things you did last Saturday.',5],['Comparisons','Compare two journeys using shorter, cheaper or faster.',105],['Quantities','Describe the food left in your kitchen using much and many.',87],['Adjective and preposition','Say what two friends are good at and give examples.',131]],
  [['Since and for','Describe where you have lived using both since and for.',12],['If and will','Make two backup plans for an outdoor trip.',38],['Suggest doing','Suggest three ways of getting to a concert.',53],['Cause and result','Explain a change of plan with because and then with so.']],
  [['Past regrets','Describe a missed opportunity using I wish I had.',41],['Phrasal verbs','Explain why a meeting was put off and when it will take place.',140],['Despite','Describe a difficulty you overcame. Start with despite.',113],['Word forms','Use practical, practically and practice in different examples.']],
- [['Inversion','Emphasise a surprising experience using rarely and never at the start of two sentences.'],['Fixed expressions','Reject two proposals on different grounds. Use on the grounds of.'],['Word families','Compare two designs using resemble and bear a resemblance to.'],['Past conditions','Explore a decision you might have reversed. Begin with Had I known.',40]],
+ [['Inversion','Emphasise a surprising experience using rarely and never at the start of two sentences.'],['Fixed expressions','Turn down two proposals for different reasons using natural conversational expressions.'],['Collocations','Compare two proposals using strong points, clear trade-offs and room to improve.'],['Past conditions','Explore a decision you might have reversed. Begin with Had I known.',40]],
  [['Falling short','Explain how two competing proposals fall short of different expectations.'],['Emphatic inversion','Recast two claims using So persuasive was and So unusual was.'],['Collocation','Explain how you might dispel a rumour, ease tension and resolve a dispute.'],['Exceptions','Draft a verbal agreement and qualify it using unless and provided that.',115]]
 ];
 const readingTransfer=[
@@ -17,7 +17,7 @@ const readingTransfer=[
  ['The review praises the novel for giving every character a voice. Curiously, the only passages it quotes are those of the narrator, whose authority the novel repeatedly undermines.','The grant rewards projects with immediate results. Its designers hope to encourage long-term research, a pursuit whose value often becomes clear only in hindsight.'],
  ['In restoring the square to its original state, the commission removed the benches that generations had installed. Its claim to have preserved a living tradition depends on where one chooses to stop the clock.','A critic credits the memoir with refreshing candour. Yet the author reserves the most devastating disclosures for people whose accounts can no longer trouble the record.']
 ];
-const writingPriorities={content:'Answer every part of the task.',audience:'Match the tone to your reader.',organisation:'Connect each point to the next.',language:'Choose precise words and check verb forms.'};
+const writingPriorities={content:'Answer every part of the task.',audience:'Match the tone to your reader.',organisation:'Connect each point to the next.',language:'Use natural collocations and check verb forms.'};
 const pathTargets={...focusLabels,reading:'Reading for meaning',listening:'Listening for detail',writing:'Writing structure'};
 const reviewGaps=[0,1,3,7,21];
 function validFocus(key){
@@ -133,8 +133,17 @@ function curriculum(p,now=Date.now()){
    t.pivot=true;t.why+=' Try a different approach after six rated days.';
   }
  }
+ const safeLog=(p.log||[]).filter(r=>!r.ai?.usable||Array.isArray(r.ai.corrections));
+ const masteredTags=new Set(C.errors({log:safeLog}).filter(e=>e.mastered).map(e=>e.tag));
+ const isMasteredUsage=t=>{
+  if(!t.key.startsWith('usage')||!masteredTags.size)return false;
+  const entry=grammarTransfer[n]?.[Number(t.key.slice(-1))];
+  if(!entry||!entry[2])return false;
+  const canon=C.skillTag(entry[0]);
+  return masteredTags.has(canon)&&t.last?.result!=='again';
+ };
  const all=[...tracks.values()].map(t=>applyPractice(t,attempts.get(t.key)||[],today));
- const active=all.filter(t=>t.stage<reviewGaps.length).sort((x,y)=>Number(x.due>today)-Number(y.due>today)||(x.due>today?x.due-y.due:y.priority-x.priority)||x.time-y.time||x.key.localeCompare(y.key));
+ const active=all.filter(t=>t.stage<reviewGaps.length&&!isMasteredUsage(t)).sort((x,y)=>Number(x.due>today)-Number(y.due>today)||(x.due>today?x.due-y.due:y.priority-x.priority)||x.time-y.time||x.key.localeCompare(y.key));
  return {today,level,target,papers,trends,active,retired:all.length-active.length,next:active.find(t=>t.due<=today)};
 }
 
@@ -214,7 +223,7 @@ function adaptPlan(plan,p,priority){
  const reasons=[
   plan[0].override?.soundKey?'Revisit a sound from a saved voice note.':'Warm up your rhythm and stress.',
   priority.due?'This correction is due for recall.':'Rephrase an idea in a new way.',
-  plan[2].override?.unit?'Use this grammar point in your own sentences.':p.due.length?'A saved phrase is due for recall.':'Practise your current language focus.',
+  plan[2].override?.unit?'Use this grammar point in your own sentences.':p.due.length?'A saved phrase is due for recall.':'Practise a natural collocation or expression in context.',
   priority.hint?'Your coach identified this focus in a recent answer.':'Apply the lesson in a two-way conversation.',
   'Listen for the main idea and a supporting detail.',
   'Try a different example without hints.'

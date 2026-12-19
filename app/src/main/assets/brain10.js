@@ -32,7 +32,21 @@ const skills10={
  ['We enjoy ___ together.','cooking','to cook'],['I hope ___ soon.','to return','returning'],['She avoids ___ at night.','driving','to drive'],['He decided ___ early.','to leave','leaving'],['I miss ___ by the sea.','living','to live'],['We agreed ___ outside.','to meet','meeting'],['They finished ___ the wall.','painting','to paint'],['He offered ___ us.','to help','helping']]]
 };
 const has10=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
+const skillTags10={
+ past:'past tense',
+ agreement:'subject-verb agreement',
+ articles:'articles',
+ perfect:'present perfect',
+ duration:'for and since',
+ hypothetical:'conditionals',
+ passive:'passive voice',
+ gerund:'verb patterns'
+};
 function skill10(tag){
+ if(typeof C!=='undefined'&&typeof C.skillKey==='function'){
+  const k=C.skillKey(tag);
+  if(k&&has10(skills10,k))return k;
+ }
  const key=C.skillTag(tag);
  return Object.keys(skills10).find(k=>skills10[k][3].test(key));
 }
@@ -64,26 +78,37 @@ function method10(stats,previous){
  });
  return ranked.find(n=>n!==previous)||ranked[0];
 }
-function brain10(log=learningState().log,now=Date.now()){
+function brain10Core(log=learningState().log,now=Date.now(),errorCtx=null){
  const today=C.dayNo(now),records=new Map(),stats=Object.fromEntries(Object.keys(techniques10).map(k=>[k,{n:0,right:0}]));
- for(const r of log){
-  if(!r.ai?.usable||r.flagged||r.edited||isFeedback(r)||r.time>now)continue;
+ const cleanLog=errorCtx?.alreadyFiltered?log:(typeof filteredLog==='function'?filteredLog(log):log);
+ const fixesFor=r=>typeof activeCorrections==='function'?activeCorrections(r):(r.ai?.corrections||[]).filter(c=>c&&!C.optionalWording(c));
+ const eligibleUseRows=[];
+ const useModes=new Set(['live','conversation','topic','debate','check','placement','monthly']);
+ for(const r of cleanLog){
+  if(r.time>now)continue;
+  if(!r.ai?.usable||r.flagged||r.edited||isFeedback(r))continue;
   const encountered=new Set();
-  for(const c of r.ai.corrections){
-   if(C.optionalWording(c))continue;
+  for(const c of fixesFor(r)){
    const key=skill10(c.tag);if(!key||encountered.has(key))continue;
    encountered.add(key);
-   if(!records.has(key))records.set(key,{key,c,r,count:0,uses:new Set(),contexts:new Set(),examples:new Set()});
+   if(!records.has(key))records.set(key,{key,tag:C.skillTag(skillTags10[key]),c,r,count:0,uses:new Set(),contexts:new Set(),examples:new Set()});
    records.get(key).count++;
+  }
+  if(!r.usedHint&&!r.parent&&!r.memoryUsed&&!r.repair&&!r.focusKey&&useModes.has(r.mode)&&Array.isArray(r.ai.grammarUse)&&r.ai.grammarUse.length){
+   eligibleUseRows.push({r,day:C.dayNo(r.time),prompt:phraseText(r.prompt)});
   }
  }
  for(const t of records.values()){
-  t.stage=0;t.fails=0;t.due=C.dayNo(t.r.time)+1;t.seen=new Set();
-  for(const r of log){
-   if(r.time<=t.r.time||r.time>now||isFeedback(r)||r.usedHint||r.edited||r.parent||r.memoryUsed||r.repair||r.focusKey||r.flagged||!r.ai?.usable||!['live','conversation','topic','debate','check','placement','monthly'].includes(r.mode))continue;
-   const use=r.ai.grammarUse?.find(x=>x.key===t.key);
-   if(!use||phraseText(t.r.prompt)===phraseText(r.prompt)||phraseText(use.quote)===phraseText(t.c.better)||t.contexts.has(phraseText(r.prompt))||t.examples.has(phraseText(use.quote)))continue;
-   if(C.dayNo(r.time)>C.dayNo(t.r.time)){t.contexts.add(phraseText(r.prompt));t.examples.add(phraseText(use.quote));t.uses.add(C.dayNo(r.time))}
+  t.stage=0;t.fails=0;t.last=0;t.lastFail=0;t.due=C.dayNo(t.r.time)+1;t.seen=new Set();
+  const basePrompt=phraseText(t.r.prompt),baseBetter=phraseText(t.c.better),baseDay=C.dayNo(t.r.time);
+  for(const row of eligibleUseRows){
+   const r=row.r;
+   if(r.time<=t.r.time)continue;
+   const use=r.ai.grammarUse.find(x=>x.key===t.key);
+   if(!use||basePrompt===row.prompt)continue;
+   const quoteNorm=phraseText(use.quote);
+   if(quoteNorm===baseBetter||t.contexts.has(row.prompt)||t.examples.has(quoteNorm))continue;
+   if(row.day>baseDay){t.contexts.add(row.prompt);t.examples.add(quoteNorm);t.uses.add(row.day)}
   }
  }
  for(const result of state.journal.brain?.results||[]){
@@ -94,17 +119,68 @@ function brain10(log=learningState().log,now=Date.now()){
   const ok=result.answer.trim().toLowerCase()===skills10[t.key][5][result.index][1].toLowerCase();
   if(result.practised){const stat=stats[result.method];stat.n++;stat.right+=+ok;}
   t.seen.add(result.index);
-  t.last=result.time;t.failed=!ok;t.fails+=+!ok;t.method=result.method;
+  t.last=result.time;t.failed=!ok;if(!ok)t.lastFail=result.time;t.fails+=+!ok;t.method=result.method;
   t.stage=ok?Math.min(intervals10.length,t.stage+1):0;
   t.due=day+(intervals10[t.stage]||90);
   if(t.seen.size===skills10[t.key][5].length)t.seen.clear();
  }
+ let rawErrors=errorCtx?.rawErrors,masteredAt=errorCtx?.masteredAt,failedRepairAt=errorCtx?.failedRepairAt;
+ if(!rawErrors||!masteredAt||!failedRepairAt){
+  rawErrors=C.errors({log:cleanLog});
+  masteredAt=new Map();failedRepairAt=new Map();
+  const seenTag=new Set();
+  for(const r of cleanLog){
+   if(r.time>now)continue;
+   if(r.ai?.usable)for(const c of fixesFor(r))seenTag.add(C.skillTag(c.tag||c.better));
+   if(r.repair){
+    const tag=C.skillTag(r.repair);
+    if(seenTag.has(tag))continue;
+    if(r.voice>=5&&r.grade&&!r.usedHint&&!r.parent&&!r.edited&&!r.incomplete){
+     if(r.grade==='good'){if(!masteredAt.has(tag)||r.time>masteredAt.get(tag))masteredAt.set(tag,r.time);}
+     else if(r.grade==='again'){if(!failedRepairAt.has(tag)||r.time>failedRepairAt.get(tag))failedRepairAt.set(tag,r.time);}
+    }
+   }
+  }
+ }
+ const errMap=new Map(rawErrors.map(e=>[e.tag,e]));
  const all=[...records.values()].sort((a,b)=>a.due-b.due||b.count-a.count);
  for(const t of all){
   t.next=method10(stats,t.failed?t.method:'');
-  t.solid=t.stage>=5&&t.uses.size>=2;
+  const err=errMap.get(t.tag);
+  const mAt=masteredAt.get(t.tag)||0,fAt=failedRepairAt.get(t.tag)||0;
+  const errMastered=!!err?.mastered&&mAt>=t.r.time;
+  const reopenedByFail=errMastered&&(t.lastFail||0)>mAt;
+  const failedAfterBrain=fAt>(t.last||0)&&fAt>=t.r.time;
+  t.masteredByError=errMastered&&!reopenedByFail;
+  t.reopened=reopenedByFail||failedAfterBrain;
+  t.solid=t.masteredByError||(!failedAfterBrain&&t.stage>=5&&t.uses.size>=2);
  }
- return {all,stats,today,due:all.filter(t=>t.due<=today)};
+ return {all,stats,today,due:all.filter(t=>!t.solid&&t.due<=today)};
+}
+function brain10(log=learningState().log,now=Date.now()){
+ const cacheable=typeof getBrainCache10==='function'&&typeof setBrainCache10==='function';
+ if(cacheable){
+  const hit=getBrainCache10(log,now);
+  if(hit)return hit;
+ }
+ const b=brain10Core(log,now);
+ const snap=state.journal?.memorySnapshot;
+ const oldest=log[log.length-1]?.time??Infinity;
+ const useSnap=snap&&snap.since===state.journal.since&&snap.logCount>log.length&&(state.partialLog===true||(snap.oldestTime!=null&&snap.oldestTime<oldest));
+ let out=b;
+ if(useSnap&&Array.isArray(snap.brain)&&snap.brain.length){
+  const byKey=new Map(b.all.map(t=>[t.key,t]));
+  for(const s of snap.brain){
+   if(!has10(skills10,s.key)||byKey.has(s.key))continue;
+   const tag=C.skillTag(skillTags10[s.key]);
+   const rec={key:s.key,tag,c:{tag,said:s.said||'',better:s.better||''},r:{time:s.rTime||0,prompt:''},count:s.count||1,uses:new Set(),contexts:new Set(),examples:new Set(),stage:s.stage||0,fails:s.fails||0,last:s.last||0,lastFail:s.lastFail||0,due:s.due??b.today,seen:new Set(),solid:!!s.solid,failed:!!(s.lastFail&&s.lastFail>=(s.last||0)),next:method10(b.stats,''),fromSnapshot:true};
+   byKey.set(s.key,rec);
+  }
+  const all=[...byKey.values()].sort((a,b2)=>a.due-b2.due||b2.count-a.count);
+  out={all,stats:b.stats,today:b.today,due:all.filter(t=>!t.solid&&t.due<=b.today)};
+ }
+ if(cacheable)setBrainCache10(log,now,out);
+ return out;
 }
 function targets10(p){
  const model=brain10(p.log);
@@ -199,8 +275,11 @@ function summary10(p){
   const papers=state.papers.filter(r=>within(r)&&!r.repeat&&r.answers);
   const mark=rows=>rows.length?rows.reduce((n,r)=>n+paperMark(r),0)+' / '+(4*rows.length):'—';
   const seen=new Set(),again=new Set();
-  for(const r of rows)for(const k of new Set((r.ai?.corrections||[]).filter(c=>!C.optionalWording(c)).map(x=>C.skillTag(x.tag)))){
-   if(seen.has(k))again.add(k);seen.add(k);
+  for(const r of rows){
+   const fixes=typeof activeCorrections==='function'?activeCorrections(r):(r.ai?.corrections||[]).filter(c=>c&&!C.optionalWording(c));
+   for(const k of new Set(fixes.map(x=>C.skillTag(x.tag)))){
+    if(seen.has(k))again.add(k);seen.add(k);
+   }
   }
   const phrases=new Set(rows.filter(r=>!r.edited&&!r.usedHint&&!r.parent&&!r.memoryUsed&&!r.repair&&!r.focusKey&&['live','topic','conversation','debate','check','placement','monthly'].includes(r.mode)).flatMap(r=>r.spoken||[]));
   const checks=state.journal.brain.results.filter(within);

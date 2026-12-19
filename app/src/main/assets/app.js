@@ -3,31 +3,31 @@ const C=Course,$=id=>document.getElementById(id);
 const D=window.Device;
 const esc=s=>String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
 const send=(a,x={})=>{
- if(['analyse','topic','liveReview'].includes(a)){
+ if(['analyse','liveReview'].includes(a)){
   if(!requestAllowed8(false)){noteError('Request limit reached. See Settings → AI usage.');return}
   if(x.fallbacks&&Number.isFinite(allowance8(false).left))x.fallbacks=x.fallbacks.slice(0,Math.max(0,allowance8(false).left-1));
  }
  if(a==='speak')x={reader:state.prefs.reader,rate:state.prefs.rate,...x};
- if(a==='analyse'||a==='topic')trackUse(x.provider==='google'?'google':'audio');
- if(!x.catalog&&['test','testNvidia','googleModels','freeModels'].includes(a))trackUse('probe');
+ if(a==='analyse')trackUse('google');
+ if(!x.catalog&&['testNvidia','googleModels'].includes(a))trackUse('probe');
  D.command(a,JSON.stringify(x));
 };
-const defaults=()=>({version:1,studio:studio10(),papers:[],prefs:preferences(),grammar:bookState(),journal:journal(),sharing:defaultSharing(),level:'B1',goal:'Everyday',model:'google/gemini-3.5-flash',liveModel:LIVE_MODEL,captionModel:LIVE_MODEL,transcriptionModel:'',nvidiaModel:NV_MODEL,googleText:'',reportProvider:'google',reportFallbacks:[],coaching:'natural',allowCredits:false,saveAudio:false,setup:false,log:[]});
+const defaults=()=>({version:1,studio:studio10(),papers:[],prefs:preferences(),grammar:bookState(),journal:journal(),sharing:defaultSharing(),level:'B1',goal:'Everyday',liveModel:LIVE_MODEL,captionModel:LIVE_MODEL,transcriptionModel:'',nvidiaModel:NV_MODEL,googleText:'',reportProvider:'google',reportFallbacks:[],coaching:'natural',saveAudio:false,setup:false,log:[]});
 let googleReady=false,call=null,liveFrom='home',liveWord='',liveScene=0,liveLevel='B1';
 let liveKind23='topic',liveCat23='',liveTopic23='',liveQ23=0,liveBrowseCat23='',liveQuery23='';
-let state=defaults(),page='home',lesson=null,item=null,busy='',timer=null,toastTimer,started=false,paused=false,playing='',filter=7,showText=false,visibleHints=0,ready=false,requested='',met=null,preparing=false,prepLeft=0,importData=null,theme='',hold=null;
+let state=defaults(),page='home',lesson=null,item=null,busy='',timer=null,toastTimer,started=false,paused=false,playing='',filter=7,showText=false,visibleHints=0,requested='',met=null,preparing=false,prepLeft=0,importData=null,theme='',hold=null;
 const ids={search:'M11 4a7 7 0 1 0 4.9 12l4.1 4.1M18 11a7 7 0 1 1-14 0',palette:'M12 3a9 9 0 1 0 0 18c2.3 0 2.5-2 1.4-3.3A2 2 0 0 1 15 14h2a4 4 0 0 0 4-4c0-4-4.3-7-9-7ZM7.4 10h.2M11 7.4h.2M15.7 8.5h.2M8.5 14.3h.2',home:'M3 10l9-7 9 7v10H15v-7H9v7H3Z',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',chart:'M4 19v-6m6 6V5m6 14V9m5 11H2',settings:'M4 7h7m5 0h4M4 17h3m5 0h8M11 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',arrow:'M5 12h14m-6-6 6 6-6 6',right:'m9 6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3',shuffle:'M3 6h3c5 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',refresh:'M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6',chat:'M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2h-9l-6 4 1-4q-2 0-2-2ZM7 9h10M7 13h6',bolt:'M14 2 4 14h7l-1 8 10-13h-7Z',sound:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',up:'M5 13l7-7 7 7M5 20l7-7 7 7',scale:'M12 3v17M6 21h12M3 6h18M6 6 2 15q4 4 8 0L6 6M18 6l-4 9q4 4 8 0l-4-9',ear:'M4 10a8 8 0 1 1 15 4l-4 5c-2 4-8 3-8-2m1-7a4 4 0 1 1 7 3l-3 3',users:'M4 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M1 20q0-6 7-6t7 6m1-16a4 4 0 0 1 0 8m1 2q6 0 6 6',flag:'M5 22V4q4-3 8-1t7 0v11q-3 2-7 0t-8 1',target:'M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 12h.1',pause:'M8 5v14m8-14v14',play:'M6 4l13 8-13 8Z',tick:'m4 12 5 5L20 6',close:'M6 6l12 12M18 6 6 18',stop:'M6 6h12v12H6Z',clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3'};
-const ic=(k,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ids[k]||ids.sound}"/></svg>`;
-const btn=(act,label,cls='btn',icon='',value='')=>`<button class="${cls}" data-a="${act}" data-v="${esc(value)}">${icon?ic(icon,19):''}${label}</button>`;
+const ic=(k,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ids[k]||ids.sound}"/></svg>`;
+const btn=(act,label,cls='btn',icon='',value='')=>`<button class="${cls}" data-a="${act}" data-v="${esc(value)}">${icon?ic(icon,20):''}${label}</button>`;
 const circle=(act,label,icon)=>`<button class="circle" data-a="${act}" aria-label="${label}">${ic(icon)}</button>`;
 const eyebrow=s=>`<div class="eyebrow">${s}</div>`;
 const section=(a,b='')=>`<div class="section"><h2>${a}</h2>${b}</div>`;
 const header=(title,right='',back='back')=>`<header>${circle(back,'Back','back')}<b>${title}</b>${right||'<span class="stub"></span>'}</header>`;
 function fold(id,title,info,content,icon='',open=false){
- return `<details class="fold" id="${id}"${open?' open':''}><summary>${icon?ic(icon,20):''}<span class="grow"><b>${esc(title)}</b>${info?'<small>'+esc(info)+'</small>':''}</span>${ic('right',18)}</summary><div class="foldBody">${content}</div></details>`;
+ return `<details class="fold" id="${id}"${open?' open':''}><summary>${icon?ic(icon,20):''}<span class="grow"><b>${esc(title)}</b>${info?'<small>'+esc(info)+'</small>':''}</span>${ic('right',16)}</summary><div class="foldBody">${content}</div></details>`;
 }
 const group=body=>'<div class="group">'+body+'</div>';
-const line=(a,b,icon,act,val='',tail=ic('right',17))=>`<button class="line" data-a="${act}" data-v="${esc(val)}"><span class="bubble">${ic(icon)}</span><span class="grow"><b>${esc(a)}</b><small>${esc(b)}</small></span>${tail}</button>`;
+const line=(a,b,icon,act,val='',tail=ic('right',16))=>`<button class="line" data-a="${act}" data-v="${esc(val)}"><span class="bubble">${ic(icon)}</span><span class="grow"><b>${esc(a)}</b><small>${esc(b)}</small></span>${tail}</button>`;
 const list=items=>`<div class="list">${items}</div>`;
 const clock=s=>{s=Math.max(0,Math.round(s));return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')};
 const short=s=>s>=60?(s/60).toFixed(s>=600?0:1).replace(/\.0$/,'')+' min':Math.floor(s)+' sec';
@@ -70,7 +70,6 @@ function saveLevel(n){
 function levelPicker(){
  sheet('Your starting point',`<p>Choose the description that feels comfortable. You can adjust it after the speaking check.</p><div class="levels">${C.levels.map((l,i)=>btn('level',`<b>${l}</b>${C.aims[i]}`,'level '+(state.level===l&&state.setup?'chosen':''),'',l)).join('')}</div>`,btn('mode','Take a speaking assessment','btn alt','mic','placement'))
 }
-const recordingAI=()=>ready&&state.allowCredits;
 function home(){
  const memory=profile();
  memory.route=curriculum(memory);
@@ -453,10 +452,10 @@ function setup(){
  <h1 class="prompt">${esc(l.prompt)}</h1>
  ${l.text&&!l.own?`<div class="quote">${l.mode==='retell'&&!showText?'Listen before you look at the story.':esc(l.text)}</div>`:''}
  <div class="tools">${btn('hear',l.text&&['retell','shadow'].includes(l.mode)?'Listen':'Read aloud','soft','sound')}
- ${l.mode==='topic'&&!l.own&&!l.video21?btn('reroll','Shuffle','soft','shuffle')+(recordingAI()?btn('topicAI','AI topic','soft','bolt'):''):l.mode==='retell'?btn('reveal',showText?'Hide story':'Show story','soft','book'):''}</div></div>`+
+ ${l.mode==='topic'&&!l.own&&!l.video21?btn('reroll','Shuffle','soft','shuffle'):l.mode==='retell'?btn('reveal',showText?'Hide story':'Show story','soft','book'):''}</div></div>`+
  (['topic','debate'].includes(l.mode)&&!l.video21?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
  videoLink21(l)+(l.localClip?clipControls8(l):'')+
- (l.unit&&Murphy[l.unit-1]?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(Murphy[l.unit-1].title)+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
+ (l.unit>=1&&l.unit<=murphyCount()?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(murphyTitle(l.unit))+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
  (!l.video21&&(l.mode==='topic'||l.mode==='debate')?`<div class="option" ${l.mode==='topic'&&!l.own?'':'hidden'}><label for="theme">Topic</label><select id="theme">${['',...C.themes].map(t=>`<option ${theme===t?'selected':''} value="${esc(t)}">${t||'All topics'}</option>`).join('')}</select></div>
  ${section('Speaking time')}<div class="choices">${times.map(n=>btn('duration',n+' min','choice '+(n*60===l.seconds?'selected':''),'',n)).join('')}</div>
  <button class="switchline" role="switch" aria-checked="${!!l.prep}" data-a="prep">30 seconds to prepare<span class="switch ${l.prep?'yes':''}"></span></button>`:
@@ -529,16 +528,11 @@ function report(){
   if(audioCoachMode){
    const desc=r.voice<3?'The recording has very little detected speech. Check your microphone or try a quieter room.':
     googleReady?(r.mode==='shadow'?'Send your audio and target sentence to Gemini to check every word, stress, rhythm and sounds.':'Send your audio to Gemini to check fluency, clarity, accuracy, range, coherence, pronunciation and grammar.'):
-    recordingAI()?'Get a transcript, corrections, useful phrases and a follow-up question.':
-    state.allowCredits?'Connect your OpenRouter key for a transcript and coaching.':'Add your Google API key to send your audio directly for full coaching.';
+    'Add your Google API key to send your audio directly for full coaching.';
    const action=googleReady?btn('sendGoogleAudio',!a?(r.mode==='shadow'?'Check pronunciation with audio':'Check all skills with audio'):'Try audio feedback again','btn','sound'):
-    recordingAI()?btn('send','Review & send','btn','sound'):
-    state.allowCredits?btn('connect','Connect my key','btn','lock'):
     btn('googleKey','Add Google API key','btn','lock');
    if(!a)feedback=box(`<b>${r.mode==='shadow'?'Pronunciation coach (Audio)':'Full audio feedback'}</b><p>${desc}</p>${action}`);
    else feedback+=box(`<b>Try audio feedback again</b><p>${desc}</p>${action}`);
-  }else if(!a&&state.allowCredits){
-   feedback=box(`<b>Personal feedback</b><p>${r.voice<3?'The recording has very little detected speech. Check your microphone or try a quieter room.':recordingAI()?'Get a transcript, corrections, useful phrases and a follow-up question.':state.allowCredits?'Connect your OpenRouter key for a transcript and coaching.':'Listen back and try again. Optional paid audio analysis is off in Settings.'}</p>${recordingAI()?btn('send','Review & send','btn','sound'):state.allowCredits?btn('connect','Connect my key','btn','lock'):''}`);
   }
  }
  if(r.mode!=='monthly'&&!r.soundKey&&!r.repair&&(!a||!a.usable)){
@@ -567,7 +561,7 @@ function levelActions(passed){
  const advance=state.level!=='C2'&&passed>=C.required;
  const choose=advance?btn('advance','Move to '+next(),'btn','arrow'):
   googleReady?btn('checkLive','Try live check','btn alt','mic'):'';
- return choose+(recordingAI()&&state.level!=='C2'?btn('mode','Recorded level check','link','flag','check'):'')+
+ return choose+
   btn('stretch','Try a speaking challenge',choose?'link':'btn alt','mic');
 }
 function progress(){
@@ -584,7 +578,7 @@ function progress(){
  const peak=Math.max(...bins,1);
  const graph=`<div class="graph">${bins.map((v,i)=>`<div><small>${v?Math.round(v/6)/10:'·'}</small><div class="bar"><i style="height:${100*v/peak}%"></i></div><small>${new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})}</small></div>`).join('')}</div>`;
  const learner=state.setup?state.level:'Choose a level';
- const checks=state.level!=='C2'&&(googleReady||recordingAI()||pass.length>0);
+ const checks=state.level!=='C2'&&(googleReady||pass.length>0);
  const segs=[['overview','Overview'],['mistakes','Mistakes and words'],['history','History']].map(([k,label])=>
   '<button data-a="progressSeg" data-v="'+k+'" aria-pressed="'+(progressTab===k)+'">'+label+'</button>').join('');
  const top='<div class="row"><h1>Progress</h1>'+circle('openFind','Find','search')+'</div>'+
@@ -620,7 +614,7 @@ function progress(){
 }
 function settings(){
  const adv=!!state.prefs.advanced;
- const ver='<p class="center version">Cadence Live · Android · 28.0</p>';
+ const ver='<p class="center version">Cadence Live · Android · 30.0</p>';
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={
@@ -638,7 +632,7 @@ function settings(){
     '<p>Text feedback after your approval. '+(state.nvidiaModel===NV_MODEL?'Nemotron 3 Ultra is selected.':'')+'</p>'+
     btn('nvidiaKey',nvidiaReady?'Replace NVIDIA key':'Add NVIDIA key','btn','lock')+
     (nvidiaReady?btn('forgetNvidia','Remove key','link'):btn('nvidiaKeys','Get an NVIDIA developer key ↗','link'))+modelPanel('nvidia'),'chat'))],
-   sound:['Sound and look',group(cueSettings()+appearanceControl())],
+   sound:['Sound and look',group(themeControl()+cueSettings()+appearanceControl())],
    data:['Data and backup',group(line('Privacy and data','Storage, recovery and deletion','lock','data8')+
     fold('audioOptions','Keep recordings',state.saveAudio&&state.prefs.liveTape20?'Recorded practice and Live':state.saveAudio?'Recorded practice':state.prefs.liveTape20?'Live voice only':'Off',audioOptions20(),'mic')+
     automaticCard()+
@@ -648,13 +642,6 @@ function settings(){
      '<small>Keep the passphrase separately. Restore accepts protected files and older JSON exports.</small>'+btn('plainWarning','Export plain JSON instead','link'),'lock')+
     fold('resetOptions','Reset Cadence','Clear data from this phone',btn('reset','Clear all local data','link negative'),'refresh'))],
    'advanced-reports':['Text reports and fallbacks',group(fold('reportDefaults','Text reports',providerName(state.reportProvider)+' · Default provider',reportControls(true),'book',true))],
-   'advanced-providers':['OpenRouter',group(fold('backupSettings','OpenRouter',(ready?'Key added':'No key')+(state.allowCredits?' · Paid requests enabled':' · Optional backup'),
-    '<p>Choose OpenRouter Free for a live transcript, or add it as a fallback in Text reports.</p>'+
-    btn('connect',ready?'Replace key':'Add API key','btn alt','lock')+
-    '<div class="tools">'+(ready?btn('test','Test key','soft')+btn('forget','Remove key','soft'):btn('keys','Get an OpenRouter key ↗','link'))+'</div>'+
-    '<button role="switch" aria-checked="'+state.allowCredits+'" class="switchline" data-a="credits">Allow paid recording feedback &amp; AI topics<span class="switch '+(state.allowCredits?'yes':'')+'"></span></button>'+
-    '<small>Off by default. Applies only to recorded practice. Audio requests may use credits.</small>'+
-    (state.allowCredits?'<label for="model">Audio model ID</label><input id="model" value="'+esc(state.model)+'" autocomplete="off" autocapitalize="none" spellcheck="false">'+btn('saveModel','Save model','link')+btn('resetModel','Use default','link')+'<small>Requires audio input and the Responses API.</small>':''),'refresh'))],
    'advanced-usage':['AI usage limits',group(usagePanel())],
    'advanced-checks':['Connection and device checks',group(diagnostics10())]
   };
@@ -668,14 +655,22 @@ function settings(){
    line('Sound and look','Sounds, haptics and colours','palette','settingsCat','sound')+
    line('Data and backup','Storage, backups and reset','lock','settingsCat','data'))+
   section('Options')+
-  group('<button class="switchline" role="switch" aria-checked="'+adv+'" data-a="toggleAdvanced"><span class="grow"><b>Advanced</b><small>Extra providers, fallbacks and checks</small></span><span class="switch '+(adv?'yes':'')+'"></span></button>')+
+  group('<button class="switchline" role="switch" aria-checked="'+adv+'" data-a="toggleAdvanced"><span class="grow"><b>Advanced</b><small>Report fallbacks, limits and checks</small></span><span class="switch '+(adv?'yes':'')+'"></span></button>')+
   (adv?section('Advanced')+list(line('Text reports and fallbacks',providerName(state.reportProvider)+(state.reportFallbacks.length?' · '+state.reportFallbacks.length+' fallbacks':''),'book','settingsCat','advanced-reports')+
-   line('OpenRouter','Backup transcript and audio key','chat','settingsCat','advanced-providers')+
    line('AI usage limits','Daily and monthly caps','flag','settingsCat','advanced-usage')+
    line('Connection and device checks','Microphone, storage and model tests','bolt','settingsCat','advanced-checks')):'')+
   ver;
 }
+function loadChapterSuggestions(){
+ if(grammarIndex.length||murphyPromise)return;
+ if(page==='report'? !item?.ai?.corrections?.length :
+    page!=='progress'||!state.log.some(r=>r.ai?.corrections?.length))return;
+ loadMurphy().then(()=>{
+  if(page==='report'||page==='progress')render(false);
+ }).catch(()=>toast('Grammar book unavailable. Open the book to retry.'));
+}
 function render(top=true,restoreTab=false){
+ loadChapterSuggestions();
  const app=$('app'),same=app.dataset.page===page;
  if(!same)rememberTab(app);
  const expanded=same?Array.from(app.querySelectorAll?.('details[id]')||[],d=>[d.id,d.open]):[];
@@ -778,15 +773,6 @@ function requestGoogleAudio(){
  showBusy(item.mode==='shadow'?'Listening to your pronunciation':item.mode==='live'?'Reviewing your voice & Q&A':'Listening to your answer');
  send('analyse',{id:item.id,provider:'google',model:q.model,context:q.context});
 }
-function confirmSend(){
- let n=Math.ceil(item.seconds/110);
- sheet('Send this recording?',`<p>Send ${clock(item.seconds)} of audio, the task, any supplied notes and relevant dialogue to OpenRouter and the provider for <b>${esc(state.model)}</b>. Your provider’s data rules and charges apply.</p><p>${n>1?n+' audio parts and one combined review.':'One audio request.'} Avoid sensitive information.</p>${btn('privacy','Read data policies ↗','link')}`,btn('analyse','Send for feedback','btn','sound')+btn('dismiss','Keep offline','btn alt'));
-}
-function requestCoach(){
- requested=item.id;
- showBusy('Connecting to your coach');
- send('analyse',{id:item.id,model:state.model,context:audioContext(item),allowCredits:state.allowCredits});
-}
 function noteError(s){
  const recording=started&&(page==='record'||page==='setup');
  stopCaption20();
@@ -856,17 +842,17 @@ function backup(action='export'){
   send(action);
   return;
  }
- let data=JSON.stringify({...state,sharing:undefined,allowCredits:false,log:state.log.map(r=>({...r,audio:false,keep:false}))});
+ let data=JSON.stringify({...state,sharing:undefined,log:state.log.map(r=>({...r,audio:false,keep:false}))});
  send('export',{data});
 }
 function validateBackup(raw){
  const s=JSON.parse(raw);
- if(s.version!==1||!C.levels.includes(s.level)||!Array.isArray(s.log)||s.log.length>50000||!Object.keys(C.scenes).includes(s.goal)||typeof s.model!=='string'||!/^[\w./:-]{3,128}$/.test(s.model))throw Error();
+ if(s.version!==1||!C.levels.includes(s.level)||!Array.isArray(s.log)||s.log.length>50000||!Object.keys(C.scenes).includes(s.goal))throw Error();
  let seen=new Set();
  const log=s.log.map(r=>{
    if(typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||(r.parent!==undefined&&r.parent!==''&&(typeof r.parent!=='string'||!/^[a-f0-9]{32}$/.test(r.parent)))||seen.has(r.id)||!storedMode(r.mode)||!C.levels.includes(r.level)||typeof r.prompt!=='string'||!Number.isFinite(r.time)||r.time<=0||r.time>Date.now()+86400000||!Number.isFinite(r.voice)||!Number.isFinite(r.seconds)||r.seconds<(isFeedback(r)||typed28(r)?0:1)||r.seconds>(r.mode==='live'?86400:1800)||r.voice<0||r.voice>r.seconds||!Number.isInteger(r.pauses)||r.pauses<0)throw Error();
    seen.add(r.id);
-   if(isFeedback(r))return restoreFeedback(r);
+   if(isFeedback(r))return restoreReviewMeta(restoreFeedback(r),r);
    let x={id:r.id,time:r.time,mode:r.mode,level:r.level,prompt:r.prompt.slice(0,1500),planned:Number.isInteger(r.planned)&&r.planned>0&&r.planned<=1800?r.planned:C.modes[r.mode][3],seconds:r.seconds,voice:r.voice,pauses:r.pauses,audio:false,keep:false,usedHint:!!r.usedHint,responded:!!r.responded,responseAt:Number.isFinite(r.responseAt)?r.responseAt:0,turn:Number.isInteger(r.turn)?Math.min(99,Math.max(0,r.turn)):0,slot:Number.isInteger(r.slot)?r.slot:-1,ai:r.ai?C.normalise(r.ai):null};
    for(const k of ['parent','context','text','heading','repair','question'])x[k]=typeof r[k]==='string'?r[k].slice(0,2400):'';
    if(r.flagged===true)x.flagged=true;
@@ -889,6 +875,7 @@ function validateBackup(raw){
     if(x.ai?.usable)C.groundQuotes(x.ai,[x.ai.transcript,x.mode==='shadow'?x.text:''].filter(Boolean));
     restoreTraining(x,r);
    }
+   restoreReviewMeta(x,r);
    if(r.mode!=='live'&&[4,5,6].includes(r.slot))x.slot=r.slot;
    if(x.mode==='retell'&&Number.isInteger(r.listening?.index)&&listeningBank[C.levels.indexOf(x.level)][r.listening.index]){
     x.listening={index:r.listening.index};x.listened=r.listened===true;
@@ -896,14 +883,14 @@ function validateBackup(raw){
    }
    if(!typed28(x)&&(x.mode==='live'||x.ai?.usable))x.speech=phraseStats(x);
    indexCheck(x);
-   if(Number.isInteger(r.unit)&&Murphy[r.unit-1])x.unit=r.unit;
+   if(Number.isInteger(r.unit)&&r.unit>=1&&r.unit<=murphyCount())x.unit=r.unit;
    if(Array.isArray(r.spoken)&&!x.edited&&!x.usedHint&&!x.parent){
     const text=' '+phraseText(x.mode==='live'?learnerText(x):x.ai?.transcript||'')+' ';
     x.spoken=r.spoken.filter(v=>typeof v==='string'&&v.length<=220&&phraseText(v)&&text.includes(' '+phraseText(v)+' ')).slice(0,32);
    }
    return x;
  }).sort((a,b)=>b.time-a.time);
- return {version:1,studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:journal(s.journal),sharing:defaultSharing(),coaching:modeKey(s.coaching),allowCredits:false,setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,model:s.model,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,log};
+ return {version:1,studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:journal(s.journal),sharing:defaultSharing(),coaching:modeKey(s.coaching),setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,log};
 }
 function prune(){
  const retained=state.log.filter(x=>x.audio&&x.keep).map(x=>x.id);
@@ -956,7 +943,6 @@ window.nativeEvent=(name,v)=>{
  case 'pcm20':captionSocket20?.pcm(v);break;
  case 'live':if(captionSocket20)captionSocket20.native(v);else call?.native(v);break;
  case 'liveFailure':call?.end('Live audio interrupted. Please start a new call.');break;
- case 'key':catalog.free=[];ready=v;render(false);toast(v?'Key added. You can test it in Settings.':'Key removed.');break;
  case 'modelList':case 'modelAnswer':pickerDone(name,v);break;
  case 'testOK':hide();busy='';if(v==='Google'&&!state.prefs.testedGoogle)savePreferences({testedGoogle:true});render(false);toast(v+' accepted your key.');break;
  case 'videoPractice21':videoLesson21(v);break;
@@ -976,13 +962,6 @@ window.nativeEvent=(name,v)=>{
    playing='';if(preparing){clearInterval(timer);preparing=false;page='setup';render()}
    if(page==='report'||page==='journal20')render(false);break;
  case 'status':if(requested==='audio20'&&String(v).startsWith('Transcribing part '))trackUse('google');if(busy&&$('status'))$('status').textContent=v;break;
- case 'newTopic':
-   if(!busy||page!=='setup'||lesson.mode!=='topic')return;
-   if(typeof v.prompt!=='string'||v.prompt.trim().length<5)throw Error();
-   lesson.prompt=v.prompt.trim().slice(0,600);
-   lesson.heading=typeof v.heading==='string'?v.heading.slice(0,60):'Fresh topic';
-   if(Array.isArray(v.hints)){let hints=v.hints.filter(x=>typeof x==='string').slice(0,3).map(x=>x.slice(0,220));if(hints.length)lesson.hint=hints}
-   busy='';hide();render();break;
  case 'result':
    if(reviewProvider||!requested||item?.id!==requested)return;
    receiveAudio22(v);break;
@@ -1006,7 +985,7 @@ window.nativeEvent=(name,v)=>{
     sheet('Backup readable',summary+'<p>Cadence could open and validate this file. Your current data is unchanged.</p><small>Plain JSON has no authenticity check. Encrypted files must pass authentication to open.</small>',btn('dismiss','Done','btn'));
     break;
    }
-   sheet('Restore '+importData.log.length+' history entries?','<p>This replaces your current history and local recordings. Recordings in this backup · '+audioCount21+'. Your API keys stay unchanged. Local restore points will be cleared. Automatic backups, memory sharing and paid recording feedback will be off.</p>',btn('restore','Replace history','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+   sheet('Restore '+importData.log.length+' history entries?','<p>This replaces your current history and local recordings. Recordings in this backup · '+audioCount21+'. Your API keys stay unchanged. Local restore points will be cleared. Automatic backups and memory sharing will be off.</p>',btn('restore','Replace history','btn danger')+btn('dismiss','Cancel','btn alt'));break;
  }
  }catch(e){if(['backupReady','imported'].includes(name)){importData=null;send('discardBundle21')}verifyOnly10=false;noteError(['backupReady','imported'].includes(name)?'Choose a valid Cadence backup.':'Unable to load that response. Your saved progress is unchanged.')}
 };
@@ -1134,7 +1113,6 @@ function act(a,v){
   consent=null;render(false);break}
  case 'chooseId':case 'importModels':case 'applyModel':case 'probeModel':case 'pickerKey':case 'defaultId':case 'fallbackProvider':pickerAction(a,v);break;
  case 'testNvidia':showBusy('Testing NVIDIA');send('testNvidia',{model:state.nvidiaModel});break;
- case 'credits':state.allowCredits=!state.allowCredits;if(!persist())state.allowCredits=!state.allowCredits;render(false);break;
  case 'removeWord':liveWord='';render(false);break;
  case 'ownTopic':openTopic();break;
  case 'saveTopic':saveTopic();break;
@@ -1177,6 +1155,7 @@ function act(a,v){
  case 'toggleAdvanced':if(savePreferences({advanced:!state.prefs.advanced})){if(!state.prefs.advanced&&settingsGroup.startsWith('advanced-'))settingsGroup='';render(false)}break;
  case 'openPlan8':openPlan8();break;
  case 'deviceAccent':toggleAccent();break;
+ case 'themeMode':setThemeMode(v);break;
  case 'allSessions':case 'seeHistory':
   if(a==='allSessions'){filter=0;historySize=5;go('progress');progressTab='history';render(false)}
   else{progressTab='history';render(false)}
@@ -1199,14 +1178,13 @@ function act(a,v){
  case 'surprise':begin('topic');break;
  case 'mode':hide();begin(v);break;
  case 'duration':lesson.seconds=+v*60;render(false);break;
- case 'topicAI':sheet('Generate a fresh topic?', '<p>Send your practice goal, level, topic category and duration to OpenRouter and your model provider. No recording or history is sent. This uses one AI request.</p>',btn('generate','Generate topic','btn','bolt')+btn('dismiss','Cancel','btn alt'));break;
- case 'generate':if(!recordingAI())return;showBusy('Writing a fresh challenge');send('topic',{allowCredits:true,model:state.model,preferences:{topic:theme||'random',level:lesson.level,seconds:lesson.seconds,goal:state.goal,seed:Math.floor(100000*Math.random())}});break;
  case 'reroll':lesson=C.lesson(learningState(),'topic',{seconds:lesson.seconds,slot:lesson.slot,exclude:lesson.prompt,override:{prep:lesson.prep}});theme='';render(false);break;
  case 'reveal':showText=!showText;lesson.usedHint=true;render(false);break;
  case 'hear':if(lesson.listening)lesson.listened=true;send('speak',{text:lesson.own?[lesson.prompt,lesson.text].filter(Boolean).join('. '):lesson.text||lesson.prompt});break;
  case 'read':if(v==='follow'||C.rewriteKeys.includes(v))send('speak',{text:item.ai[v]});break;
  case 'hearWord':send('speak',{text:[item.ai.phrases[+v],item.ai.examples?.[+v]].filter(Boolean).join('. ')});break;
  case 'correct':send('speak',{text:item.ai.corrections[+v].better});break;
+ case 'dismissCorrection':dismissCorrection(+v);break;
  case 'prep':lesson.prep=lesson.prep?0:30;render(false);break;
  case 'start':
   if(lesson.localClip&&!lesson.heardClip){toast('Listen to your clip before recording.');break}
@@ -1222,13 +1200,11 @@ function act(a,v){
  case 'retain':if(change20(item,{keep:!item.keep})){render(false);if(item.keep){feel('success');toast('Recording kept on this phone.')}}break;
  case 'done':if(item?.ai?.usable&&state.log.includes(item))toast('Review complete. Find it in your history.');if(fromDay20)leaveReport20();else go('home');break;
  case 'retry':retry();break;
- case 'send':confirmSend();break;
  case 'savedAudio22':case 'retryAudio22':{
   const saved=previousAudio22();
-  if(saved){item=saved;render();if(a==='retryAudio22'){if(googleReady)askGoogleAudio();else if(recordingAI())confirmSend()}}
+  if(saved){item=saved;render();if(a==='retryAudio22'&&googleReady)askGoogleAudio()}
   break}
  case 'sendGoogleAudio':askGoogleAudio();break;
- case 'analyse':if(!recordingAI())return;clearSound();requestCoach();break;
  case 'analyseGoogle':requestGoogleAudio();break;
  case 'cancel':stopCaption20();dayRequest20=audioRequest20=googleAudioConsent=null;picker=null;send('cancel');busy=requested=reviewProvider='';hide();toast('Cancelled. Already sent data cannot be recalled.');break;
  case 'reply':answer();break;
@@ -1256,14 +1232,6 @@ function act(a,v){
    item=null;go('progress');break}
  case 'goal':state.goal=v;persist();render(false);break;
  case 'audio':state.saveAudio=!state.saveAudio;if(!persist())state.saveAudio=!state.saveAudio;render(false);break;
- case 'connect':send('key');break;
- case 'keys':case 'privacy':send('link',{page:a});break;
- case 'test':showBusy('Checking your API key');send('test');break;
- case 'forget':send('forget');break;
- case 'saveModel':case 'resetModel':{
-   let name=a==='resetModel'?defaults().model:$('model').value.trim();
-   if(!/^[\w./:-]{3,128}$/.test(name)||!name.includes('/'))return toast('Enter a model ID like google/gemini-3.5-flash.');
-   state.model=name;persist();render(false);toast('Model saved.');break}
  case 'plainWarning':sheet('Export readable text?','<p>Anyone with the JSON file can read your transcripts, reports and learning profile.</p>',btn('export','Export plain JSON','btn')+btn('dismiss','Cancel','btn alt'));break;
  case 'verify10':verifyOnly10=true;hide();backup('import');break;
  case 'autoStop':send('autoStop');break;
@@ -1276,7 +1244,7 @@ function act(a,v){
    catch(e){state=old;discardImport21();hide();toast('Restore failed. Your existing progress is unchanged.');break}
    forgetCheckpoint();unsavedReport=item=importData=null;shareCall=shareReport=false;prune();resetNavigation();applyAccent();go('progress');break}
  case 'reset':sheet('Clear personal data?','<p>This deletes all local recordings, reports, exam results, practice goals and saved API keys. Automatic backup stops and local restore points are removed. External backup files and provider accounts are unaffected.</p>',btn('erase','Clear all data','btn danger')+btn('dismiss','Cancel','btn alt'));break;
- case 'erase':picker=null;catalog.google=[];catalog.nvidia=[];catalog.free=[];{const old=state;state=defaults();if(!persist('replace')){state=old;return}}shareCall=shareReport=false;forgetCheckpoint();unsavedReport=item=importData=null;prune();resetNavigation();applyAccent();send('forgetNvidia');send('forget');send('forgetGoogle');go('home');break;
+ case 'erase':picker=null;catalog.google=[];catalog.nvidia=[];{const old=state;state=defaults();if(!persist('replace')){state=old;return}}shareCall=shareReport=false;forgetCheckpoint();unsavedReport=item=importData=null;prune();resetNavigation();applyAccent();send('forgetNvidia');send('forgetGoogle');go('home');break;
  }
 }
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&!b.disabled){if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
@@ -1299,17 +1267,39 @@ document.addEventListener('change',e=>{
  theme=e.target.value;lesson=C.lesson(learningState(),'topic',{seconds:lesson.seconds,slot:lesson.slot,theme,override:{prep:lesson.prep}});render(false);
 }});
 function setNight(night){
- document.documentElement?.setAttribute?.('data-theme',night?'dark':'light');applyAccent();
+ const dark=resolvedNight(night);
+ document.documentElement?.setAttribute?.('data-theme',dark?'dark':'light');applyAccent();
+}
+function loadProfile(raw){
+ const profile=JSON.parse(raw);
+ // Legacy files and older bridges supply their log in one piece. Resolve every
+ // summary before initJournal validates grades or saveJournal can write data.
+ if(profile.indexed===true&&profile.log===undefined){
+  const size=100,rows=[],ids=new Set();
+  for(;;){
+   const batch=JSON.parse(D.loadPage(size,rows.length));
+   if(!Array.isArray(batch)||batch.length>size)throw Error();
+   for(const row of batch){
+    if(!row?.id||ids.has(row.id))throw Error();
+    ids.add(row.id);
+   }
+   rows.push(...batch);
+   if(batch.length<size)break;
+  }
+  profile.log=rows;
+ }
+ return profile;
 }
 function boot(){
  setNight(D?.isNight?.()??window.matchMedia?.('(prefers-color-scheme: dark)').matches);
  if(!D){$('app').textContent='Open Cadence from its Android app to practise.';return;}
- try{let raw=D.load();if(raw==null)throw Error();if(raw)state=JSON.parse(raw);ready=D.ready();googleReady=D.googleReady();nvidiaReady=D.nvidiaReady();
+ try{let raw=D.load();if(raw==null)throw Error();if(raw)state=loadProfile(raw);googleReady=D.googleReady();nvidiaReady=D.nvidiaReady();
  D.useVoiceFolder?.(state.voiceSet21||'');
  state.studio=studio10(state.studio);
- state.prefs=preferences(state.prefs);applyAccent();
+ state.prefs=preferences(state.prefs);setNight(D?.isNight?.()??window.matchMedia?.('(prefers-color-scheme: dark)').matches);
  initJournal();
- state.coaching=modeKey(state.coaching);state.allowCredits=state.allowCredits===true;
+ state.coaching=modeKey(state.coaching);
+ if(!validProvider(state.reportProvider))state.reportProvider=state.googleText?'google':'nvidia';
  if(!validId('nvidia',state.nvidiaModel))state.nvidiaModel=NV_MODEL;
  if(!validId('google',state.googleText))state.googleText='';
  if(!validLiveModel(state.liveModel))state.liveModel=LIVE_MODEL;

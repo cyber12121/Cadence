@@ -403,7 +403,7 @@ function writingAction(action,r){
  const text=JSON.stringify({level:r.level,prompt,wordTarget:[min,max],answer:r.text},null,2);
  if(action==='previewText'){
   writingConsent={r,provider,model,text};
-  sheet('Review your writing?', '<p>Send the text below to '+esc(providerName(provider))+' and its model provider. Quota or charges may apply. No fallback providers.</p><small class="modelId">'+esc(model)+'</small><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(text)+'</p>',btn('sendText','Send for feedback','btn')+btn('dismiss','Cancel','link'));return true;
+  sheet('Review your writing?', '<p>Send the text below to '+esc(providerName(provider))+' and its model provider. Quota or charges may apply. No fallback providers.</p><small class="modelId">'+esc(model)+'</small><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(text)+'</p>'+(D.writingInstruction?'<details class="preview"><summary>See the coaching prompt</summary><p class="transcript">'+esc(D.writingInstruction())+'</p></details>':''),btn('sendText','Send for feedback','btn')+btn('dismiss','Cancel','link'));return true;
  }
  if(action==='sendText'&&writingConsent?.r===r&&writingConsent.provider===provider&&writingConsent.model===model&&writingConsent.text===text){
   writingConsent=null;requested='writing';showBusy('Reviewing your writing');

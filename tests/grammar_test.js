@@ -7,7 +7,9 @@ const ctx={document:{getElementById:id=>elements[id]??=dom(),body:dom(),addEvent
  console,assert,listeners,scrollTo(){},setTimeout(){},clearTimeout(){},clearInterval(){},setInterval(){},crypto:require('node:crypto').webcrypto};
 ctx.window=ctx;vm.createContext(ctx);
 const html=fs.readFileSync(path.join(assets,'index.html'),'utf8');
-for(const f of [path.join(__dirname,'device.js'),...[...html.matchAll(/<script src="([^"]+)"/g)].map(x=>path.join(assets,x[1]))]){
+const list=[...html.matchAll(/<script src="([^"]+)"/g)].map(x=>x[1]);
+if(!list.includes('murphy.js')){const gi=list.indexOf('grammar.js');list.splice(gi>=0?gi:0,0,'murphy.js');}
+for(const f of [path.join(__dirname,'device.js'),...list.map(x=>path.join(assets,x))]){
  vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
 }
 vm.runInContext('('+function(){

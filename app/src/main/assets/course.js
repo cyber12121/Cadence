@@ -62,18 +62,108 @@ const suggest=state=>{
  let last=reports[0];
  return {weak,tip:last&&last.ai.focus ||advice[weak],drill:last&&last.ai.drill||'',mode:({fluency:'topic',accuracy:'upgrade',clarity:'shadow',coherence:'retell',interaction:'conversation',range:'vocab'})[weak]};
 };
-const tagKey=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
+const tagKey=s=>String(s??'').trim().toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[\u2013\u2014]/g,'-').replace(/\s+/g,' ');
+const skillTagMap={
+ 'past tense':'past',
+ 'subject-verb agreement':'agreement',
+ 'articles':'articles',
+ 'present perfect':'perfect',
+ 'for and since':'duration',
+ 'conditionals':'hypothetical',
+ 'passive voice':'passive',
+ 'verb patterns':'gerund'
+};
 function skillTag(value){
  const key=tagKey(value);
- if(/^(simple past|past simple|past tense|simple past tense|past simple tense)$/.test(key))return 'past tense';
- if(/^(subject[- ]verb agreement|verb agreement)$/.test(key))return 'subject-verb agreement';
- if(/^(article|articles|article use|article usage)$/.test(key))return 'articles';
+ if(!key)return '';
+ if(/^(?:simple past(?: tense| verbs?)?|past simple(?: tense| verbs?)?|past tense|irregular past(?: verbs?)?|past verb(?: form)?s)$/.test(key))return 'past tense';
+ if(/^(?:subject[- ]verb agreement|verb agreement|(?:third|3rd)[- ]person(?: singular| -?s)?)$/.test(key))return 'subject-verb agreement';
+ if(/^(?:articles?(?: use| usage)?|a\s*\/\s*an(?:\s*\/\s*the)?|(?:missing |definite |indefinite |definite\s*\/\s*indefinite |definite and indefinite )articles?)$/.test(key))return 'articles';
+ if(/^(?:present perfect(?: (?:tense|simple|(?:vs\.?|versus) (?:simple )?past(?: simple)?))?|have\s*\/\s*has\s*\+\s*past participle|ever\s*(?:\/|and)\s*never)$/.test(key))return 'present perfect';
+ if(/^(?:(?:for|since)\s*(?:\/|vs\.?|versus|or|and)\s*(?:since|for)|duration(?: with (?:for\s*(?:\/|and)\s*since))?)$/.test(key))return 'for and since';
+ if(/^(?:(?:(?:first|1st|second|2nd|third|3rd|unreal|hypothetical)[- ])?conditionals?|hypothetical|if[- ]clauses?)$/.test(key))return 'conditionals';
+ if(/^(?:passive(?: voice| sentences)?|passives)$/.test(key))return 'passive voice';
+ if(/^(?:gerunds?|to[- ]infinitives?|infinitives?|gerunds?\s*(?:and|&|vs\.?|versus|\/)\s*(?:to[- ]?)?infinitives?|verb patterns?)$/.test(key))return 'verb patterns';
+ if(/^(?:time prepositions?|prepositions? of time)$/.test(key))return 'prepositions of time';
+ if(/^(?:place prepositions?|prepositions? of place)$/.test(key))return 'prepositions of place';
+ if(/^(?:word order)$/.test(key))return 'word order';
+ if(/^(?:reported speech|indirect speech)$/.test(key))return 'reported speech';
+ if(/^(?:modal verbs?|modals)$/.test(key))return 'modal verbs';
+ if(/^(?:phrasal verbs?)$/.test(key))return 'phrasal verbs';
+ if(/^(?:relative clauses?)$/.test(key))return 'relative clauses';
+ if(/^(?:comparatives?)$/.test(key))return 'comparatives';
+ if(/^(?:superlatives?)$/.test(key))return 'superlatives';
+ if(/^(?:quantifiers?)$/.test(key))return 'quantifiers';
+ if(/^(?:verb )?tense consistency$/.test(key))return 'tense consistency';
  return key;
+}
+function skillKey(value){
+ return skillTagMap[skillTag(value)]||'';
+}
+const keepTokens=new Set(['was','has','his','this','thus','plus','bus','gas','yes','its','bed','red','fed','led','wed','ring','sing','bring','king','wing','thing','swing','sting','string','spring','during','being','morning','evening','nothing','something','everything','anything','building','meeting','feeling','meaning','wedding','ceiling','series','news','always','perhaps','sometimes','across','unless','business','address','process','success','less','miss','pass','class','glass','boss','loss','cross','need','use','used','here','were','more','some','none','once','note','made']);
+function cleanPhrase(value){
+ return String(value??'')
+  .toLowerCase()
+  .replace(/[\u2018\u2019]/g,"'")
+  .replace(/[^a-z0-9']+/g,' ')
+  .replace(/(^|\s)'+|'+(\s|$)/g,' ')
+  .replace(/\s+/g,' ')
+  .trim();
+}
+function stemToken(t){
+ if(t.length<=3||keepTokens.has(t)||t.includes("'"))return t;
+ if(t.endsWith('ies')&&t.length>4)return t.slice(0,-3)+'y';
+ if(t==='buses')return 'bus';
+ if(/(?:ch|sh|x|z|ss)es$/.test(t)&&t.length>4)return t.slice(0,-2);
+ if(t.endsWith('s')&&!/(?:ss|us|is)$/.test(t)){
+  const s=t.slice(0,-1);
+  return s.length>=4&&/[bcdfghjklmnpqrstvwxyz]e$/.test(s)&&!keepTokens.has(s)?s.slice(0,-1):s;
+ }
+ if(t.endsWith('ing')&&t.length>=6){
+  const s=t.slice(0,-3);
+  return /([bcdfghjklmnpqrstvwxyz])\1$/.test(s)&&!/[lsfz]{2}$/.test(s)?s.slice(0,-1):s;
+ }
+ if(t.endsWith('ied')&&t.length>4)return t.slice(0,-3)+'y';
+ if(t.endsWith('eed')&&t.length>4)return t.slice(0,-1);
+ if(t.endsWith('ed')&&t.length>=5){
+  const s=t.slice(0,-2);
+  return /([bcdfghjklmnpqrstvwxyz])\1$/.test(s)&&!/[lsfz]{2}$/.test(s)?s.slice(0,-1):s;
+ }
+ if(/[bcdfghjklmnpqrstvwxyz]e$/.test(t))return t.slice(0,-1);
+ return t;
+}
+function normalizePhrase(value){
+ const cleaned=cleanPhrase(value);
+ return cleaned?cleaned.split(' ').map(stemToken).join(' '):'';
 }
 // Keep explicit style preferences visible without adding them to mistake history.
 function optionalWording(c){
  return /^(?:optional(?: wording| improvement| alternative)?|style|stylistic(?: preference| improvement)?|naturalness|more natural(?: phrasing)?|word choice \(optional\))$/i.test((c.tag||'').trim())||
   /^(?:optional\b|both (?:are|versions are) correct\b|your (?:original|sentence|wording) (?:is|was) (?:also )?(?:correct|natural)\b)/i.test((c.why||'').trim());
+}
+function classifySkillStage(info){
+ if(!info||typeof info!=='object')return 'first_observation';
+ const count=Number(info.count)||0;
+ const dates=Number(info.dates)||0;
+ const contexts=Number(info.contexts)||0;
+ const wins=Number(info.wins)||0;
+ const guided=Number(info.guided)||0;
+ const repaired=Number(info.repaired)||0;
+ const fails=Number(info.fails)||0;
+ const brainStage=Number(info.brainStage)||0;
+ const brainUses=Number(info.brainUses)||0;
+ const spanDays=Number(info.spanDays)||0;
+ const lastGoodAt=Number(info.lastGoodAt)||0;
+ const lastFailAt=Number(info.lastFailAt)||0;
+ const lastCorrAt=Number(info.lastCorrAt)||0;
+ if(info.reopened||info.failedAfterMastery||(fails>0&&(info.wasMastered||(lastFailAt>0&&lastGoodAt>0&&lastFailAt>lastGoodAt)||(count>1&&lastCorrAt>lastGoodAt&&lastGoodAt>0))))return 'relapse';
+ if((dates>=2&&contexts>=2&&(wins>=3||(brainStage>=5&&brainUses>=2)))||info.strictMastered===true)return 'mastered';
+ if((dates>=2&&(spanDays>=14||brainStage>=3||wins>=3))||(wins>=2&&contexts>=2&&spanDays>=7))return 'retained';
+ if(wins>=1||dates>=1||brainUses>=1)return 'independent';
+ if(repaired>=1)return 'repaired';
+ if(guided>=1)return 'guided';
+ if(count>=2)return 'recurring';
+ return 'first_observation';
 }
 function errors(state){
  // A new correction reopens a skill. Count independent recalls only on
@@ -86,19 +176,37 @@ function errors(state){
    if(seen.has(tag))continue;
    seen.add(tag);
    const p=attempts.get(tag),wins=Math.min(3,p?.days.size||0);
-   const wait=[1,3,7,14,30][Math.min(p?.days.size||0,4)];
-   result.push({...x,tag,attempts:p?.count||0,wins,mastered:wins===3,
+   const dates=p?.days.size||0,contexts=p?.contexts.size||0;
+   const spanDays=dates>=2?Math.max(0,p.maxDay-p.minDay):0;
+   const wait=[1,3,7,14,30][Math.min(dates,4)];
+   const lastGoodAt=p?.lastGoodAt||0,lastFailAt=p?.lastFailAt||0;
+   const strictMastered=wins>=3&&contexts>=2&&(!lastFailAt||lastGoodAt>lastFailAt);
+   const stage=classifySkillStage({count:1,dates,contexts,wins,guided:p?.guided||0,repaired:p?.repaired||0,fails:p?.fails||0,spanDays,lastGoodAt,lastFailAt,lastCorrAt:r.time||0,strictMastered});
+   result.push({...x,tag,attempts:p?.count||0,wins,dates,contexts,guidedCount:p?.guided||0,repairedCount:p?.repaired||0,failCount:p?.fails||0,lastSeen:Math.max(r.time||0,p?.lastAt||0),lastGoodAt,lastFailAt,spanDays,strictMastered,stage,mastered:wins===3,
      due:dayNo(p?.ratedAt||r.time)+wait,drill:r.ai.drill});
   }
   if(r.repair){
    const key=skillTag(r.repair);
    if(seen.has(key))continue;
-   const p=attempts.get(key)||{count:0,days:new Set()};
+   const p=attempts.get(key)||{count:0,days:new Set(),contexts:new Set(),guided:0,repaired:0,fails:0,minDay:Infinity,maxDay:-Infinity,lastAt:0,lastGoodAt:0,lastFailAt:0};
    p.count++;
+   if(r.time>p.lastAt)p.lastAt=r.time;
+   if(r.usedHint||r.parent)p.guided++;
+   if(r.voice>=5&&r.grade&&!r.edited&&!r.incomplete){
+    if(r.grade==='good'){p.repaired++;if(r.time>p.lastGoodAt)p.lastGoodAt=r.time;}
+    else if(r.grade==='again'){p.fails++;if(r.time>p.lastFailAt)p.lastFailAt=r.time;}
+   }
    if(r.voice>=5&&r.grade&&!p.closed&&!r.usedHint&&!r.parent&&!r.edited&&!r.incomplete){
     if(!p.ratedAt)p.ratedAt=r.time;
     if(r.grade==='again')p.closed=true;
-    else if(r.grade==='good')p.days.add(dayNo(r.time));
+    else if(r.grade==='good'){
+     const d=dayNo(r.time);
+     p.days.add(d);
+     if(d<p.minDay)p.minDay=d;
+     if(d>p.maxDay)p.maxDay=d;
+     const ctx=cleanPhrase(r.prompt||'');
+     if(ctx)p.contexts.add(ctx);
+    }
    }
    attempts.set(key,p);
   }
@@ -408,6 +516,6 @@ function assessmentWindow(state){
 function passes(state){
  return state.level==='C2'?[]:assessmentWindow(state).filter(x=>x.passed).map(x=>x.r);
 }
-return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,optionalWording,estimate,passes,repeatedAnswer,assessmentWindow,assess,required,rubric};
+return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,skillKey,cleanPhrase,normalizePhrase,optionalWording,classifySkillStage,estimate,passes,repeatedAnswer,assessmentWindow,assess,required,rubric};
 })();
 if(typeof module!=='undefined')module.exports=Course;

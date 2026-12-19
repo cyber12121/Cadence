@@ -1,11 +1,20 @@
 '''Run the backup queue, archive and wrapping code against a host document provider.
 Replace Android Keystore key acquisition with a fresh in-memory AES key.
 '''
-import os,subprocess,tempfile
+import os,shutil,subprocess,tempfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 src=root/'app/src/main/java/app/cadence/coach'
-jdk=Path(os.environ['JAVA_HOME'])/'bin'
+java_home=os.environ.get('JAVA_HOME')
+if java_home:
+    jdk=Path(java_home)/'bin'
+else:
+    javac=shutil.which('javac')
+    if not javac:
+        raise RuntimeError('JAVA_HOME is not set and javac was not found on PATH.')
+    resolved=Path(javac).resolve()
+    jdk_bin=resolved.parent.parent/'bin'
+    jdk=jdk_bin if (jdk_bin/resolved.name).exists() else resolved.parent
 code=(src/'AutoBackup.java').read_text(encoding='utf8').replace('import android.security.keystore.*;','')
 start=code.index('    private SecretKey key(')
 code=code[:start]+'''    private SecretKey temporary;
@@ -123,10 +132,13 @@ public class Probe{
   String sealed=b.seal(plain.toCharArray());
   assert !sealed.contains(plain);
   b.enable(Uri.parse("content://provider/123"),sealed,"backup.cadence");
+  assert b.status().contains("keep=3");
   flush(b);
   assert c.grant&&c.writes==1&&!b.pending()&&Archive.encrypted(c.file);
   assert Archive.open(c.file,plain.toCharArray()).equals("first");
   assert !b.status().contains(sealed)&&!b.status().contains(plain);
+  assert b.status().contains("errorCode= ");
+  assert !b.status().contains("dates= ");
   assert b.commit("first","[]","[]",0,"boot")&&!b.pending();
   assert b.commit("second","[]","[]",0,"change")&&b.pending();
   assert b.commit("third","[]","[]",0,"change");
@@ -135,16 +147,55 @@ public class Probe{
   c.fail=true;
   assert b.commit("fourth","[]","[]",0,"change");
   flush(b);
-  assert c.writes==2&&b.pending()&&b.status().contains("error=true");
+  assert c.writes==2&&b.pending()&&b.status().contains("error=true")&&b.status().contains("errorCode=io");
   c.fail=false;b.resume();flush(b);
-  assert c.writes==3&&!b.pending()&&Archive.open(c.file,plain.toCharArray()).equals("fourth");
+  assert c.writes==3&&!b.pending()&&b.status().contains("error=false")&&b.status().contains("errorCode= ");
+  assert Archive.open(c.file,plain.toCharArray()).equals("fourth");
   assert !b.commit("fail","[]","[]",0,"replace")&&c.grant;
-  b.retention(3);
+  // Malformed secret values must fail cleanly without leaking or crashing.
+  for(String bad:new String[]{"onlyone","a.b.c",".","iv."}){
+   c.prefs.edit().putString("secret",bad).commit();
+   assert b.commit("bad-secret","[]","[]",0,"change");
+   flush(b);
+   assert c.writes==3&&b.pending()&&b.status().contains("error=true")&&b.status().contains("errorCode=io");
+  }
+  // Legacy passphrase sealed without AAD must still decrypt via fallback.
+  var keyField=AutoBackup.class.getDeclaredField("temporary");
+  keyField.setAccessible(true);
+  javax.crypto.SecretKey k=(javax.crypto.SecretKey)keyField.get(b);
+  javax.crypto.Cipher legacy=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+  legacy.init(javax.crypto.Cipher.ENCRYPT_MODE,k);
+  byte[] rawPlain=plain.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  String legacySealed=android.util.Base64.encodeToString(legacy.getIV(),2)+"."+
+   android.util.Base64.encodeToString(legacy.doFinal(rawPlain),2);
+  c.prefs.edit().putString("secret",legacySealed).commit();
+  assert b.commit("fourth","[]","[]",0,"change");
+  flush(b);
+  assert c.writes==4&&!b.pending()&&b.status().contains("error=false")&&b.status().contains("errorCode= ");
+  assert Archive.open(c.file,plain.toCharArray()).equals("fourth");
+  // Restore corrupted ciphertext triggers keystore errorCode.
+  String[] parts=sealed.split("\\.");
+  byte[] badCt=android.util.Base64.decode(parts[1],2);
+  badCt[badCt.length-1]^=1;
+  c.prefs.edit().putString("secret",parts[0]+"."+android.util.Base64.encodeToString(badCt,2)).commit();
+  assert b.commit("corrupt","[]","[]",0,"change");
+  flush(b);
+  assert c.writes==4&&b.pending()&&b.status().contains("error=true")&&b.status().contains("errorCode=keystore");
+  c.prefs.edit().putString("secret",sealed).commit();
+  assert b.commit("fourth","[]","[]",0,"change");
+  flush(b);
+  assert c.writes==5&&!b.pending()&&b.status().contains("errorCode= ");
+  // Disabling retention clears local snapshots cleanly.
+  b.retention(0);
+  assert b.status().contains("keep=0")&&b.status().contains("dates= ");
   String rev="pending-local";
   c.prefs.edit().putString("revision",rev).commit();
+  b.snapshot(rev,c.file,java.time.LocalDate.of(2026,1,1));
+  assert b.status().contains("dates= ");
+  b.retention(3);
   // Cross the one-second resume deadline. The earlier job already flushed it.
   Thread.sleep(1300);
-  assert c.writes==3&&b.pending();
+  assert c.writes==5&&b.pending();
   for(int i=1;i<=5;i++)b.snapshot(rev,c.file,java.time.LocalDate.of(2026,1,i));
   assert b.status().contains("20260105,20260104,20260103,")&&!b.status().contains("20260102");
   assert Archive.open(b.restore("20260103"),plain.toCharArray()).equals("fourth");
@@ -153,9 +204,9 @@ public class Probe{
   assert b.commit("restored","[]","[]",0,"replace");
   flush(b);
   assert !b.status().contains("20260103");
-  assert !c.grant&&c.writes==3&&!b.pending()&&!c.prefs.contains("secret");
+  assert !c.grant&&c.writes==5&&!b.pending()&&!c.prefs.contains("secret");
   assert Archive.open(c.file,plain.toCharArray()).equals("fourth");
-  System.out.println("PASS: automatic encryption, coalesced writes, failed provider, retry and restore protection");
+  System.out.println("PASS: automatic encryption, legacy fallback, error codes, default keep=3, retention(0), coalesced writes, failed provider, retry and restore protection");
  }
  public static void main(String[] args){
   try{run();System.exit(0);}catch(Throwable t){t.printStackTrace();System.exit(1);}

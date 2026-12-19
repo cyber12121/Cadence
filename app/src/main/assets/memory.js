@@ -1,8 +1,375 @@
 'use strict';
 // Derive the summary from saved evidence. Deleting a session removes its influence.
 let shareCall=false,shareReport=false,historySize=5,previousRows=new Map();
+let memoryEpoch=0,profileCache=null,brainCache=null;
+function cloneProfile(r){
+ return {...r,deck:[...r.deck],due:[...r.due],recurring:[...r.recurring],mastered:[...r.mastered],dismissedTags:[...r.dismissedTags],dueBrain:[...r.dueBrain],errors:[...r.errors],skillLifecycle:[...r.skillLifecycle],recentTopics:[...r.recentTopics]};
+}
+function invalidateMemoryCache(){
+ memoryEpoch++;
+ profileCache=null;
+ brainCache=null;
+}
+function rowSig(r){
+ if(!r)return '';
+ const ai=r.ai;
+ return r.id+'|'+r.time+'|'+(r.level||'')+'|'+(r.goal||'')+'|'+(r.rev20||0)+'|'+(r.audioReview23?1:0)+'|'+(r.flagged?1:0)+(r.edited?2:0)+(r.usedHint?4:0)+(r.incomplete?8:0)+(r.parent?16:0)+(r.memoryUsed?32:0)+'|'+(r.grade||'')+'|'+(r.repair||'')+'|'+(r.focusKey||'')+'|'+(ai?.usable?1:0)+':'+(ai?.focus||'')+':'+(ai?.corrections?.length||0)+':'+(ai?.dismissedCorrections?.length||0)+':'+(ai?.dismissedTags?.length||0)+':'+(ai?.phrases?.length||0)+':'+(ai?.grammarUse?.length||0)+':'+(ai?.wordUse?.length||0)+'|'+(r.note?.observation?.length||0)+'|'+(r.spoken?.length||0)+'|'+(r.voice||0)+'|'+(r.mode||'')+'|'+(r.prompt?.length||0);
+}
+function memoryFingerprint(log,exclude,now){
+ const j=state.journal||{};
+ const g=state.grammar||{};
+ const revs=j.reviews||[];
+ const bres=j.brain?.results||[];
+ const snap=j.memorySnapshot;
+ const len=log.length;
+ let parts=[
+  memoryEpoch,exclude||'',C.dayNo(now),state.level,state.goal,state.partialLog===true?1:0,
+  page==='live'?liveLevel:'',j.since||0,j.aim||'',j.days20?.length||0,
+  revs.length,revs.length?revs.map(x=>x.key+':'+x.day+':'+x.stage).join(','):'',
+  bres.length,bres.length?bres[bres.length-1].time+':'+bres[bres.length-1].key+':'+(bres[bres.length-1].answer||''):'',
+  snap?.updatedAt||0,snap?.logCount||0,snap?.since||0,
+  Array.isArray(g.done)?g.done.join(','):'',g.last||0,Array.isArray(g.dismissed)?g.dismissed.join(','):'',
+  len
+ ];
+ if(len<=250){
+  let h=5381;
+  for(let i=0;i<len;i++){
+   const s=rowSig(log[i]);
+   for(let k=0;k<s.length;k++)h=((h<<5)+h+s.charCodeAt(k))|0;
+  }
+  parts.push('full:'+h);
+ }else{
+  const step=Math.max(1,Math.floor(len/16));
+  for(let i=0;i<Math.min(8,len);i++)parts.push(rowSig(log[i]));
+  for(let i=8;i<len-4;i+=step)parts.push(rowSig(log[i]));
+  for(let i=Math.max(0,len-4);i<len;i++)parts.push(rowSig(log[i]));
+ }
+ return parts.join('~');
+}
+function getBrainCache10(log,now){
+ if(!brainCache)return null;
+ const key=memoryFingerprint(log,'brain10',now);
+ return brainCache.key===key?brainCache.value:null;
+}
+function setBrainCache10(log,now,value){
+ brainCache={key:memoryFingerprint(log,'brain10',now),value};
+}
+const classifySkillStage=info=>typeof C!=='undefined'&&typeof C.classifySkillStage==='function'?C.classifySkillStage(info):'first_observation';
 const defaultSharing=()=>({google:false,geminiText:false,nvidia:false});
-const normalPhrase=s=>s.toLowerCase().replace(/\s+/g,' ').trim();
+const cleanPhraseKey=s=>{
+ const str=typeof s==='string'?s:'';
+ if(typeof C!=='undefined'&&typeof C.cleanPhrase==='function')return C.cleanPhrase(str);
+ return str.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z0-9'\s]+/g,' ').replace(/\s+/g,' ').trim();
+};
+const normalPhrase=s=>{
+ const str=typeof s==='string'?s:'';
+ if(typeof C!=='undefined'&&typeof C.normalizePhrase==='function')return C.normalizePhrase(str);
+ return cleanPhraseKey(str);
+};
+const canonicalSkillTag=tag=>{
+ const str=String(tag||'').replace(/[\u2013\u2014]/g,'-');
+ return typeof C!=='undefined'&&typeof C.skillTag==='function'?C.skillTag(str):str.trim().toLowerCase().replace(/\s+/g,' ');
+};
+const cleanSummaryText=(s,max=120)=>typeof s==='string'?s.replace(/\s+/g,' ').trim().slice(0,max):'';
+function dismissedKeysFor(r){
+ const list=r?.ai?.dismissedCorrections;
+ if(!Array.isArray(list)||!list.length)return null;
+ const keys=new Set();
+ for(const x of list){
+  if(typeof x!=='string'||!x)continue;
+  const raw=x.trim().toLowerCase();
+  if(raw)keys.add(raw);
+  const p=typeof phraseText==='function'?phraseText(x):'';
+  if(p)keys.add(p);
+  const c=cleanPhraseKey(x);
+  if(c)keys.add(c);
+  if(!p&&!c){const n=normalPhrase(x);if(n)keys.add(n);}
+ }
+ return keys.size?keys:null;
+}
+function isDismissedCorrection(r,c){
+ if(!c)return true;
+ const keys=dismissedKeysFor(r);
+ if(!keys)return false;
+ const said=typeof c.said==='string'?c.said:'';
+ if(!said)return false;
+ const raw=said.trim().toLowerCase();
+ const p=typeof phraseText==='function'?phraseText(said):'';
+ const ck=cleanPhraseKey(said);
+ return keys.has(raw)||(p&&keys.has(p))||(ck&&keys.has(ck))||(!p&&!ck&&keys.has(normalPhrase(said)));
+}
+function activeCorrections(r){
+ const list=r?.ai?.corrections;
+ if(!Array.isArray(list)||!list.length)return [];
+ if(!r.ai?.dismissedCorrections?.length)return list.filter(c=>c&&!C.optionalWording(c));
+ return list.filter(c=>c&&!C.optionalWording(c)&&!isDismissedCorrection(r,c));
+}
+function filteredLog(log){
+ let needsFilter=false;
+ for(let i=0;i<log.length;i++){
+  const r=log[i];
+  if(r?.ai?.dismissedCorrections?.length&&Array.isArray(r.ai.corrections)){needsFilter=true;break;}
+ }
+ if(!needsFilter)return log;
+ return log.map(r=>{
+  if(!r?.ai?.dismissedCorrections?.length||!Array.isArray(r.ai.corrections))return r;
+  const kept=r.ai.corrections.filter(c=>c&&!isDismissedCorrection(r,c));
+  return kept.length===r.ai.corrections.length?r:{...r,ai:{...r.ai,corrections:kept}};
+ });
+}
+function collectDismissedTags(log){
+ const tags=new Set();
+ for(const r of log){
+  if(Array.isArray(r?.ai?.dismissedTags)){
+   for(const t of r.ai.dismissedTags){
+    if(typeof t==='string'&&t.trim()){const k=canonicalSkillTag(t);if(k)tags.add(k.slice(0,48));}
+   }
+  }
+  if(r?.ai?.dismissedCorrections?.length&&Array.isArray(r.ai.corrections)){
+   for(const c of r.ai.corrections){
+    if(c&&!C.optionalWording(c)&&isDismissedCorrection(r,c)){
+     const k=canonicalSkillTag(c.tag||c.better);
+     if(k)tags.add(k.slice(0,48));
+    }
+   }
+  }
+ }
+ return tags;
+}
+function skillKeyOf(tag){
+ if(typeof C!=='undefined'&&typeof C.skillKey==='function'){
+  const k=C.skillKey(String(tag||'').replace(/[\u2013\u2014]/g,'-'));
+  if(k)return k;
+ }
+ if(typeof skill10==='function')return skill10(tag)||'';
+ return '';
+}
+function reconcileSkills(log,now=Date.now()){
+ const cleanLog=filteredLog(log);
+ const rawErrors=C.errors({log:cleanLog});
+ const masteredAt=new Map(),failedRepairAt=new Map(),latestCorrAt=new Map(),seenTag=new Set();
+ const corrCount=new Map(),lastSeenAt=new Map();
+ for(const r of cleanLog){
+  if(r.time>now)continue;
+  if(r.ai?.usable){
+   const rTags=new Set();
+   for(const c of activeCorrections(r)){
+    const tag=canonicalSkillTag(c.tag||c.better);
+    if(!tag)continue;
+    if(!latestCorrAt.has(tag)||r.time>latestCorrAt.get(tag))latestCorrAt.set(tag,r.time);
+    if(!lastSeenAt.has(tag)||r.time>lastSeenAt.get(tag))lastSeenAt.set(tag,r.time);
+    if(!rTags.has(tag)){rTags.add(tag);corrCount.set(tag,(corrCount.get(tag)||0)+1);}
+    seenTag.add(tag);
+   }
+  }
+  if(r.repair){
+   const tag=canonicalSkillTag(r.repair);
+   if(!lastSeenAt.has(tag)||r.time>lastSeenAt.get(tag))lastSeenAt.set(tag,r.time);
+   if(seenTag.has(tag))continue;
+   if(r.voice>=5&&r.grade&&!r.usedHint&&!r.parent&&!r.edited&&!r.incomplete){
+    if(r.grade==='good'){if(!masteredAt.has(tag)||r.time>masteredAt.get(tag))masteredAt.set(tag,r.time);}
+    else if(r.grade==='again'){if(!failedRepairAt.has(tag)||r.time>failedRepairAt.get(tag))failedRepairAt.set(tag,r.time);}
+   }
+  }
+ }
+ const brain=typeof brain10Core==='function'?brain10Core(cleanLog,now,{rawErrors,masteredAt,failedRepairAt,alreadyFiltered:true}):null;
+ const brainByTag=new Map();
+ if(brain){
+  for(const t of brain.all){
+   const tag=t.tag||canonicalSkillTag(typeof skillTags10!=='undefined'&&skillTags10[t.key]||t.key);
+   brainByTag.set(tag,t);
+  }
+ }
+ const mastered=new Set();
+ for(const e of rawErrors)if(e.mastered)mastered.add(e.tag);
+ for(const [tag,t] of brainByTag){
+  const mAt=masteredAt.get(tag)||0,fAt=failedRepairAt.get(tag)||0,cAt=latestCorrAt.get(tag)||0;
+  if(mastered.has(tag)&&(t.lastFail||0)>mAt){
+   mastered.delete(tag);
+  }else if(t.solid&&fAt<=(t.last||0)&&t.r.time>=cAt){
+   mastered.add(tag);
+  }
+ }
+ const stageOrder={relapse:0,recurring:1,first_observation:2,guided:3,repaired:4,independent:5,retained:6,mastered:7};
+ const skillLifecycle=[];
+ const errors=rawErrors.map(e=>{
+  const t=brainByTag.get(e.tag);
+  const m=mastered.has(e.tag);
+  const reopened=!!(e.mastered&&!m&&t)||!!t?.reopened;
+  const count=Math.max(corrCount.get(e.tag)||1,t?.count||0);
+  const dates=Math.max(e.dates||0,t?.uses?.size||0);
+  const contexts=Math.max(e.contexts||0,t?.contexts?.size||0);
+  const brainStage=t?.stage||0,brainUses=t?.uses?.size||0;
+  const fails=(e.failCount||0)+(t?.fails||0);
+  const lastGoodAt=Math.max(e.lastGoodAt||0,t&&!t.failed?t.last||0:0);
+  const lastFailAt=Math.max(e.lastFailAt||0,t?.lastFail||0);
+  const lastCorrAt=latestCorrAt.get(e.tag)||0;
+  const lastSeen=Math.max(e.lastSeen||0,lastSeenAt.get(e.tag)||0,t?.last||0,t?.lastFail||0);
+  const stage=classifySkillStage({
+   count,dates,contexts,wins:e.wins||0,guided:e.guidedCount||0,repaired:e.repairedCount||0,
+   fails,brainStage,brainUses,spanDays:e.spanDays||0,
+   lastGoodAt,lastFailAt,lastCorrAt,reopened,
+   failedAfterMastery:e.mastered&&!m,wasMastered:e.mastered||!!t?.masteredByError
+  });
+  const due=reopened&&t?Math.min(e.due,t.due):(t?Math.min(e.due,t.due):e.due);
+  skillLifecycle.push({
+   tag:e.tag,key:skillKeyOf(e.tag),stage,count,dates,contexts,wins:e.wins||0,due,lastSeen,
+   evidence:{dates,contexts,guided:e.guidedCount||0,repaired:e.repairedCount||0,fails,brainStage,brainUses,spanDays:e.spanDays||0,lastGoodAt,lastFailAt,reopened}
+  });
+  if(e.mastered&&!m&&t){
+   return {...e,mastered:false,reopened:true,stage,due:Math.min(e.due,t.due)};
+  }
+  return m===e.mastered&&stage===e.stage?e:{...e,mastered:m,stage};
+ });
+ skillLifecycle.sort((a,b)=>(stageOrder[a.stage]??9)-(stageOrder[b.stage]??9)||a.due-b.due||b.count-a.count);
+ const dueBrain=brain?brain.due.filter(t=>!mastered.has(t.tag||canonicalSkillTag(typeof skillTags10!=='undefined'&&skillTags10[t.key]||t.key))):[];
+ const dismissedTags=collectDismissedTags(log);
+ return {cleanLog,errors,mastered,dismissedTags,brain,dueBrain,masteredAt,failedRepairAt,skillLifecycle};
+}
+function cleanMemorySnapshot(v){
+ if(!v||typeof v!=='object'||v.v!==1)return null;
+ const now=Date.now(),maxDay=C.dayNo(now)+365;
+ const updatedAt=Number.isFinite(v.updatedAt)&&v.updatedAt>0&&v.updatedAt<=now+86400000?v.updatedAt:0;
+ const since=Number.isFinite(v.since)?Math.max(0,Math.min(now,v.since)):0;
+ const logCount=Number.isInteger(v.logCount)&&v.logCount>=0&&v.logCount<=50000?v.logCount:0;
+ const oldestTime=Number.isFinite(v.oldestTime)&&v.oldestTime>0&&v.oldestTime<=now+86400000?v.oldestTime:null;
+ const daysCount=Number.isInteger(v.daysCount)&&v.daysCount>=0&&v.daysCount<=50000?v.daysCount:0;
+ const streak=Number.isInteger(v.streak)&&v.streak>=0&&v.streak<=50000?v.streak:0;
+ const best=Number.isInteger(v.best)&&v.best>=0&&v.best<=50000?v.best:0;
+ const focus=cleanSummaryText(v.focus,155);
+ const cleanTags=arr=>Array.isArray(arr)?[...new Set(arr.filter(x=>typeof x==='string'&&x.trim()).map(x=>canonicalSkillTag(x).slice(0,48)).filter(Boolean))].slice(0,16):[];
+ const recurring=Array.isArray(v.recurring)?v.recurring.filter(x=>x&&typeof x.tag==='string'&&x.tag.trim()&&Number.isInteger(x.count)&&x.count>=2&&Number.isFinite(x.time)&&x.time>0).slice(0,6).map(x=>({
+  tag:canonicalSkillTag(x.tag).slice(0,48),
+  count:Math.min(9999,x.count),
+  time:x.time,
+  start:Number.isFinite(x.start)&&x.start>0?x.start:x.time,
+  said:cleanSummaryText(x.said,120),
+  better:cleanSummaryText(x.better,120),
+  why:cleanSummaryText(x.why,120)
+ })):[];
+ const duePhrases=Array.isArray(v.duePhrases)?v.duePhrases.filter(x=>x&&typeof x.key==='string'&&x.key.length<=48&&typeof x.phrase==='string'&&x.phrase.trim()&&Number.isInteger(x.due)&&x.due<=maxDay).slice(0,8).map(x=>({
+  key:x.key,
+  phrase:cleanSummaryText(x.phrase,120),
+  due:Math.max(0,x.due),
+  stage:Number.isInteger(x.stage)?Math.min(7,Math.max(0,x.stage)):0,
+  lapses:Number.isInteger(x.lapses)?Math.min(999,Math.max(0,x.lapses)):0
+ })):[];
+ const brain=Array.isArray(v.brain)?v.brain.filter(x=>x&&typeof x.key==='string'&&/^[a-z]{3,16}$/.test(x.key)&&Number.isInteger(x.count)&&x.count>=1).slice(0,8).map(x=>({
+  key:x.key,
+  count:Math.min(9999,x.count),
+  stage:Number.isInteger(x.stage)?Math.min(7,Math.max(0,x.stage)):0,
+  due:Number.isInteger(x.due)?Math.max(0,Math.min(maxDay,x.due)):0,
+  solid:x.solid===true,
+  fails:Number.isInteger(x.fails)?Math.min(999,Math.max(0,x.fails)):0,
+  last:Number.isFinite(x.last)&&x.last>0?x.last:0,
+  lastFail:Number.isFinite(x.lastFail)&&x.lastFail>0?x.lastFail:0,
+  said:cleanSummaryText(x.said,120),
+  better:cleanSummaryText(x.better,120),
+  rTime:Number.isFinite(x.rTime)&&x.rTime>0?x.rTime:0
+ })):[];
+ if(!updatedAt&&!logCount)return null;
+ return {v:1,updatedAt,since,logCount,oldestTime,daysCount,streak,best,focus,recurring,mastered:cleanTags(v.mastered),dismissed:cleanTags(v.dismissed),duePhrases,brain};
+}
+function computeFocus(repeated,dueBrain,last,sound){
+ if(repeated.length){
+  const [tag,data]=repeated[0];
+  const sk=skillKeyOf(tag);
+  const rule=sk&&typeof skills10!=='undefined'&&skills10[sk]?.[4]||'';
+  if(rule)return cleanSummaryText('Practise '+tag+': '+rule,155);
+  if(data.latest?.why)return cleanSummaryText('Practise '+tag+': '+data.latest.why,155);
+  if(data.latest?.better)return cleanSummaryText('Practise '+tag+': '+data.latest.said+' → '+data.latest.better,155);
+  return cleanSummaryText('Practise '+tag+' ('+data.count+' recent reports).',155);
+ }
+ if(dueBrain.length&&typeof skills10!=='undefined'&&skills10[dueBrain[0].key]){
+  const [name,,,,rule]=skills10[dueBrain[0].key];
+  return cleanSummaryText('Review '+name+': '+rule,155);
+ }
+ return last?.focus||sound?.practice||practiceTargets[C.levels.indexOf(state.level)];
+}
+function buildDailyObjective(focus,aim){
+ const f=cleanSummaryText(focus,110);
+ const g=cleanSummaryText(aim,60);
+ if(!f)return g||'Complete one short speaking task today.';
+ if(g&&!f.toLowerCase().includes(g.toLowerCase())&&f.length+g.length+9<=120){
+  return cleanSummaryText(f.replace(/\.$/,'')+' — for: '+g,120);
+ }
+ return f;
+}
+function buildBriefSummary(p,report=false){
+ const level=page==='live'?liveLevel:state.level;
+ const goal=cleanSummaryText(state.journal.aim,110);
+ const mastered=Array.isArray(p.mastered)?p.mastered:[];
+ const dismissed=Array.isArray(p.dismissedTags)?p.dismissedTags:[];
+ const avoid=[...new Set([...mastered,...dismissed])].slice(0,4).map(t=>cleanSummaryText(t,26)).filter(Boolean);
+ const focusItems=[];
+ const addFocus=s=>{
+  const text=cleanSummaryText(s,90);
+  if(!text||focusItems.length>=2)return;
+  const low=text.toLowerCase();
+  if(focusItems.some(x=>x.toLowerCase()===low||x.toLowerCase().includes(low)))return;
+  focusItems.push(text);
+ };
+ addFocus(p.focus);
+ const topRec=p.recurring?.find(([t])=>!mastered.includes(t))?.[0]||p.dueBrain?.[0]?.tag||'';
+ if(topRec)addFocus(topRec);
+ const duePhrase=!report&&p.due?.[0]?.phrase?cleanSummaryText(p.due[0].phrase,60):'';
+ const voice=!report&&p.sound?.observation?cleanSummaryText(p.sound.observation,95):'';
+ const lines=[
+  'level: '+level,
+  goal&&'goal: '+goal,
+  focusItems.length&&'activeFocus: '+focusItems.join('; '),
+  duePhrase&&'duePhrase: '+duePhrase,
+  avoid.length&&'avoidRepeating: '+avoid.join(', '),
+  voice&&'Prior voice: '+voice
+ ].filter(Boolean);
+ let out=lines.join('\n');
+ if(out.length>560){
+  out=lines.filter(l=>!l.startsWith('avoidRepeating:')).join('\n');
+  if(out.length>560)out=out.slice(0,557)+'...';
+ }
+ return out;
+}
+function buildMemorySnapshot(log=learningState().log,now=Date.now()){
+ const today=C.dayNo(now),j=state.journal;
+ const skills=reconcileSkills(log,now);
+ const cleanLog=skills.cleanLog;
+ const words=new Map(),topics=new Map(),days=new Set(),voices=[];
+ const grades=new Map(j.reviews.map(e=>[e.key,e]));
+ for(const r of cleanLog){
+  if(!isFeedback(r)&&!typed28(r))days.add(C.dayNo(r.time));
+  if(r.note&&voices.length<3)voices.push(r);
+  if(!r.ai?.usable)continue;
+  const seen=new Set();
+  for(const c of activeCorrections(r)){
+   const t=canonicalSkillTag(c.tag);
+   if(seen.has(t))continue;
+   seen.add(t);
+   const topic=topics.get(t)||{count:0,time:r.time,latest:c};
+   topic.first=c;topic.start=r.time;topic.count++;topics.set(t,topic);
+  }
+  (r.ai.phrases||[]).forEach((phrase,i)=>{
+   const key=r.id+':'+i,id=normalPhrase(phrase),g=grades.get(key);
+   const old=words.get(id);
+   if(!old||g&&g.day>old.day)words.set(id,{key,phrase,stage:g?.stage||0,lapses:g?.lapses||0,due:g?g.day+spacing[g.stage]:C.dayNo(r.time),day:g?.day||-1});
+  });
+ }
+ if(typeof journalWords20==='function')journalWords20(cleanLog,words,grades);
+ const duePhrases=[...words.values()].filter(w=>w.due<=today).sort((a,b)=>a.due-b.due||b.lapses-a.lapses||a.key.localeCompare(b.key)).slice(0,8).map(w=>({key:w.key.slice(0,48),phrase:cleanSummaryText(w.phrase,120),due:w.due,stage:w.stage,lapses:w.lapses}));
+ const recurring=[...topics].filter(([,v])=>v.count>=2).sort((a,b)=>b[1].time-a[1].time||b[1].count-a[1].count).slice(0,6).map(([tag,v])=>({tag:tag.slice(0,48),count:v.count,time:v.time,start:v.start,said:cleanSummaryText(v.latest?.said,120),better:cleanSummaryText(v.latest?.better,120),why:cleanSummaryText(v.latest?.why,120)}));
+ let d=days.has(today)?today:today-1,streak=0,best=0,run=0,prev=-1;
+ while(days.has(d--))streak++;
+ for(const day of [...days].sort((a,b)=>a-b)){run=day===prev+1?run+1:1;best=Math.max(best,run);prev=day;}
+ const repeated=recurring.filter(v=>!skills.mastered.has(v.tag)&&today-C.dayNo(v.time)<=60).map(v=>[v.tag,{count:v.count,time:v.time,latest:{said:v.said,better:v.better,why:v.why}}]);
+ const last=cleanLog.find(r=>r.ai?.usable)?.ai;
+ const focus=computeFocus(repeated,skills.dueBrain,last,voices[0]?.note);
+ const brain=(skills.brain?.all||[]).slice(0,8).map(t=>({key:t.key,count:t.count,stage:t.stage||0,due:t.due||0,solid:!!t.solid,fails:t.fails||0,last:t.last||0,lastFail:t.lastFail||0,said:cleanSummaryText(t.c?.said,120),better:cleanSummaryText(t.c?.better,120),rTime:t.r?.time||0}));
+ let oldestTime=null;
+ for(let i=0;i<cleanLog.length;i++){
+  const t=cleanLog[i].time;
+  if(oldestTime===null||t<oldestTime)oldestTime=t;
+ }
+ return {v:1,updatedAt:now,since:j.since,logCount:cleanLog.length,oldestTime,daysCount:days.size,streak,best,focus:cleanSummaryText(focus,155),recurring,mastered:[...skills.mastered].slice(0,16).map(t=>t.slice(0,48)),dismissed:[...skills.dismissedTags].slice(0,16).map(t=>t.slice(0,48)),duePhrases,brain};
+}
 const spacing=[1,1,3,7,14,30,60,90];
 let phraseCount=8,tutorFrom='home';
 const practiceTargets=[
@@ -42,7 +409,19 @@ function openSession(id){
  go('report');
 }
 function saveJournal(action='change'){
- if(!D.commit)return D.save(JSON.stringify(state)); // browser fixtures
+ invalidateMemoryCache();
+ const prevSnap=state.journal?.memorySnapshot??null;
+ if(state.journal){
+  const curLog=learningState().log;
+  const keepPartial=state.partialLog===true&&prevSnap&&prevSnap.since===state.journal.since&&prevSnap.logCount>curLog.length;
+  if(!keepPartial)state.journal.memorySnapshot=buildMemorySnapshot(curLog);
+ }
+ if(!D.commit){
+  const ok=D.save(JSON.stringify(state));
+  if(!ok&&state.journal)state.journal.memorySnapshot=prevSnap;
+  invalidateMemoryCache();
+  return ok;
+ } // browser fixtures
  const next=new Map(),remove=[];
  let changes=[],size=0,staged=0;
  for(const row of state.log){
@@ -54,7 +433,7 @@ function saveJournal(action='change'){
   changes.push([row.id,row.time,data,summary]);
   size+=data.length+summary.length;
   if(size>320000){
-   if(!D.stage(JSON.stringify(changes),!staged))return false;
+   if(!D.stage(JSON.stringify(changes),!staged)){if(state.journal)state.journal.memorySnapshot=prevSnap;invalidateMemoryCache();return false;}
    staged+=changes.length;
    changes=[];size=0;
   }
@@ -62,9 +441,12 @@ function saveJournal(action='change'){
  for(const id of previousRows.keys())if(!next.has(id))remove.push(id);
  const ok=D.commit(JSON.stringify({...state,log:[]}),JSON.stringify(changes),JSON.stringify(remove),staged,action);
  if(ok)previousRows=next;
+ else if(state.journal)state.journal.memorySnapshot=prevSnap;
+ invalidateMemoryCache();
  return ok;
 }
 function initJournal(){
+ invalidateMemoryCache();
  state.papers=restorePapers(state.papers);
  state.grammar=bookState(state.grammar);
  if(!validProvider(state.reportProvider))state.reportProvider=nvidiaReady&&!state.googleText?'nvidia':'google';
@@ -81,6 +463,9 @@ function initJournal(){
  }
  state.journal=journal(state.journal);
  state.journal.reviews=state.journal.reviews.filter(e=>ids.has(e.key.slice(0,32)));
+ if(!state.journal.memorySnapshot||state.journal.memorySnapshot.since!==state.journal.since){
+  state.journal.memorySnapshot=buildMemorySnapshot(learningState().log);
+ }
  if(!state.journal.levels.length&&!state.journal.since){
   // Only infer practice settings actually present in older saved sessions.
   const rows=state.log.filter(r=>!isFeedback(r)).reverse();
@@ -105,42 +490,94 @@ function journal(v={}){
  const levels=Array.isArray(v?.levels)?v.levels.filter(e=>C.levels.includes(e?.level)&&Number.isFinite(e.time)&&e.time>0&&e.time<=Date.now()+86400000).map(e=>({level:e.level,time:e.time})):[];
  const reviews=Array.isArray(v?.reviews)?v.reviews.filter(e=>/^[a-f0-9]{32}:(?:[0-7]|d[a-f0-9]{1,8})$/.test(e?.key)&&Number.isInteger(e.day)&&e.day>0&&e.day<=C.dayNo(Date.now())+1&&Number.isInteger(e.stage)&&e.stage>=0&&e.stage<=7).map(({key,day,stage,lapses})=>({key,day,stage,lapses:Number.isInteger(lapses)?Math.min(999,Math.max(0,lapses)):0})):[];
  const aim=typeof v?.aim==='string'?v.aim.trim().replace(/\s+/g,' ').slice(0,150):'';
- return {days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0};
+ return {days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
 }
 function learningState(){
  const since=state.journal.since;
  return {...state,log:state.log.filter(r=>!r.flagged&&r.time>since&&(!isFeedback(r)||r.ai?.usable))};
 }
 function profile(exclude='',now=Date.now()){
+ const cacheKey=memoryFingerprint(state.log,exclude,now);
+ if(profileCache&&profileCache.key===cacheKey)return cloneProfile(profileCache.value);
  const today=C.dayNo(now),j=state.journal;
- const log=learningState().log.filter(r=>r.id!==exclude);
+ const rawLog=learningState().log.filter(r=>r.id!==exclude);
+ const skills=reconcileSkills(rawLog,now);
+ const log=skills.cleanLog;
  const words=new Map(),topics=new Map(),days=new Set(),voices=[];
+ const recentTopics=[],seenTopic=new Set();
  const grades=new Map(j.reviews.map(e=>[e.key,e]));
  for(const r of log){
   if(!isFeedback(r)&&!typed28(r))days.add(C.dayNo(r.time));
+  if(!isFeedback(r)&&recentTopics.length<12){
+   const label=cleanSummaryText(r.heading||r.topicTitle||r.prompt||'',64);
+   const tKey=label.toLowerCase();
+   if(label&&!seenTopic.has(tKey)){
+    seenTopic.add(tKey);
+    recentTopics.push({topic:label,mode:r.mode,time:r.time,day:C.dayNo(r.time),...(r.topicId?{id:String(r.topicId).slice(0,48)}:{})});
+   }
+  }
   if(r.note&&voices.length<3)voices.push(r);
   if(!r.ai?.usable)continue;
   const seen=new Set();
-  for(const c of r.ai.corrections){
-   if(C.optionalWording(c))continue;
-   const t=C.skillTag(c.tag);
+  for(const c of activeCorrections(r)){
+   const t=canonicalSkillTag(c.tag);
    if(seen.has(t))continue;
    seen.add(t);
    const topic=topics.get(t)||{count:0,time:r.time,latest:c};
    topic.first=c;topic.start=r.time;topic.count++;topics.set(t,topic);
   }
-  r.ai.phrases.forEach((phrase,i)=>{
+  (r.ai.phrases||[]).forEach((phrase,i)=>{
    const key=r.id+':'+i,id=normalPhrase(phrase),g=grades.get(key);
    const old=words.get(id);
    if(!old||g&&g.day>old.day)words.set(id,{key,phrase,...r.ai.phraseDetails?.[i],example:r.ai.examples?.[i]||'',stage:g?.stage||0,lapses:g?.lapses||0,due:g?g.day+spacing[g.stage]:C.dayNo(r.time),day:g?.day||-1});
   });
  }
  journalWords20(log,words,grades);
+ const snap=j.memorySnapshot;
+ const oldest=rawLog[rawLog.length-1]?.time??Infinity;
+ const useSnap=!exclude&&snap&&snap.since===j.since&&snap.logCount>rawLog.length&&(state.partialLog===true||(snap.oldestTime!=null&&snap.oldestTime<oldest));
+ const mastered=new Set(skills.mastered);
+ const dismissedTags=new Set(skills.dismissedTags);
+ let dueBrain=skills.dueBrain.slice();
+ if(useSnap){
+  for(const s of snap.recurring||[]){
+   const existing=topics.get(s.tag);
+   if(!existing){
+    const c={tag:s.tag,said:s.said,better:s.better,why:s.why};
+    topics.set(s.tag,{count:s.count,time:s.time,start:s.start,first:c,latest:c});
+   }else if(s.count>existing.count){
+    existing.count=s.count;
+    existing.start=Math.min(existing.start,s.start);
+    existing.time=Math.max(existing.time,s.time);
+   }
+  }
+  for(const t of snap.mastered||[])mastered.add(t);
+  for(const t of snap.dismissed||[])dismissedTags.add(t);
+  for(const w of snap.duePhrases||[]){
+   const id=normalPhrase(w.phrase);
+   if(!words.has(id))words.set(id,{key:w.key,phrase:w.phrase,example:'',stage:w.stage||0,lapses:w.lapses||0,due:w.due,day:-1});
+  }
+  if(Array.isArray(snap.brain)&&typeof skills10!=='undefined'){
+   const liveKeys=new Set((skills.brain?.all||[]).map(t=>t.key));
+   for(const s of snap.brain){
+    if(liveKeys.has(s.key)||s.solid||s.due>today||!skills10[s.key])continue;
+    const tag=canonicalSkillTag(typeof skillTags10!=='undefined'&&skillTags10[s.key]||s.key);
+    if(!mastered.has(tag))dueBrain.push({key:s.key,tag,due:s.due,count:s.count,c:{tag,said:s.said,better:s.better},fromSnapshot:true});
+   }
+   dueBrain.sort((a,b)=>a.due-b.due||b.count-a.count);
+  }
+ }
  const deck=[...words.values()].sort((a,b)=>a.due-b.due||a.key.localeCompare(b.key));
  const recurring=[...topics].filter(([,v])=>v.count>=2).sort((a,b)=>b[1].time-a[1].time||b[1].count-a[1].count).slice(0,3);
  let d=days.has(today)?today:today-1,streak=0,best=0,run=0,prev=-1;
  while(days.has(d--))streak++;
  for(const day of [...days].sort((a,b)=>a-b)){run=day===prev+1?run+1:1;best=Math.max(best,run);prev=day}
+ let daysCount=days.size;
+ if(useSnap){
+  daysCount=Math.max(daysCount,snap.daysCount||0);
+  streak=Math.max(streak,snap.streak||0);
+  best=Math.max(best,snap.best||0);
+ }
  const last=log.find(r=>r.ai?.usable)?.ai;
  const sound=voices[0]?.note;
  const used=usageByPhrase(log);
@@ -152,30 +589,22 @@ function profile(exclude='',now=Date.now()){
   w.lastUse=use?.last;
   w.contexts=use?.contexts.size||0;
   w.aging=w.stage>0&&w.due<=today&&(w.lastUse==null||today-w.lastUse>=30);
+  if(typeof vocabStage==='function')w.vocabStage=vocabStage(w);
  }
  deck.sort((a,b)=>a.due-b.due||b.lapses-a.lapses||Number(b.aging)-Number(a.aging)||a.key.localeCompare(b.key));
  const due=deck.filter(w=>w.due<=today).sort((x,y)=>x.due-y.due||y.lapses-x.lapses||Number(y.aging)-Number(x.aging));
- const focus=last?.focus||sound?.practice||practiceTargets[C.levels.indexOf(state.level)];
- const strength=last?.strength;
- const current=page==='live'?liveLevel:state.level;
- const corrections=C.errors({log});
- const mastered=new Set(corrections.filter(e=>e.mastered).map(e=>e.tag));
- const benchmark=log.find(r=>qualifies(r)&&r.criteria?.every(v=>v!==null));
  const repeated=recurring.filter(([t,v])=>!mastered.has(t)&&today-C.dayNo(v.time)<=60);
- const brief=[
-  'Practice level '+current+' / '+state.goal+' / '+coaching[state.coaching].name,
-  j.levels.length>1&&'Recent practice levels: '+j.levels.slice(-4).map(e=>e.level).join(' → '),
-  j.aim&&'Personal goal: '+j.aim,
-  strength&&'Strength: '+strength.slice(0,125),
-  'Focus: '+focus.slice(0,155),
-  repeated.length&&'Repeated corrections: '+repeated.map(([t,v])=>t.slice(0,44)+' ('+v.count+')').join(', '),
-  mastered.size&&'Self-rated successes: '+[...mastered].slice(0,2).map(t=>t.slice(0,30)).join(', '),
-  benchmark&&'Monthly task self-check: '+benchmark.criteria.filter(Boolean).length+'/3 goals met (story order, reason, follow-up).',
-  sound?.target&&'Word to revisit: '+sound.target.slice(0,60),
-  sound&&'Prior voice observation: '+sound.observation.slice(0,145),
-  due.length&&'Phrase to recall: '+due[0].phrase.slice(0,115)
- ].filter(Boolean).join('\n');
- return {log,deck,due,recurring,streak,best,voices,last,sound,focus,brief,days:days.size};
+ const focus=computeFocus(repeated,dueBrain,last,sound);
+ const dailyObjective=buildDailyObjective(focus,j.aim);
+ const g=state.grammar||{};
+ const gDone=Array.isArray(g.done)?g.done.filter(n=>Number.isInteger(n)&&n>0):[];
+ const gTotal=typeof unitTerms!=='undefined'&&Array.isArray(unitTerms)?unitTerms.length:145;
+ const grammarStats={doneCount:gDone.length,totalUnits:gTotal,lastUnit:Number.isInteger(g.last)&&g.last>0?g.last:0,dismissedCount:Array.isArray(g.dismissed)?g.dismissed.length:0,completionRate:gTotal?Math.round(gDone.length*100/gTotal):0,recentUnits:gDone.slice(-5)};
+ const result={log,deck,due,recurring,streak,best,voices,last,sound,focus,dailyObjective,days:daysCount,mastered:[...mastered],dismissedTags:[...dismissedTags],dueBrain,errors:skills.errors,skillLifecycle:skills.skillLifecycle,recentTopics,grammarStats};
+ result.brief=typeof conciseMemory==='function'?conciseMemory(result,false):buildBriefSummary(result,false);
+ if(skills.brain&&!useSnap&&!exclude)setBrainCache10(log,now,skills.brain);
+ profileCache={key:cacheKey,value:result};
+ return cloneProfile(result);
 }
 function shareable(exclude=''){
  return !!state.journal.aim||learningState().log.some(r=>r.id!==exclude)||!!curriculum({log:[]}).next;
@@ -188,18 +617,18 @@ function memoryOption(report=false){
  '<details><summary>Preview learning summary</summary><p class="transcript">'+esc(conciseMemory(p,report))+'</p><small>This may contain examples from earlier sessions. Only shared for this '+(report?'report':'call')+' when switched on.</small></details></div>';
 }
 function editAim(){
- sheet('Your speaking goal','<p>What would you like to do more confidently in English?</p><textarea maxlength="150" id="captionEdit" rows="3" placeholder="Explain my work clearly in interviews">'+esc(state.journal.aim)+'</textarea><small>Leave blank to clear. This stays on your phone unless you include memory in a call or report.</small>',btn('saveAim','Save goal','btn'));
+ sheet('Your speaking goal','<label for="captionEdit">What would you like to do more confidently in English?</label><textarea maxlength="150" id="captionEdit" rows="3" placeholder="Explain my work clearly in interviews">'+esc(state.journal.aim)+'</textarea><small>Leave blank to clear. This stays on your phone unless you include memory in a call or report.</small>',btn('saveAim','Save goal','btn'));
 }
 function sharingOptions(){
  const option=(key,title)=>'<button class="switchline" role="switch" aria-checked="'+state.sharing[key]+'" data-a="memoryDefault" data-v="'+key+'">'+title+'<span class="switch '+(state.sharing[key]?'yes':'')+'"></span></button>';
  return fold('sharing','Sharing defaults',[state.sharing.google?'Gemini Live':'',state.sharing.geminiText?'Gemini text':'',state.sharing.nvidia?'NVIDIA':''].filter(Boolean).join(' · ')||'Off',
   '<p>Include your learning summary in calls or reports. You can change this for each session.</p>'+
   option('google','Gemini Live calls')+option('geminiText','Gemini text reports')+option('nvidia','NVIDIA text reports')+
-  '<small>Off by default. These choices stay on this device. OpenRouter always starts with sharing off.</small>','lock');
+  '<small>Off by default. These choices stay on this device. Sharing always starts off.</small>','lock');
 }
 function learningPatterns(p){
  if(!p.recurring.length)return '<p>Repeated corrections appear after two reports mention the same skill.</p>';
- const errors=C.errors({log:p.log});
+ const errors=p.errors||C.errors({log:filteredLog(p.log)});
  return p.recurring.map(([topic,data])=>{
   const idx=errors.findIndex(e=>e.tag===topic),e=errors[idx];
   const example=(label,date,c)=>'<small>'+label+' · '+fmt(date)+'</small><p>'+esc(c.said)+' → '+esc(c.better)+'</p>';

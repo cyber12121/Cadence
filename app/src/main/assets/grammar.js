@@ -181,14 +181,60 @@ const unitTerms=[
 function grammarText(s){
  return topicText(s).replace(/\b(frequenc|possibilit|abilit|auxiliar)ies\b/g,'$1y').replace(/\b(verb|clause|adjective|adverb|preposition|noun|pronoun|modal|article|tense|negative|sentence|question|tag|form|name|gerund|infinitive|comparative|superlative|quantifier|conditional|possessive|participle|request|determiner|conjunction|pattern)s\b/g,'$1');
 }
-const grammarIndex=Murphy.map((u,i)=>{
- const objectives=u.parts[0].split('</ul>')[0].replace(/<[^>]*>/g,' ');
- return {id:i+1,title:grammarText(u.title),term:grammarText(unitTerms[i]),words:new Set(grammarText(u.title+' '+objectives).split(' '))};
-});
+let murphyPromise=null,grammarIndex=[];
+const murphyUnits=()=>typeof Murphy!=='undefined'&&Array.isArray(Murphy)?Murphy:[];
+const murphyCount=()=>murphyUnits().length||unitTerms.length;
+const murphyTitle=id=>{
+ const u=murphyUnits()[id-1];
+ if(u)return u.title;
+ const t=unitTerms[id-1];
+ return t?t[0].toUpperCase()+t.slice(1):'Unit '+id;
+};
+function buildGrammarIndex(){
+ grammarIndex=murphyUnits().map((u,i)=>{
+  const objectives=(u.parts?.[0]||'').split('</ul>')[0].replace(/<[^>]*>/g,' ');
+  return {id:i+1,title:grammarText(u.title),term:grammarText(unitTerms[i]),words:new Set(grammarText(u.title+' '+objectives).split(' '))};
+ });
+ return grammarIndex;
+}
+buildGrammarIndex();
+function loadMurphy(){
+ if(murphyUnits().length){
+  if(!grammarIndex.length)buildGrammarIndex();
+  return Promise.resolve(murphyUnits());
+ }
+ if(murphyPromise)return murphyPromise;
+ murphyPromise=new Promise((resolve,reject)=>{
+  const existing=document.querySelector?.('script[src="murphy.js"]');
+  if(existing&&existing.dataset?.failed!=='true'){
+   existing.addEventListener('load',()=>{
+    buildGrammarIndex();
+    murphyUnits().length?resolve(murphyUnits()):reject(new Error('Grammar book unavailable.'));
+   },{once:true});
+   existing.addEventListener('error',()=>{
+    existing.dataset.failed='true';murphyPromise=null;
+    reject(new Error('Could not load the grammar book.'));
+   },{once:true});
+   return;
+  }
+  const el=document.createElement('script');
+  el.src='murphy.js';
+  el.async=true;
+  el.onload=()=>{
+   if(murphyUnits().length){buildGrammarIndex();resolve(murphyUnits())}
+   else{el.remove?.();murphyPromise=null;reject(new Error('Grammar book unavailable.'))}
+  };
+  el.onerror=()=>{el.remove?.();murphyPromise=null;reject(new Error('Could not load the grammar book.'))};
+  (document.head||document.documentElement||document.body).appendChild(el);
+ });
+ return murphyPromise;
+}
 function chapterScores(tag,better='',why='',said=''){
- const topic=grammarText(tag),reason=grammarText(why),words=topicText(better),before=topicText(said);
+ const canonical=typeof C!=='undefined'&&typeof C.skillTag==='function'?C.skillTag(tag):'';
+ const topic=grammarText(tag),canonTopic=canonical&&canonical!==tag?grammarText(canonical):'';
+ const reason=grammarText(why),words=topicText(better),before=topicText(said);
  const scores=new Map(),boost=(id,n)=>{if(id)scores.set(id,Math.max(n,scores.get(id)||0))};
- for(const [text,weight] of [[topic,100],[reason,81]]){
+ for(const [text,weight] of [[topic,100],[canonTopic,96],[reason,81]]){
   if(!text)continue;
   for(const [id,rule] of grammarRules){
    const m=text.match(rule);
@@ -268,21 +314,65 @@ function dismissalKey(c,id){
  for(const ch of topicText(c.said)+'>'+topicText(c.better))hash=Math.imul(hash^ch.charCodeAt(0),16777619);
  return id+'-'+(hash>>>0);
 }
-function chapterForCorrection(correction){
+function chapterRecurrence(id,canonicalTag='',excludeId=''){
+ if(typeof learningState!=='function')return 0;
+ const now=Date.now(),dismissed=state.grammar?.dismissed||[];
+ let count=0;
+ for(const r of learningState().log||[]){
+  if(!r?.ai?.usable||r.id===excludeId||r.edited||r.time>now||now-r.time>30*86400000)continue;
+  if(typeof isFeedback==='function'&&isFeedback(r))continue;
+  const active=(typeof activeCorrections==='function'?activeCorrections(r):r.ai.corrections)||[];
+  const hit=active.some(x=>{
+   if(C.optionalWording(x))return false;
+   const c=x.said==null?{...x,said:x.quote}:x;
+   if(canonicalTag&&C.skillTag(c.tag)===canonicalTag)return !dismissed.includes(dismissalKey(c,id));
+   const m=chapterScores(c.tag,c.better,c.why,c.said)[0];
+   return m&&m.id===id&&!dismissed.includes(dismissalKey(c,m.id));
+  });
+  if(hit)count++;
+ }
+ return count;
+}
+function chapterMastery(canonicalTag,unitId){
+ const done=state.grammar?.done?.includes(unitId)||false;
+ if(!canonicalTag||typeof learningState!=='function'||typeof C?.errors!=='function'){
+  return {mastered:false,reopened:false,done,wins:0};
+ }
+ const ls=learningState();
+ const errLog=typeof filteredLog==='function'?filteredLog(ls.log):ls.log;
+ const err=C.errors({...ls,log:errLog}).find(e=>e.tag===canonicalTag);
+ if(!err)return {mastered:false,reopened:false,done,wins:0};
+ // In C.errors(), a new correction resets wins to 0 and clears mastered.
+ return {mastered:!!err.mastered,reopened:!err.mastered&&(err.attempts>0||done),done,wins:err.wins||0};
+}
+function chapterForCorrection(correction,excludeId=''){
  if(C.optionalWording(correction))return;
  const c=correction.said==null?{...correction,said:correction.quote}:correction;
+ const canonicalTag=C.skillTag(c.tag||'');
  const best=chapterScores(c.tag,c.better,c.why,c.said)[0];
- if(best)return {...best,correction,key:dismissalKey(c,best.id),reason:'“'+c.said+'” → “'+c.better+'”'};
+ if(!best)return;
+ const prevCount=chapterRecurrence(best.id,canonicalTag,excludeId);
+ const mastery=chapterMastery(canonicalTag,best.id);
+ const whyShort=c.why?String(c.why).trim().replace(/\s+/g,' ').slice(0,110):'';
+ const quoteReason='“'+c.said+'” → “'+c.better+'”';
+ const reason=whyShort&&!/^optional\b/i.test(whyShort)?quoteReason+' · '+whyShort:quoteReason;
+ return {...best,correction,canonicalTag,prevCount,mastered:mastery.mastered,reopened:mastery.reopened,wins:mastery.wins,key:dismissalKey(c,best.id),reason};
 }
 // Dismissing a chapter must not reveal a weaker guess.
-function sessionChapters(corrections){
- const ranked=corrections.map(chapterForCorrection).filter(Boolean).sort((a,b)=>b.score-a.score);
- const distinct=ranked.filter((pick,i)=>ranked.findIndex(x=>x.id===pick.id)===i);
+function sessionChapters(corrections,excludeId=''){
+ const seen=new Set();
+ const ranked=corrections.map(c=>chapterForCorrection(c,excludeId)).filter(Boolean).map(p=>{
+  // Rank locally using score, recurrence, and mastery (avoiding mastered unless reopened).
+  const recBoost=Math.min(12,p.prevCount*4);
+  const masteryPenalty=p.mastered&&!p.reopened?20:(!p.prevCount&&!p.reopened&&state.grammar?.done?.includes(p.id)?8:0);
+  return {...p,rankScore:p.score+recBoost-masteryPenalty};
+ }).sort((a,b)=>b.rankScore-a.rankScore||b.score-a.score||b.prevCount-a.prevCount||a.id-b.id);
+ const distinct=ranked.filter(pick=>{if(seen.has(pick.id))return false;seen.add(pick.id);return true});
  return distinct.slice(0,2).filter(pick=>!state.grammar.dismissed?.includes(pick.key));
 }
 function grammarPick(r){
  if(r.ai?.usable){
-  const [first,second]=sessionChapters(r.ai.corrections);
+  const [first,second]=sessionChapters(r.ai.corrections,r.id||'');
   return first?{...first,second}:{id:0};
  }
  const words=topicText(r.mode==='live'?learnerText(r):r.ai?.transcript||r.caption);
@@ -296,37 +386,51 @@ function grammarPick(r){
  ];
  for(const [id,re] of signals){
   const m=words.match(re);
-  if(m)return {id,source:'Possible pattern in your words',reason:'“'+m[0]+'” · Check the wording against the examples.'};
+  if(m)return {id,source:'Possible pattern in your words',reason:'“'+m[0]+'” · Check the wording against the examples.',prevCount:0};
  }
  return {id:0,source:'Extra practice · '+r.level};
 }
 function grammarCard(r){
  const g=grammarPick(r);
  if(!g.id)return list(line('No matching chapter. Browse the book','','book','book'));
- const actions=p=>'<p>'+esc(p.reason)+'</p>'+
-  btn('unit','Open chapter · Study unit '+p.id,'soft','book',p.id)+btn('unitExercises','Go to exercises','link','arrow',p.id)+
-  (p.key?btn('rejectUnit','Not the right chapter','link','',p.key):'');
+ const meta=p=>[
+  p.prevCount?('Seen in '+p.prevCount+(p.prevCount===1?' earlier session':' earlier sessions')):'',
+  p.reopened?'Reopened after new evidence':''
+ ].filter(Boolean).join(' · ');
+ const actions=p=>{
+  const info=meta(p);
+  return (info?'<small>'+esc(info)+'</small>':'')+
+   '<p>'+esc(p.reason)+'</p>'+
+   '<div class="tools">'+
+   btn('unitLoop','Start short practice','soft','mic',p.id)+
+   btn('unit','Open chapter · Full · Study unit '+p.id,'soft','book',p.id)+
+   '</div>'+
+   '<div class="tools">'+
+   btn('unitExercises','Go to exercises','link','arrow',p.id)+
+   (p.key?btn('rejectUnit','Not the right chapter','link','',p.key):'')+
+   '</div>';
+ };
  const title=p=>'Unit '+p.id+' · '+bandOfUnit.get(p.id);
- return box(eyebrow('Grammar practice · '+title(g))+'<b>'+esc(Murphy[g.id-1].title)+'</b>'+actions(g)+
-  (g.second?'<details class="voiceMore"><summary>'+title(g.second)+' · '+esc(Murphy[g.second.id-1].title)+'</summary>'+actions(g.second)+'</details>':''),'grammarPick');
+ return box(eyebrow('Grammar practice · '+title(g))+'<b>'+esc(murphyTitle(g.id))+'</b>'+actions(g)+
+  (g.second?'<details class="voiceMore"><summary>'+title(g.second)+' · '+esc(murphyTitle(g.second.id))+'</summary>'+actions(g.second)+'</details>':''),'grammarPick');
 }
 function weeklyGrammar(){
  const counts=new Map(),now=Date.now();
  for(const r of learningState().log){
   if(!r.ai?.usable||r.time>now||now-r.time>30*86400000)continue;
   // Count every recurring issue, including those outside a session's two recommendations.
-  const matches=r.ai.corrections.map(chapterForCorrection).filter(p=>p&&!state.grammar.dismissed?.includes(p.key));
+  const matches=r.ai.corrections.map(c=>chapterForCorrection(c,r.id||'')).filter(p=>p&&!state.grammar.dismissed?.includes(p.key));
   for(const id of new Set(matches.map(p=>p.id)))counts.set(id,(counts.get(id)||0)+1);
  }
  const rows=[...counts].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,3);
- return rows.length?section('Your grammar focus this week')+list(rows.map(([id,n])=>line(Murphy[id-1].title,n+' sessions · 30 days','book','unit',id)).join('')):'';
+ return rows.length?section('Your grammar focus this week')+list(rows.map(([id,n])=>line(murphyTitle(id),n+' sessions · 30 days','book','unit',id)).join('')):'';
 }
 function bookState(value){
- const valid=n=>Number.isInteger(n)&&n>=1&&n<=Murphy.length;
+ const valid=n=>Number.isInteger(n)&&n>=1&&n<=murphyCount();
  const done=[...new Set(Array.isArray(value?.done)?value.done.filter(valid):[])];
  return {last:valid(value?.last)?value.last:0,done,dismissed:Array.isArray(value?.dismissed)?value.dismissed.filter(v=>typeof v==='string'&&/^\d{1,3}-\d{1,10}$/.test(v)):[]};
 }
-const bookRow=()=>line('Murphy grammar',state.grammar.done.length+' of '+Murphy.length+' units complete','book','book');
+const bookRow=()=>line('Murphy grammar',state.grammar.done.length+' of '+murphyCount()+' units complete','book','book');
 const bookLink=()=>list(bookRow());
 const partLabels=['Theory','Exercises','Answers','Summary'];
 // Suggested study order, not an official CEFR classification. Unit IDs always refer to the original book.
@@ -345,28 +449,45 @@ function showBook(n=0,part=0){
   reading={scroll:window.scrollY||0,n:0,query:'',band:'',answers:{},fromList:false};
   document.body.classList.add('reading');
  }
- const b=reading,book=$('reader');
+ const b=reading,book=$('reader'),units=murphyUnits();
+ b.n=n;b.part=part;if(!n)b.fromList=true;
+ if(!units.length){
+  book.innerHTML=header(n?'Unit '+n:'Murphy grammar',pil('Offline'),n?'bookBack':'bookClose')+
+   '<div class="card bookStatus" role="status" aria-live="polite"><div class="row"><span class="spin" aria-hidden="true"></span><span class="grow"><b>Loading grammar book…</b><small>Opening offline units. Nothing is sent online.</small></span></div></div>';
+  window.scrollTo(0,0);
+  loadMurphy().then(()=>{
+   if(!reading||reading!==b)return;
+   showBook(b.n,b.part||0);
+  }).catch(()=>{
+   if(!reading||reading!==b)return;
+   book.innerHTML=header(b.n?'Unit '+b.n:'Murphy grammar',pil('Offline'),b.n?'bookBack':'bookClose')+
+    '<div class="card bookStatus" role="alert"><b>Could not load grammar book</b><p>Please try again to open the offline grammar units.</p>'+
+    '<div class="tools">'+btn('retryBook','Retry','btn','refresh',b.n||'')+btn(b.n?'bookBack':'bookClose','Close','btn alt')+'</div></div>';
+  });
+  return;
+ }
+ if(!grammarIndex.length)buildGrammarIndex();
  if(!n){
   b.fromList=true;b.n=0;
   book.innerHTML=header('Murphy grammar',pil('Offline'),'bookClose')+
-   '<article class="coach memoryHero">'+eyebrow('English Grammar in Use')+'<h2>'+state.grammar.done.length+' of 145 units complete</h2>'+
+   '<article class="coach memoryHero">'+eyebrow('English Grammar in Use')+'<h2>'+state.grammar.done.length+' of '+units.length+' units complete</h2>'+
    (state.grammar.last?btn('unit','Continue unit '+state.grammar.last,'btn lime','arrow',state.grammar.last):'')+'</article>'+
-   '<small id="bandHint">Suggested study groups. C1 and C2 revisit familiar grammar for precision.</small>'+
-   '<div id="bookBands" role="group" aria-label="Study level" aria-describedby="bandHint" class="choices">'+
+   '<small id="bandHint">Suggested study bands (not an official CEFR classification). This book does not provide complete official C1–C2 coverage; C1 and C2 revisit selected units for precision.</small>'+
+   '<div id="bookBands" role="group" aria-label="Suggested study bands" aria-describedby="bandHint" class="choices">'+
    ['',...Object.keys(studyBands)].map(level=>'<button class="choice" data-a="bookBand" data-v="'+level+'" aria-pressed="'+(b.band===level)+'">'+(level||'All')+'</button>').join('')+'</div>'+
    '<input type="search" aria-label="Find a unit" placeholder="Search by unit number or topic" id="unitSearch" value="'+esc(b.query)+'"><div id="unitList"></div>';
   filterBook();
  }else{
-  const unit=Murphy[n-1];
+  const unit=units[n-1];
   if(!unit)return;
   b.n=n;b.part=part;
   const ids=studyBands[b.band],pos=ids?.indexOf(n)??-1;
-  const prev=pos>=0?ids[pos-1]:n-1,next=pos>=0?ids[pos+1]:n<Murphy.length?n+1:0;
+  const prev=pos>=0?ids[pos-1]:n-1,next=pos>=0?ids[pos+1]:n<units.length?n+1:0;
   const old=state.grammar.last;
   if(old!==n){state.grammar.last=n;if(!persist())state.grammar.last=old}
   const tabs=partLabels.map((label,i)=>btn('unitPart',label,'choice '+(part===i?'selected':''),'',i)).join('');
   book.innerHTML=header('Unit '+n,btn('book','All units','link'),'bookBack')+
-   eyebrow('Study group · '+bandOfUnit.get(n))+'<h1 class="unitTitle">'+esc(unit.title)+'</h1><div class="unitTabs">'+tabs+'</div>'+
+   eyebrow('Suggested study band · '+bandOfUnit.get(n))+'<h1 class="unitTitle">'+esc(unit.title)+'</h1><div class="unitTabs">'+tabs+'</div>'+
    (part===1?'<small>Answers stay here until you close the book. Mark the unit complete to save your progress.</small>':'')+
    '<div class="unitBody">'+unit.parts[part]+'</div>'+
    (part<3?btn('unitPart','Next · '+partLabels[part+1],'btn','arrow',part+1):'')+
@@ -379,18 +500,221 @@ function showBook(n=0,part=0){
 function filterBook(){
  const q=topicText(reading.query),match=topicUnit(q);
  const band=reading.band;
- const units=Murphy.map((x,i)=>({id:i+1,title:x.title})).filter(x=>!band||bandOfUnit.get(x.id)===band);
+ const units=murphyUnits().map((x,i)=>({id:i+1,title:x.title})).filter(x=>!band||bandOfUnit.get(x.id)===band);
  const done=units.filter(x=>state.grammar.done.includes(x.id)).length;
  const rows=units.filter(x=>!q||x.id===match||x.id===Number(q.replace(/^unit /,''))||topicText(x.title).includes(q));
  $('unitList').innerHTML='<div role="status">'+section(band?band+' · '+done+' of '+units.length+' complete':'Units',pil(rows.length))+'</div>'+(rows.length?list(rows.map(x=>line(x.title,'Unit '+x.id+' · '+bandOfUnit.get(x.id),state.grammar.done.includes(x.id)?'tick':'book','unit',x.id)).join('')):box(band?'No match in '+band+'. Try All or change your search.':'Try a topic like “past simple” or enter a unit number.'));
 }
 function closeBook(back=false){
  if(!reading)return;
+ if(back&&reading.loop){reading.loop=null;if(reading.n||reading.fromList)return showBook(reading.n,reading.part||0);return closeBook(false)}
  if(back&&reading.n&&reading.fromList)return showBook();
  const scroll=reading.scroll;reading=null;
  document.body.classList.remove('reading');$('reader').innerHTML='';
  if(page!=='report')render(false);
  window.scrollTo(0,scroll);
+}
+
+// Original concise micro-checks used when a unit has no bank in skills10.
+const extraLoopBanks={
+ 'modal verbs':{
+  rule:'Use a base verb directly after modal verbs like can, could, should, must, and might — no "to" and no "-s".',
+  fix:['She can drives us to the station.','She can drive us to the station.','After a modal verb (can), use the base form (drive).'],
+  speak:'Give two pieces of advice to a friend starting a new job using should and might.',
+  q:[['You ___ rest after such a long flight.','should','should to'],['He ___ speak three languages well.','can','cans'],['We ___ leave early to catch the train.','must','must to']]
+ },
+ 'prepositions of time':{
+  rule:'Use at for exact times, on for days and dates, and in for months, years, seasons, and parts of the day.',
+  fix:['The meeting starts in Monday at morning.','The meeting starts on Monday morning.','Use on before days of the week.'],
+  speak:'Describe your weekly routine using at, on, and in at least once each.',
+  q:[['Our class begins ___ nine o’clock.','at','on'],['She flies back ___ Friday.','on','in'],['We usually visit them ___ August.','in','at']]
+ },
+ 'prepositions of place':{
+  rule:'Use at for a specific point, on for a surface, and in for an enclosed space or larger area.',
+  fix:['I left my notebook on the bag.','I left my notebook in the bag.','A bag is an enclosed space, so use in.'],
+  speak:'Describe where three everyday objects are in the room you are in right now.',
+  q:[['Wait for me ___ the bus stop.','at','in'],['Your keys are ___ the kitchen table.','on','at'],['She lives ___ a quiet village.','in','on']]
+ },
+ 'word order':{
+  rule:'Standard English statements follow Subject + Verb + Object, with place before time at the end.',
+  fix:['I every day read the news at breakfast.','I read the news at breakfast every day.','Keep the verb and object together before the time expression.'],
+  speak:'Say two sentences about something you did recently, putting the place before the time.',
+  q:[['Which sentence sounds natural?','She speaks English fluently.','She speaks fluently English.'],['Choose the clearer order.','We met at the café at noon.','We met at noon at the café.'],['Pick the standard word order.','He always checks his notes.','He checks always his notes.']]
+ },
+ 'reported speech':{
+  rule:'When reporting past speech, shift the tense back when the context is finished, and use a statement word order.',
+  fix:['He asked me where do I live.','He asked me where I lived.','Reported questions use statement order without do-support.'],
+  speak:'Report something a friend or colleague told you recently using said that or told me.',
+  q:[['She said she ___ tired.','was','is now yesterday'],['He asked me if I ___ ready.','was','am I'],['They told us they ___ later.','would arrive','will arriving']]
+ },
+ 'phrasal verbs':{
+  rule:'Treat a phrasal verb as one meaning unit. Some verbs take a pronoun between the verb and the particle.',
+  fix:['Could you turn off it before you leave?','Could you turn it off before you leave?','Place object pronouns (it, them) between the verb and particle.'],
+  speak:'Tell a short story using two everyday phrasal verbs like put off, look up, or run out of.',
+  q:[['Please ___ the light before sleeping.','turn off','turn of'],['I need to ___ this word in a dictionary.','look up','look over up'],['We ___ milk this morning.','ran out of','ran off']]
+ },
+ 'relative clauses':{
+  rule:'Use who for people, which for things, and where for places. Keep the clause right after the noun it describes.',
+  fix:['The book who I borrowed was short.','The book that I borrowed was short.','Use that or which for things, not who.'],
+  speak:'Describe one person and one place that matter to you using who and where.',
+  q:[['The colleague ___ helped me is on leave.','who','which'],['This is the café ___ we first met.','where','which'],['I lost the ticket ___ I bought online.','which','who']]
+ },
+ 'comparatives':{
+  rule:'Add -er to short adjectives and use more before longer adjectives. Always pair comparisons with than.',
+  fix:['This route is more fast than the bus.','This route is faster than the bus.','Short adjectives take -er, not more.'],
+  speak:'Compare two ways of commuting or two cities you know using two comparatives.',
+  q:[['Today feels ___ than yesterday.','colder','more cold'],['Train tickets are ___ than flights here.','cheaper','more cheap'],['This guide is ___ than the old one.','more useful','usefuller']]
+ },
+ 'superlatives':{
+  rule:'Use the + -est for short adjectives and the most + adjective for longer adjectives when comparing three or more.',
+  fix:['That was the most good meal of the trip.','That was the best meal of the trip.','Good has the irregular superlative the best.'],
+  speak:'Talk about the best decision you made this year and the busiest day of your week.',
+  q:[['August is usually ___ month here.','the warmest','warmest than'],['This is ___ book on the shelf.','the most interesting','the interestingest'],['That was ___ test so far.','the easiest','the most easy']]
+ },
+ 'quantifiers':{
+  rule:'Use many and few with countable plural nouns; use much and little with uncountable nouns.',
+  fix:['There are too much people in the queue.','There are too many people in the queue.','People is countable plural, so use many.'],
+  speak:'Describe what is in your kitchen or schedule using much, many, a few, or a little.',
+  q:[['How ___ time do we have left?','much','many'],['She invited a ___ close friends.','few','little'],['There isn’t ___ traffic today.','much','many']]
+ }
+};
+const loopStepLabels=['1. Understand','2. Check','3. Correct','4. Speak','5. Track'];
+function loopSkillForUnit(unitId){
+ if(typeof skills10!=='undefined'){
+  const entry=Object.entries(skills10).find(([,v])=>v[1]===unitId);
+  if(entry)return entry[0];
+ }
+ return '';
+}
+function loopData(unitId,seedCorrection=null){
+ const title=murphyTitle(unitId);
+ const rawTag=seedCorrection?.tag||title;
+ const canonicalTag=typeof C!=='undefined'&&typeof C.skillTag==='function'?C.skillTag(rawTag):topicText(rawTag);
+ const sk=loopSkillForUnit(unitId)||(typeof C!=='undefined'&&typeof C.skillKey==='function'?C.skillKey(canonicalTag):'');
+ const hasBank=typeof skills10!=='undefined'&&sk&&Object.prototype.hasOwnProperty.call(skills10,sk);
+ const termTag=typeof C!=='undefined'&&typeof C.skillTag==='function'?C.skillTag(unitTerms[unitId-1]||''):topicText(unitTerms[unitId-1]||'');
+ const extra=extraLoopBanks[canonicalTag]||extraLoopBanks[termTag]||null;
+ const titleWords=topicText(title);
+ let rule,questions,fix,speakPrompt,label;
+ if(hasBank){
+  const [name,,scene,,bankRule,items]=skills10[sk];
+  label=name;
+  rule=bankRule;
+  questions=items.slice(0,3).map(([prompt,right,wrong],i)=>({
+   prompt,
+   answer:right,
+   options:i%2===0?[right,wrong]:[wrong,right]
+  }));
+  fix={said:items[3]?.[0].replace('___',items[3][2])||'',better:items[3]?.[0].replace('___',items[3][1])||'',why:bankRule};
+  speakPrompt=scene+' Say one or two sentences aloud without reading the answer.';
+ }else if(extra){
+  label=title;
+  rule=extra.rule;
+  questions=extra.q.map(([prompt,right,wrong],i)=>({
+   prompt,
+   answer:right,
+   options:i%2===0?[right,wrong]:[wrong,right]
+  }));
+  fix={said:extra.fix[0],better:extra.fix[1],why:extra.fix[2]};
+  speakPrompt=extra.speak;
+ }else{
+  label=title;
+  rule='Focus on the core pattern for “'+title+'”. Compare how it changes meaning in a real sentence, then try saying your own example aloud.';
+  questions=[
+   {prompt:'Look at a sentence using '+title+'. Notice which word carries the key grammar form.',options:['I can spot the pattern','I need to review Unit '+unitId],answer:'I can spot the pattern'},
+   {prompt:'Check the subject, verb, and any helper word in your own example.',options:['Checked both form and meaning','Still unsure'],answer:'Checked both form and meaning'},
+   {prompt:'Can you say the same idea with a slightly different time or subject?',options:['Yes, I can adapt it','Not yet — keep practising'],answer:'Yes, I can adapt it'}
+  ];
+  fix={said:'',better:'',why:'Review the full chapter examples when you want extra practice.'};
+  speakPrompt='Make one original spoken sentence about your own day using “'+title+'”.';
+ }
+ if(seedCorrection){
+  const s=seedCorrection.said??seedCorrection.quote??'';
+  const b=seedCorrection.better??'';
+  if(s&&b)fix={said:s,better:b,why:seedCorrection.why||fix.why};
+ }
+ return {unitId,title,label,canonicalTag,skillKey:sk,rule,questions,fix,speakPrompt,hasBank:!!(hasBank||extra)};
+}
+function showUnitLoop(unitId,seedCorrection=null,step=null){
+ if(!reading){
+  clearSound();
+  reading={scroll:window.scrollY||0,n:unitId,query:'',band:'',answers:{},fromList:false};
+  document.body.classList.add('reading');
+ }
+ const seed=seedCorrection??reading.loop?.seed??null;
+ const stateLoop=reading.loop&&reading.loop.unitId===unitId&&(!seedCorrection||seedCorrection===reading.loop.seed)
+  ?reading.loop
+  :{unitId,seed,step:0,picks:{},fixInput:'',fixChecked:false,fixShown:false,spoken:false};
+ if(typeof step==='number'&&step>=0&&step<=4)stateLoop.step=step;
+ reading.loop=stateLoop;
+ reading.n=unitId;
+ const data=loopData(unitId,stateLoop.seed);
+ const s=stateLoop.step;
+ const tabs=loopStepLabels.map((lbl,i)=>
+  '<button class="choice'+(s===i?' selected':'')+'" data-a="loopStep" data-v="'+i+'" aria-pressed="'+(s===i)+'"'+(s===i?' aria-current="step"':'')+'>'+esc(lbl)+'</button>'
+ ).join('');
+ let body='';
+ if(s===0){
+  body='<section class="card">'+eyebrow('Step 1 of 5 · Understand')+'<h2>'+esc(data.label)+'</h2><p>'+esc(data.rule)+'</p>'+
+   '<small>Short original summary for Unit '+unitId+' · 100% local, no data sent online.</small></section>';
+ }else if(s===1){
+  const qs=data.questions.map((q,qi)=>{
+   const picked=stateLoop.picks[qi];
+   const ok=picked===q.answer;
+   const btns=q.options.map(opt=>
+    '<button class="choice'+(picked===opt?' selected':'')+'" data-a="loopPick" data-v="'+qi+'|'+esc(opt)+'" aria-pressed="'+(picked===opt)+'">'+esc(opt)+'</button>'
+   ).join('');
+   const msg=picked?(data.hasBank?(ok?'Matches the pattern.':'Try again — check the rule in Step 1.'):'Self-check saved.'):'';
+   return '<div class="card"><p><b>'+(qi+1)+'.</b> '+esc(q.prompt)+'</p><div class="choices">'+btns+'</div>'+
+    '<p class="unitFeedback" role="status">'+esc(msg)+'</p></div>';
+  }).join('');
+  body=eyebrow('Step 2 of 5 · 3 short questions')+qs;
+ }else if(s===2){
+  const hasFix=!!(data.fix.said&&data.fix.better);
+  const match=hasFix&&answerMatches(stateLoop.fixInput,data.fix.better);
+  const feedback=stateLoop.fixChecked&&hasFix?(match?'Great — your sentence matches the corrected target.':'Compare your wording with the model answer.'):(stateLoop.fixShown&&hasFix?'Model answer shown.':'');
+  body='<section class="card">'+eyebrow('Step 3 of 5 · Correct a sentence')+
+   (hasFix?
+    '<p class="said">'+esc(data.fix.said)+'</p>'+
+    '<label for="loopFixInput">Your corrected sentence</label>'+
+    '<input type="text" id="loopFixInput" value="'+esc(stateLoop.fixInput)+'" placeholder="Type the corrected sentence">'+
+    '<div class="tools">'+btn('loopCheckFix','Check sentence','soft','tick')+btn('loopShowFix','Show model','soft','book')+'</div>'+
+    (stateLoop.fixShown||match?'<div class="quote">'+esc(data.fix.better)+'</div><small>'+esc(data.fix.why)+'</small>':'')+
+    '<p class="unitFeedback" role="status">'+esc(feedback)+'</p>':
+    '<p>Write or say one sentence using <b>'+esc(data.label)+'</b>, then check the verb form and word order.</p>'+
+    '<small>'+esc(data.fix.why)+'</small>')+
+   '</section>';
+ }else if(s===3){
+  body='<section class="card">'+eyebrow('Step 4 of 5 · Produce an original sentence')+
+   '<p>'+esc(data.speakPrompt)+'</p>'+
+   '<div class="tools">'+
+   '<button class="choice'+(stateLoop.spoken?' selected':'')+'" data-a="loopSpoken" aria-pressed="'+stateLoop.spoken+'">'+(stateLoop.spoken?ic('tick',16)+'Said my own sentence aloud':'I said my own sentence aloud')+'</button>'+
+   '</div>'+
+   (typeof begin==='function'?btn('loopReview','Practise in speaking review','soft','mic',unitId):'')+
+   '<small>Nothing starts recording or goes online automatically. Tap speaking review only when you want to record.</small></section>';
+ }else{
+  const mastery=chapterMastery(data.canonicalTag,unitId);
+  const statusText=mastery.mastered?'Currently mastered — a fresh error will reopen it.':
+   'Tracked locally until used independently across 3 separate days ('+mastery.wins+'/3 so far).';
+  body='<section class="card">'+eyebrow('Step 5 of 5 · Track independent use')+
+   '<h2>Keep using it in future conversations</h2>'+
+   '<p>'+esc(statusText)+'</p>'+
+   '<small>Short drills build awareness. Independent use in later conversations proves the habit has stuck.</small>'+
+   '<div class="tools">'+
+   btn('unit','Open full chapter','soft','book',unitId)+
+   btn('loopClose','Done · Back','btn lime','tick')+
+   '</div></section>';
+ }
+ const nav='<div class="row">'+
+  (s>0?btn('loopStep','← '+loopStepLabels[s-1],'link','',s-1):'<span></span>')+
+  (s<4?btn('loopStep','Next · '+loopStepLabels[s+1],'btn','arrow',s+1):'')+
+  '</div>';
+ $('reader').innerHTML=header('Short practice · Unit '+unitId,pil('Offline'),'bookBack')+
+  eyebrow('5-step grammar-to-speaking loop · '+bandOfUnit.get(unitId))+
+  '<h1 class="unitTitle">'+esc(data.title)+'</h1>'+
+  '<div class="unitTabs" role="tablist" aria-label="Practice steps">'+tabs+'</div>'+
+  body+nav;
+ window.scrollTo(0,0);
 }
 
 const answerKey=s=>String(s).toLowerCase().replace(/[‘’]/g,"'").replace(/[–—]/g,'-').replace(/\s+/g,' ').trim().replace(/[.!?]+$/,'').trim();
@@ -432,18 +756,52 @@ function bookAction(action,v){
  const n=reading?.n;
  switch(action){
   case 'rejectUnit':{
-   if(!item?.ai?.usable||!v||!sessionChapters(item.ai.corrections).some(p=>p.key===v))break;
+   if(!item?.ai?.usable||!v||!sessionChapters(item.ai.corrections,item.id||'').some(p=>p.key===v))break;
    const prev=state.grammar.dismissed;
    state.grammar.dismissed=[...(prev||[]),v];
    if(!persist())state.grammar.dismissed=prev;else render(false);
    break}
   case 'book':if(reading){reading.band='';reading.query=''}showBook();break;
+  case 'retryBook':showBook(reading?.n??(+v||0),reading?.part||0);break;
   case 'bookBand':{
    if(!reading||reading.n||(v!==''&&!Object.hasOwn(studyBands,v)))break;
    reading.band=v;
    for(const button of $('bookBands').querySelectorAll?.('button')||[])button.setAttribute('aria-pressed',String(button.dataset.v===v));
    filterBook();break}
-  case 'unit':case 'unitExercises':showBook(+v,action==='unit'?0:1);break;
+  case 'unit':case 'unitExercises':if(reading)reading.loop=null;showBook(+v,action==='unit'?0:1);break;
+  case 'unitLoop':{
+   const id=+v;
+   const seed=item?.ai?.usable?sessionChapters(item.ai.corrections,item.id||'').find(p=>p.id===id)?.correction||null:null;
+   showUnitLoop(id,seed,0);break;
+  }
+  case 'loopStep':if(reading?.loop)showUnitLoop(reading.loop.unitId,reading.loop.seed,+v);break;
+  case 'loopPick':{
+   if(!reading?.loop)break;
+   const sep=String(v).indexOf('|');
+   if(sep<1)break;
+   const qi=+String(v).slice(0,sep),opt=String(v).slice(sep+1);
+   reading.loop.picks[qi]=opt;
+   const q=loopData(reading.loop.unitId,reading.loop.seed).questions[qi];
+   if(q&&opt===q.answer&&typeof feel==='function')feel('correct');
+   showUnitLoop(reading.loop.unitId,reading.loop.seed,reading.loop.step);break;
+  }
+  case 'loopCheckFix':{
+   if(!reading?.loop)break;
+   reading.loop.fixChecked=true;
+   const data=loopData(reading.loop.unitId,reading.loop.seed);
+   if(data.fix.better&&answerMatches(reading.loop.fixInput,data.fix.better)&&typeof feel==='function')feel('correct');
+   showUnitLoop(reading.loop.unitId,reading.loop.seed,2);break;
+  }
+  case 'loopShowFix':if(reading?.loop){reading.loop.fixShown=true;showUnitLoop(reading.loop.unitId,reading.loop.seed,2)}break;
+  case 'loopSpoken':if(reading?.loop){reading.loop.spoken=!reading.loop.spoken;showUnitLoop(reading.loop.unitId,reading.loop.seed,3)}break;
+  case 'loopReview':{
+   if(!reading?.loop||typeof begin!=='function')break;
+   const data=loopData(reading.loop.unitId,reading.loop.seed);
+   closeBook(false);
+   begin('review',{seconds:120,override:{heading:data.label,prompt:data.speakPrompt,text:'',hint:[],repair:data.canonicalTag||data.label,unit:data.unitId}});
+   break;
+  }
+  case 'loopClose':closeBook(false);break;
   case 'bookClose':closeBook();break;
   case 'bookBack':closeBook(true);break;
   case 'unitPart':showBook(n,+v);break;
@@ -464,6 +822,7 @@ document.addEventListener('input',e=>{
  if(!reading)return;
  const el=e.target;
  if(el.id==='unitSearch'){reading.query=el.value;filterBook()}
+ if(el.id==='loopFixInput'&&reading.loop){reading.loop.fixInput=el.value;reading.loop.fixChecked=false}
  if(el.dataset?.field){
   reading.answers[reading.n][el.dataset.field]=el.value;
   el.removeAttribute('aria-invalid');

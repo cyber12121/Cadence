@@ -73,30 +73,50 @@ function priorities(p){
  const report=p.log.find(r=>r.level===state.level&&!isFeedback(r)&&!r.edited&&!r.parent&&!r.usedHint&&r.ai?.usable&&['medium','high'].includes(r.ai.confidence)&&now-C.dayNo(r.time)<=14);
  const hint=report?.ai.nextPractice;
  rated.sort((x,y)=>score(x)-score(y)||(Number(y===hint?.skill)-Number(x===hint?.skill)));
- const errors=C.errors({log:p.log}).filter(e=>!e.mastered||e.due<=now);
+ const mastered=new Set(p.mastered||[]);
+ const sourceErrors=p.errors||C.errors({log:typeof filteredLog==='function'?filteredLog(p.log):p.log});
+ const errors=sourceErrors.filter(e=>!mastered.has(e.tag)&&(!e.mastered||e.due<=now));
  const count=key=>p.recurring.find(([k])=>k===key)?.[1].count||0;
  const weight=e=>Math.min(count(e.tag),4)*2+Math.min(Math.max(now-e.due,0),7)-e.wins;
  const due=errors.filter(e=>e.due<=now).sort((x,y)=>weight(y)-weight(x))[0];
  return {evidence,due,hint:!due&&hint&&rated[0]===hint.skill?hint:null,main:due?'accuracy':rated[0]||'interaction',review:p.due[0],errors};
 }
 function conciseMemory(p,report){
- const best=priorities(p),target=best.due?.tag||p.recurring.find(([k])=>best.errors.some(e=>e.tag===k))?.[0],sound=p.sound;
- const path=curriculum(p);
- const gain=path.trends.find(t=>C.levels.indexOf(t.after)>C.levels.indexOf(t.before)&&path.today-C.dayNo(t.date)<=30);
+ const clean=(s,n)=>typeof cleanSummaryText==='function'?cleanSummaryText(s,n):(typeof s==='string'?s.replace(/\s+/g,' ').trim().slice(0,n):'');
+ const level=page==='live'?liveLevel:state.level;
+ const goal=clean(state.journal.aim,110);
+ const best=priorities(p);
+ const mastered=Array.isArray(p.mastered)?p.mastered:[];
+ const dismissed=Array.isArray(p.dismissedTags)?p.dismissedTags:[];
+ const avoid=[...new Set([...mastered,...dismissed])].slice(0,4).map(t=>clean(t,26)).filter(Boolean);
+ const focusItems=[];
+ const addFocus=s=>{
+  const text=clean(s,90);
+  if(!text||focusItems.length>=2)return;
+  const low=text.toLowerCase();
+  if(focusItems.some(x=>x.toLowerCase()===low||x.toLowerCase().includes(low)))return;
+  focusItems.push(text);
+ };
+ addFocus(p.focus);
+ const activeTag=best.due?.tag||p.recurring?.find(([k])=>!mastered.includes(k)&&best.errors.some(e=>e.tag===k))?.[0]||p.dueBrain?.[0]?.tag||'';
+ if(activeTag)addFocus(activeTag);
+ if(focusItems.length<2&&best.hint?.skill)addFocus(focusLabels[best.hint.skill]||best.hint.skill);
+ const duePhrase=!report&&best.review?.phrase?clean(best.review.phrase,60):'';
+ const voice=!report&&p.sound?.observation?clean(p.sound.observation,95):'';
  const lines=[
-  'Practice level: '+(page==='live'?liveLevel:state.level)+'.',
-  'Phrases due: '+p.due.length+'. Relearning: '+p.deck.filter(w=>w.usage==='Relearning').length+'.',
-  best.evidence[best.main]?.n>=2&&'Recent practice estimate: '+focusLabels[best.main]+' '+best.evidence[best.main].value+' across '+best.evidence[best.main].n+' days.',
-  recentCoach()?.method&&'Preferred exercise this week: '+methods6[recentCoach().method],
-  gain&&'Recent improvement: '+focusLabels[gain.key]+'.',
-  path.next&&'Current review: '+path.next.label+' (practice only).',
-  state.journal.aim&&'Personal goal: '+state.journal.aim,
-  'Focus: '+(best.due?C.advice.accuracy:p.focus).slice(0,155),
-  target&&'Skill to revisit: '+target.slice(0,60),
-  !report&&sound?.observation&&'Prior voice observation: '+sound.observation.slice(0,120),
-  !report&&best.review&&'Create a natural opportunity for: '+best.review.phrase.slice(0,80)
- ];
- return lines.filter(Boolean).join('\n');
+  'level: '+level,
+  goal&&'goal: '+goal,
+  focusItems.length&&'activeFocus: '+focusItems.join('; '),
+  duePhrase&&'duePhrase: '+duePhrase,
+  avoid.length&&'avoidRepeating: '+avoid.join(', '),
+  voice&&'Prior voice: '+voice
+ ].filter(Boolean);
+ let out=lines.join('\n');
+ if(out.length>560){
+  out=lines.filter(l=>!l.startsWith('avoidRepeating:')).join('\n');
+  if(out.length>560)out=out.slice(0,557)+'...';
+ }
+ return out;
 }
 
 // In every pair the first option is the key. Rotate the displayed order.
@@ -141,7 +161,12 @@ const listeningBank=[
 function listeningLesson(level,slot=-1,seconds=240){
  const n=C.levels.indexOf(level),pool=listeningBank[n];
  const history=learningState().log.filter(r=>r.listening&&r.level===level&&!r.parent);
- const index=history.length?(history[0].listening.index+1)%pool.length:0;
+ const recent=new Set(history.slice(0,Math.max(0,pool.length-1)).map(r=>r.listening.index));
+ let index=history.length?(history[0].listening.index+1)%pool.length:0;
+ for(let step=0;step<pool.length;step++){
+  const cand=(index+step)%pool.length;
+  if(!recent.has(cand)){index=cand;break;}
+ }
  const [text]=pool[index];
  return {mode:'retell',title:'Listen for meaning',seconds,slot,override:{text,heading:'Active listening',
   prompt:'Listen first. Retell the main point and explain one detail. Then answer two questions.',listening:{index},hint:[]}};
@@ -202,7 +227,8 @@ function challenge(i){
 
 // Match known phrases locally before a transcript is compacted. Keep no new transcript copies.
 function phraseText(s){
- return normalPhrase(s).replace(/[’]/g,"'").replace(/[^a-z0-9']+/g,' ').trim();
+ const str=typeof s==='string'?s:'';
+ return str.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z0-9']+/g,' ').trim();
 }
 function observedPhrases(r){
  if(isFeedback(r)||r.parent||r.usedHint||r.edited)return [];
@@ -217,7 +243,7 @@ function observedPhrases(r){
   if(!normalized||!speech.includes(token)||partnerWords.includes(token))return;
   // A visible target can count as guided application, never as independent use.
   if(r.mode!=='vocab'&&given.includes(token))return;
-  words.add(normalPhrase(phrase));
+  words.add(normalized);
  }
  for(const prior of log){
   if(prior.time>=r.time||!prior.ai?.usable)continue;
@@ -239,23 +265,29 @@ function observedPhrases(r){
  return [...words];
 }
 function usageByPhrase(log){
- const usage=new Map();
+ const usage=new Map(),promptNorm=new Map(),rawPrompt=new Map();
+ const normP=s=>{if(!promptNorm.has(s))promptNorm.set(s,normalPhrase(s));return promptNorm.get(s);};
+ const rawP=s=>{if(!rawPrompt.has(s))rawPrompt.set(s,' '+phraseText(s)+' ');return rawPrompt.get(s);};
  for(const r of log){
-  if(r.edited||r.usedHint||r.parent||isFeedback(r))continue;
-  for(const phrase of r.spoken||[]){
+  if(r.edited||r.usedHint||r.parent||isFeedback(r)||!r.spoken?.length)continue;
+  const pKey=r.prompt||'';
+  for(const phrase of r.spoken){
    const key=normalPhrase(phrase);
    if(!usage.has(key))usage.set(key,{days:new Set(),contexts:new Set(),seen:0});
    const count=usage.get(key);
-   const verdict=r.ai?.wordUse?.find(x=>phraseText(x.phrase)===phraseText(key))?.verdict;
+   const rawKey=phraseText(phrase);
+   const verdict=r.ai?.wordUse?.find(x=>normalPhrase(x.phrase)===key||phraseText(x.phrase)===rawKey)?.verdict;
    if(verdict&&!count.verdict){count.verdict=verdict;count.verdictDay=C.dayNo(r.time)}
    if(verdict==='revise')continue;
    count.seen++;
-   if(!['live','topic','debate','conversation','switch','check','placement','monthly'].includes(r.mode)||r.memoryUsed||(' '+phraseText(r.prompt)+' ').includes(' '+phraseText(key)+' '))continue;
+   if(!['live','topic','debate','conversation','switch','check','placement','monthly'].includes(r.mode)||r.memoryUsed||rawP(pKey).includes(' '+rawKey+' '))continue;
    const d=C.dayNo(r.time);
    count.first=Math.min(count.first??d,d);count.last=Math.max(count.last??d,d);
-   count.days.add(C.dateKey(r.time));count.contexts.add(normalPhrase(r.prompt));
+   count.days.add(C.dateKey(r.time));count.contexts.add(normP(pKey));
   }
  }
+ const rawGet=usage.get.bind(usage);
+ usage.get=k=>rawGet(k)||rawGet(normalPhrase(k));
  return usage;
 }
 function wordStage(w,use){
@@ -264,13 +296,37 @@ function wordStage(w,use){
  if(use?.days.size>=2&&use.contexts.size>=2&&use.last-use.first>=21)return 'Retained';
  return use?.days.size>=2&&use.contexts.size>=2?'Active':use?.seen?'Applied':w.stage>0?'Recalled':'Recognised';
 }
-function focusTask(tag,seed){
+function vocabStage(w){
+ if(!w)return 'Discovered';
+ const u=typeof w.usage==='string'?w.usage:'';
+ if(u==='Mastered')return 'Mastered';
+ if(u==='Active'||u==='Retained')return 'Active';
+ if(u==='Applied')return 'Practised';
+ if(u==='Recalled'||u==='Relearning')return 'Learning';
+ if(u==='Recognised')return 'Discovered';
+ if(w.contexts>=3&&w.stage>=5)return 'Mastered';
+ if(w.contexts>=2)return 'Active';
+ if(w.seen>0)return 'Practised';
+ if(w.stage>0||w.lapses>0)return 'Learning';
+ return 'Discovered';
+}
+function pickFreshPrompt(options,seed,recent){
+ if(!options.length)return '';
+ const start=Math.abs(seed)%options.length;
+ if(!recent||!recent.size)return options[start];
+ for(let i=0;i<options.length;i++){
+  const cand=options[(start+i)%options.length];
+  if(!recent.has(phraseText(cand)))return cand;
+ }
+ return options[start];
+}
+function focusTask(tag,seed,recent=null){
  const variants=/past/.test(tag)?
   ['Tell a friend what went wrong on a journey and how you fixed it.','Describe a meal that surprised you. What happened afterwards?','Explain how you learnt a skill and what was difficult at first.']:
   /article/.test(tag)?
   ['Describe something you found. Explain why the owner might need it.','Introduce a new neighbour and describe where they live.','Recommend a café and explain where to find it.']:
   ['Explain a decision you recently made and the other options.','Describe a change you want in your neighbourhood and why.','Tell a friend about an unexpected challenge and ask for advice.'];
- return variants[seed%variants.length];
+ return pickFreshPrompt(variants,seed,recent);
 }
 function personalPlan(plan,p){
  const priority=priorities(p);
@@ -283,6 +339,12 @@ function personalPlan(plan,p){
  }
  const level=C.levels.indexOf(state.level);
  const today=C.dayNo(Date.now());
+ const recent=new Set();
+ for(const r of p.log.slice(0,10)){
+  if(isFeedback(r))continue;
+  const key=phraseText(r.prompt||'');
+  if(key)recent.add(key);
+ }
  // Use only a skill identifier here. Never put a private quote or AI prose into a call.
  if(!plan[3].done&&priority.hint){
   const tasks={
@@ -291,7 +353,7 @@ function personalPlan(plan,p){
    coherence:['Describe a problem, its cause and a solution. Ask for another idea.','Tell a short story in order. Explain why the ending surprised you.'],
    interaction:['Plan an outing together. Ask two follow-up questions before deciding.','Find a time to meet. Clarify one detail and confirm the agreement.']
   };
-  plan[3].scene=tasks[priority.main][today%2];
+  plan[3].scene=pickFreshPrompt(tasks[priority.main],today,recent);
   plan[3].title=focusLabels[priority.main];
  }
  if(!plan[3].done&&['argument','register'].includes(priority.main)){
@@ -304,19 +366,20 @@ function personalPlan(plan,p){
    'Tell a friend that their plan is too costly. Then explain the same concern tactfully to the person funding it.',
    'Decline a last-minute invitation from a close friend. Then decline a similar invitation from a senior colleague.'
   ];
-  plan[3].scene=advanced[today%advanced.length];
+  plan[3].scene=pickFreshPrompt(advanced,today,recent);
   plan[3].title=focusLabels[priority.main];
  }
  if(!plan[3].done&&!plan[3].scene){
-  const base=C.bank[level],slot=today%base.length;
-  plan[3].scene=state.goal==='Everyday'||level>=4?base[slot]:C.scenes[state.goal][today%C.scenes[state.goal].length];
+  const base=C.bank[level];
+  const pool=state.goal==='Everyday'||level>=4?base:C.scenes[state.goal];
+  plan[3].scene=pickFreshPrompt(pool,today,recent);
  }
  if(state.prefs.minutes===15)return adaptPlan(plan,p,priority);
  const theme=due||priority.errors[0],focus=theme?.tag||focusLabels[priority.main];
  const extra=[
   listeningLesson(state.level,4,240),
   {mode:theme?'review':'drill',title:'Try without hints',seconds:180,override:{heading:'Fresh situation',text:'',hint:[],repair:theme?.tag||'',
-   prompt:level<2?C.bank[level][today%12]:focusTask(focus,today)}}
+   prompt:level<2?pickFreshPrompt(C.bank[level],today,recent):focusTask(focus,today,recent)}}
  ];
  for(let i=0;i<2;i++){
   const row=p.log.find(r=>r.slot===4+i&&r.level===state.level&&C.participation(r).done&&C.dateKey(r.time)===C.dateKey(Date.now()));
@@ -376,12 +439,12 @@ function levelPath(p){
 }
 function usagePanel(){
  const month=monthCode(Date.now()),calls=state.usage?.month===month?state.usage:{};
- const rows=[['live','Google Live'],['preview','Live previews'],['google','Gemini reports'],['nvidia','NVIDIA reports'],['free','OpenRouter Free reports'],['audio','Recording and topic requests'],['probe','Connection tests']];
+ const rows=[['live','Google Live'],['preview','Live previews'],['google','Gemini reports'],['nvidia','NVIDIA reports'],['probe','Connection tests']];
  return fold('requestStats','AI usage','This month · on this phone',rows.map(([k,title])=>dataLine(title,calls[k]||0)).join('')+
  '<small>Counts attempts started here, including report fallbacks. One request can use several provider calls. Check provider dashboards for actual quotas and charges. Restoring a backup clears these counters.</small>'+controls8(),'chart');
 }
 function trackUse(k){
- if(!['live','preview','google','nvidia','free','audio','probe'].includes(k))return;
+ if(!['live','preview','google','nvidia','probe'].includes(k))return;
  const month=monthCode(Date.now());
  const previous=state.usage;
  state.usage={...(previous?.month===month?previous:{}),month};
@@ -389,7 +452,7 @@ function trackUse(k){
  const day=C.dayNo(Date.now());
  if(state.usage.day!==day)Object.assign(state.usage,{day,voiceToday:0,textToday:0});
  if(k==='live')state.usage.voiceToday=(state.usage.voiceToday||0)+1;
- if(['google','nvidia','free','audio'].includes(k))state.usage.textToday=(state.usage.textToday||0)+1;
+ if(['google','nvidia'].includes(k))state.usage.textToday=(state.usage.textToday||0)+1;
  if(!persist())state.usage=previous;
 }
 

@@ -8,8 +8,10 @@ import android.util.Base64;
 import java.io.*;
 import java.nio.*;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.*;
 import javax.crypto.*;
@@ -19,6 +21,7 @@ import org.json.JSONObject;
 /** One user-created document. All writes are serialized, including JobScheduler retries. */
 final class AutoBackup {
     private static final String ALIAS="cadence-automatic-backup-v1";
+    private static final byte[] PASS_AAD="Cadence/AutoBackupPass/1".getBytes(StandardCharsets.UTF_8);
     private static final int JOB=14711;
     private static AutoBackup instance;
     static synchronized AutoBackup get(Context context){
@@ -31,6 +34,7 @@ final class AutoBackup {
     private final SharedPreferences prefs;
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
     private ScheduledFuture<?> queued;
+    private volatile String lastError="";
     volatile Runnable observer;
 
     private AutoBackup(Context context){
@@ -58,15 +62,29 @@ final class AutoBackup {
         try{
             Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE,key(true));
+            c.updateAAD(PASS_AAD);
             byte[] payload=c.doFinal(raw);
             return Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+Base64.encodeToString(payload,Base64.NO_WRAP);
         }finally{Arrays.fill(raw,(byte)0);if(input.hasArray())Arrays.fill(input.array(),(byte)0);}
     }
     private char[] unseal(String value)throws Exception{
-        String[] parts=value.split("\\.");
-        Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
-        byte[] bytes=c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP));
+        String[] parts=value==null?new String[0]:value.split("\\.",-1);
+        if(parts.length!=2||parts[0].isEmpty()||parts[1].isEmpty())throw new IOException("Invalid sealed passphrase");
+        SecretKey k=key(false);
+        byte[] iv=Base64.decode(parts[0],Base64.NO_WRAP);
+        byte[] ct=Base64.decode(parts[1],Base64.NO_WRAP);
+        byte[] bytes;
+        try{
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,iv));
+            c.updateAAD(PASS_AAD);
+            bytes=c.doFinal(ct);
+        }catch(AEADBadTagException legacy){
+            // Backward compatibility for passphrases sealed before AAD binding.
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,iv));
+            bytes=c.doFinal(ct);
+        }
         try{
             CharBuffer decoded=StandardCharsets.UTF_8.decode(ByteBuffer.wrap(bytes));
             char[] result=new char[decoded.remaining()];
@@ -106,6 +124,7 @@ final class AutoBackup {
         if(!current(revision)||keep==0)return;
         String day=date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
         File directory=app.getNoBackupFilesDir();
+        if(directory.getUsableSpace()<(long)data.length+5_000_000L)throw new IOException("Insufficient space");
         File temp=new File(directory,"restore.tmp");
         try{
             try(FileOutputStream out=new FileOutputStream(temp)){
@@ -122,6 +141,7 @@ final class AutoBackup {
             for(File f:copies())dates.append(f.getName(),8,16).append(',');
             return new JSONObject().put("keep",prefs.getLong("keep",0)).put("dates",dates.toString()).put("enabled",prefs.contains("uri")).put("last",prefs.getLong("last",0))
                 .put("pending",prefs.contains("revision")).put("error",prefs.getBoolean("error",false))
+                .put("errorCode",prefs.getString("errorCode",""))
                 .put("name",prefs.getString("name","")).toString();
         }catch(Exception e){return "{}";}
     }
@@ -129,7 +149,7 @@ final class AutoBackup {
         if(secret==null||prefs.contains("uri")||!"content".equals(uri.getScheme()))throw new IOException();
         app.getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         if(!prefs.edit().clear().putString("uri",uri.toString()).putString("secret",secret)
-            .putString("name",name).putString("revision",UUID.randomUUID().toString()).commit()){
+            .putString("name",name).putLong("keep",3).putString("revision",UUID.randomUUID().toString()).commit()){
             disable();throw new IOException();
         }
         enqueue(0);
@@ -138,6 +158,7 @@ final class AutoBackup {
         final String path=prefs.getString("uri",null);
         trim(0);
         new File(app.getNoBackupFilesDir(),"restore.tmp").delete();
+        lastError="";
         prefs.edit().clear().commit();
         if(queued!=null)queued.cancel(false);
         try{app.getSystemService(JobScheduler.class).cancel(JOB);}catch(Exception ignored){}
@@ -155,7 +176,7 @@ final class AutoBackup {
     }
     synchronized void changed(boolean now){
         if(!prefs.contains("uri"))return;
-        prefs.edit().putString("revision",UUID.randomUUID().toString()).putBoolean("error",false).commit();
+        prefs.edit().putString("revision",UUID.randomUUID().toString()).putBoolean("error",false).remove("errorCode").commit();
         enqueue(now?0:4);
     }
     synchronized void resume(){
@@ -193,6 +214,7 @@ final class AutoBackup {
         }
         char[] pass=null;
         boolean success=false;
+        String errorCode="";
         try{
             pass=unseal(secret);
             if(pass.length<10)throw new IOException();
@@ -211,12 +233,21 @@ final class AutoBackup {
                 out.flush();
             }
             success=true;
-        }catch(Exception ignored){}
+        }catch(Exception e){
+            String msg=e.getMessage()==null?"":e.getMessage().toLowerCase(Locale.ROOT);
+            if(e instanceof GeneralSecurityException)errorCode="keystore";
+            else if(e instanceof SecurityException)errorCode="permission";
+            else if(msg.contains("limit")||msg.contains("large")||msg.contains("size"))errorCode="size";
+            else if(msg.contains("space")||app.getNoBackupFilesDir().getUsableSpace()<5_000_000L)errorCode="space";
+            else errorCode="io";
+        }
         finally{if(pass!=null)Arrays.fill(pass,'\0');}
         synchronized(this){
             if(!current(revision))return;
+            lastError=success?"":errorCode;
             SharedPreferences.Editor e=prefs.edit().putBoolean("error",!success);
-            if(success)e.remove("revision").putLong("last",System.currentTimeMillis());
+            if(success)e.remove("revision").remove("errorCode").putLong("last",System.currentTimeMillis());
+            else e.putString("errorCode",errorCode);
             e.commit();
         }
         Runnable refresh=observer;

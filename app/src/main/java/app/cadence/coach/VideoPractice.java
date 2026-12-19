@@ -4,6 +4,9 @@ import android.app.Dialog;
 import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.*;
@@ -22,6 +25,30 @@ final class VideoPractice {
     private Dialog dialog;
     private VideoView video;
     private MediaPlayer media;
+    private AudioFocusRequest videoFocus;
+    private boolean requestFocus(){
+        AudioManager manager=owner.getSystemService(AudioManager.class);
+        if(manager==null)return true;
+        abandonFocus();
+        AudioFocusRequest request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            .setOnAudioFocusChangeListener(change->{
+                if(change<0&&change!=AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)pause();
+            }).build();
+        if(manager.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return false;
+        videoFocus=request;
+        return true;
+    }
+    private void abandonFocus(){
+        AudioFocusRequest prior=videoFocus;
+        videoFocus=null;
+        if(prior!=null){
+            AudioManager manager=owner.getSystemService(AudioManager.class);
+            if(manager!=null)manager.abandonAudioFocusRequest(prior);
+        }
+    }
     private Uri source;
     private TextView line,elapsed;
     private SeekBar seek;
@@ -127,6 +154,9 @@ final class VideoPractice {
             Insets in=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(in.left,in.top,in.right,in.bottom);return i;
         });
+        current.setAudioAttributes(new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build());
         current.setVideoURI(source);
     }
     private int now(){return media==null||video==null?position:Math.max(0,video.getCurrentPosition());}
@@ -144,12 +174,15 @@ final class VideoPractice {
             try{position=now();video.pause();}catch(IllegalStateException ignored){}
             play.setText("Play");
         }
+        abandonFocus();
     }
     void dispose(){if(dialog!=null)dialog.dismiss();source=null;cues=Collections.emptyList();}
     private void start(){
         if(media==null||video==null)return;
+        if(!requestFocus()){toast("Audio is in use by another app.");return;}
         if(repeat&&(now()<a||now()>=b))move(a);
-        video.start();applyRate();play.setText("Pause");
+        try{video.start();applyRate();play.setText("Pause");}
+        catch(IllegalStateException e){pause();toast("Could not start playback. Reopen the video.");}
     }
     private void boundary(){
         if(media==null)return;

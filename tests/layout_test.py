@@ -119,6 +119,11 @@ try{
  if(fixture==='settings'){
   check(find('[data-a=toggleAdvanced]').getAttribute('aria-checked')==='false','advanced default off');
   find('[data-a=settingsCat][data-v=sound]').click();
+  for(const mode of ['dark','light','system']){
+   find('[data-a=themeMode][data-v='+mode+']').click();
+   check(state.prefs.theme===mode&&find('[data-a=themeMode][data-v='+mode+']').getAttribute('aria-pressed')==='true','theme mode '+mode);
+   if(mode!=='system')check(document.documentElement.getAttribute('data-theme')===mode,'theme attr '+mode);
+  }
   const colours={primary:'#043332','on-primary':'#ffffff',teal:'#225555',pale:'#eeffff',dark:'#112233',lime:'#99ffcc',secondary:'#ffddbb','on-secondary':'#442211'};
   for(const key of ['sounds','haptics']){
    const toggle=()=>find('[data-a=cuePref][data-v='+key+']');
@@ -131,9 +136,9 @@ try{
   D.materialPalette=()=>JSON.stringify(colours);
   applyAccent();render(false);
   find('[data-a=deviceAccent]').click();
-  check(accent()===colours.primary&&state.prefs.deviceAccent,'device accent');
+  check(accent()===colours.primary&&document.documentElement.style.getPropertyValue('--hero-bg')===colours.dark&&document.documentElement.style.getPropertyValue('--hero-border')===colours.dark&&state.prefs.deviceAccent,'device accent');
   find('[data-a=deviceAccent]').click();
-  check(!accent()&&!state.prefs.deviceAccent,'reset accent');
+  check(!accent()&&!document.documentElement.style.getPropertyValue('--hero-bg')&&!document.documentElement.style.getPropertyValue('--hero-border')&&!state.prefs.deviceAccent,'reset accent');
  }
  if(fixture==='providers'){
   $('googleSettings').open=true;
@@ -339,7 +344,7 @@ with tempfile.TemporaryDirectory(dir=root/'build',ignore_cleanup_errors=True) as
             'focus22','words22','empty22','details22','vocabBank22','retry22','captionPicker','savedPicker','captionSetup','captionConsent','savedConsent','lab21','choose21','sound21','video21','shadow21','bundle21','journal20','daily20','consent20','caption20','take20','report','brain10','examHub','book','examPaper','voiceSetup','models','weekly','feedbackForm'}]
         js = 'window.Device.isNight=()=>'+json.dumps(dark)+';window.Surface21={update(raw){window.ui21=JSON.parse(raw)}};'
         (out / 'theme.js').write_text(js,encoding='utf8')
-        (out / 'check.html').write_text(template.replace('<script src="app.js">','<script src="theme.js"></script><script src="app.js">').replace('</body>', '<script src="checks.js"></script></body>'),encoding='utf8')
+        (out / 'check.html').write_text(template.replace('<script src="grammar.js">','<script src="murphy.js"></script><script src="grammar.js">').replace('<script src="app.js">','<script src="theme.js"></script><script src="app.js">').replace('</body>', '<script src="checks.js"></script></body>'),encoding='utf8')
         path = out / 'layout.html'
         path.write_text(runner.replace('STATES', json.dumps(subset)).replace('WIDTH',str(width)).replace('HEIGHT',str(height)),encoding='utf8')
         args=[browser,*sys.argv[1:],'--headless=new','--disable-breakpad','--disable-crash-reporter','--disable-gpu','--disable-background-networking','--no-first-run',

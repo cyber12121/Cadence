@@ -16,7 +16,8 @@ final class Take {
     private volatile boolean end,paused,failed,expired;
     private volatile int frames,voice,longGaps,peak;
     private Thread worker;
-    private AudioRecord mic;
+    private final Object micLock=new Object();
+    private volatile AudioRecord mic;
     Take(File f,int seconds){ file=f; limit=Math.max(10,Math.min(seconds,1800))*20; }
     static byte[] header(int size){
         ByteBuffer b=ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
@@ -30,11 +31,13 @@ final class Take {
         int min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
         if(min<=0||file.getParentFile().getUsableSpace()<(long)limit*BLOCK*2+5_000_000)
             throw new IOException("Check free space or microphone availability.");
+        AudioRecord created=null;
         try{
-            mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,16000));
-            mic.startRecording();
-            if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING) throw new IOException("Microphone busy.");
-        }catch(Exception e){ if(mic!=null)mic.release();throw e; }
+            created=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,16000));
+            created.startRecording();
+            if(created.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING) throw new IOException("Microphone busy.");
+            synchronized(micLock){mic=created;}
+        }catch(Exception e){ if(created!=null)created.release();throw e; }
         worker=new Thread(this::capture,"cadence-capture");
         worker.start();
     }
@@ -46,8 +49,11 @@ final class Take {
             double noise=110;
             while(!end && frames<limit){
                 if(paused){SystemClock.sleep(35);continue;}
+                AudioRecord active;
+                synchronized(micLock){active=mic;}
+                if(active==null||paused||end)continue;
                 int size;
-                try{size=mic.read(samples,0,BLOCK,AudioRecord.READ_BLOCKING);}
+                try{size=active.read(samples,0,BLOCK,AudioRecord.READ_BLOCKING);}
                 catch(Exception e){if(paused||end)continue;throw e;}
                 if(paused||end)continue;
                 if(size<0)throw new IOException();
@@ -71,14 +77,37 @@ final class Take {
             out.seek(0);out.write(header(frames*BLOCK*2));
         }catch(Exception e){failed=true;}
         finally{
-            try{mic.stop();}catch(Exception ignored){}
-            mic.release(); expired=true;
+            synchronized(micLock){
+                expired=true;
+                if(mic!=null){
+                    try{mic.stop();}catch(Exception ignored){}
+                    try{mic.release();}catch(Exception ignored){}
+                    mic=null;
+                }
+            }
         }
     }
-    synchronized void pause(){ if(!paused&&!end&&!expired){paused=true;peak=0;try{mic.stop();}catch(Exception ignored){}} }
-    synchronized void resume(){ if(paused&&!end&&!expired){try{mic.startRecording();paused=false;}catch(Exception e){failed=true;end=true;}} }
+    synchronized void pause(){
+        if(!paused&&!end&&!expired){
+            paused=true;peak=0;
+            synchronized(micLock){
+                if(mic!=null&&!expired)try{mic.stop();}catch(Exception ignored){}
+            }
+        }
+    }
+    synchronized void resume(){
+        if(paused&&!end&&!expired){
+            synchronized(micLock){
+                if(mic==null||expired){failed=true;end=true;return;}
+                try{mic.startRecording();paused=false;}catch(Exception e){failed=true;end=true;}
+            }
+        }
+    }
     synchronized void finish(){
         end=true;
+        synchronized(micLock){
+            if(mic!=null&&!expired)try{mic.stop();}catch(Exception ignored){}
+        }
         if(worker!=null)try{worker.join(1200);}catch(InterruptedException e){Thread.currentThread().interrupt();}
     }
     JSONObject stats(){

@@ -20,7 +20,7 @@ final class Archive {
         byte[] block=new byte[16384];
         int n;
         while((n=in.read(block))!=-1){
-            if(n+out.size()>limit)throw new IOException("Backup too large");
+            if(n>limit-out.size())throw new IOException("Backup too large");
             out.write(block,0,n);
         }
         return out.toByteArray();
@@ -42,29 +42,39 @@ final class Archive {
         OutputStream bounded=new FilterOutputStream(target){
             int left=LIMIT;
             @Override public void write(int b)throws IOException{
-                if(--left<0)throw new IOException();
+                if(--left<0)throw new IOException("Backup size limit");
                 out.write(b);
             }
             @Override public void write(byte[] b,int start,int n)throws IOException{
-                if((left-=n)<0)throw new IOException();
+                if((left-=n)<0)throw new IOException("Backup size limit");
                 out.write(b,start,n);
             }
         };
         try(Writer writer=new OutputStreamWriter(bounded,StandardCharsets.UTF_8)){source.write(writer);}
         if(password==null)return buffer.toByteArray();
+        byte[] zipped=buffer.toByteArray();
+        buffer=null;
         byte[] salt=new byte[16],iv=new byte[12];
         SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(iv);
-        ByteArrayOutputStream out=new ByteArrayOutputStream();
-        out.write(HEADER);out.write(salt);out.write(iv);
-        out.write(cipher(Cipher.ENCRYPT_MODE,password,salt,iv).doFinal(buffer.toByteArray()));
-        return out.toByteArray();
+        Cipher c=cipher(Cipher.ENCRYPT_MODE,password,salt,iv);
+        int prefix=HEADER.length+salt.length+iv.length;
+        int outLen=c.getOutputSize(zipped.length);
+        byte[] result=new byte[prefix+outLen];
+        System.arraycopy(HEADER,0,result,0,HEADER.length);
+        System.arraycopy(salt,0,result,HEADER.length,salt.length);
+        System.arraycopy(iv,0,result,HEADER.length+salt.length,iv.length);
+        int written=c.doFinal(zipped,0,zipped.length,result,prefix);
+        zipped=null;
+        return written==outLen?result:Arrays.copyOf(result,prefix+written);
     }
     static String open(byte[] data,char[] password)throws Exception{
         if(!encrypted(data)||data.length<52)throw new IOException();
         Cipher c=cipher(Cipher.DECRYPT_MODE,password,Arrays.copyOfRange(data,8,24),Arrays.copyOfRange(data,24,36));
         byte[] zipped=c.doFinal(data,36,data.length-36);
+        byte[] raw;
         try(GZIPInputStream in=new GZIPInputStream(new ByteArrayInputStream(zipped))){
-            return new String(read(in,LIMIT),StandardCharsets.UTF_8);
-        }
+            raw=read(in,LIMIT);
+        }finally{zipped=null;}
+        return new String(raw,StandardCharsets.UTF_8);
     }
 }

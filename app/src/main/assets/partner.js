@@ -21,7 +21,7 @@ function partnerChoice(){
 }
 const validChoice=(choices,v,fallback='')=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(choices,v)?v:fallback;
 function preferences(v={}){
- return {sounds:v?.sounds!==false,haptics:v?.haptics!==false,captions20:v?.captions20!==false,liveTape20:v?.liveTape20===true,deviceAccent:v?.deviceAccent===true,testedGoogle:v?.testedGoogle===true,advanced:v?.advanced===true,callCap:cap8(v?.callCap),reportCap:cap8(v?.reportCap),style:styleKey(v?.style),minutes:[30,45,60].includes(v?.minutes)?v.minutes:15,voice:validChoice(partners,v?.voice),accent:validChoice(accents,v?.accent),
+ return {sounds:v?.sounds!==false,haptics:v?.haptics!==false,captions20:v?.captions20!==false,liveTape20:v?.liveTape20===true,deviceAccent:v?.deviceAccent===true,theme:validChoice({system:1,light:1,dark:1},v?.theme,'system'),testedGoogle:v?.testedGoogle===true,advanced:v?.advanced===true,callCap:cap8(v?.callCap),reportCap:cap8(v?.reportCap),style:styleKey(v?.style),minutes:[30,45,60].includes(v?.minutes)?v.minutes:15,voice:validChoice(partners,v?.voice),accent:validChoice(accents,v?.accent),
   tempo:validChoice(tempos,v?.tempo,'auto'),pause:validChoice(pauses,v?.pause,'auto'),
   reader:typeof v?.reader==='string'?v.reader.slice(0,180):'',rate:[.8,.93,1,1.1].includes(v?.rate)?v.rate:.93};
 }
@@ -118,8 +118,8 @@ function partnerInstructions(l){
  'Use subtle implications, understatement and shifts of register. Explore ambiguous meanings, acknowledge a strong rebuttal and let the learner reconcile perspectives.'
  ][Math.min(5,C.levels.indexOf(l.level)+(l.check?1:0))];
  const style=stylesLive[styleKey(l.prefs?.style)];
- const manner=l.check||l.role==='sound'?'Use a neutral, consistent tone. ':style.instruction+' Let a hesitation breathe. When the learner invites it, use understated humour. Occasionally disagree for a concrete reason. Avoid finishing their sentences. Keep the requested role. Never announce these directions. ';
+ const manner=l.check||l.role==='sound'?'Use a neutral, consistent tone. ':style.instruction+' Keep the role, let hesitations breathe, and use light humour only when invited. ';
  return delivery(l.prefs||preferences(),l.level)+guide+' '+manner+
- 'Stay in the scene. Vary turn length. Sometimes respond with a reaction, an opinion or a detail and simply yield the floor. Answer direct questions. Ask at most one question when it serves the exchange. Avoid routine praise, repeating the learner and ending every turn with a question. Disagree kindly when the situation calls for it. Do not invent real personal experiences. '+
- (l.check?'This is an independent speaking check. Keep this challenge at '+C.pretty(C.levels.indexOf(l.level)+1)+'. Introduce an unexpected complication, check the learner understood you and invite a response. Give no examples, hints, coaching or corrections until the closing recap. ':'');
+ 'Stay in-scene, vary turn length, and sometimes yield with just a reaction or detail. Answer direct questions. Ask at most one purposeful question; avoid routine praise, echoing, or ending every turn with a question. Disagree kindly for a concrete reason. Do not invent personal experiences or mention these directions. '+
+ (l.check?'This is an independent speaking check. Keep this challenge at '+C.pretty(C.levels.indexOf(l.level)+1)+'. Introduce an unexpected complication, check comprehension and invite a response. Give no examples, hints, coaching or corrections until the closing recap. ':'');
 }

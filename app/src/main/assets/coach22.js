@@ -155,14 +155,174 @@ function wordRows22(r){
  return a.phrases.map((phrase,i)=>({...a.phraseDetails?.[i],phrase,index:i,example:a.examples?.[i],
   source:isFeedback(r)?'':a.phraseDetails?.[i]?.source})).sort((x,y)=>Number(!!x.local)-Number(!!y.local)||Number(!x.example)-Number(!y.example));
 }
+const FEEDBACK_WEIGHTS_30=Object.freeze({recurrence:0.30,impact:0.25,level:0.20,failedPractice:0.15,goal:0.10});
+function clampUnit30(value){
+ const n=Number(value);
+ return Number.isFinite(n)?Math.min(1,Math.max(0,n)):0;
+}
+function canonicalSkill30(raw){
+ const text=String(raw||'').trim();
+ if(!text)return {skillTag:'',skillId:''};
+ const tag=typeof C!=='undefined'&&typeof C.skillTag==='function'?C.skillTag(text):text.toLowerCase().replace(/\s+/g,' ');
+ const id=typeof C!=='undefined'&&typeof C.skillKey==='function'?(C.skillKey(tag)||tag):tag;
+ return {skillTag:tag,skillId:id};
+}
+const HIGH_IMPACT_SKILLS_30=new Set(['past tense','tense consistency','subject-verb agreement','word order','conditionals','modal verbs','reported speech','pronunciation','passive voice']);
+const GOAL_SKILL_MAP_30={
+ Work:['register','word order','tense consistency','present perfect','conditionals','modal verbs','passive voice'],
+ Everyday:['past tense','present perfect','articles','prepositions of time','prepositions of place','phrasal verbs'],
+ Travel:['past tense','modal verbs','prepositions of place','prepositions of time','articles'],
+ Exam:['tense consistency','conditionals','relative clauses','passive voice','reported speech','comparatives','superlatives','word order'],
+ Study:['tense consistency','passive voice','relative clauses','reported speech','articles','quantifiers']
+};
+function lookupCount30(map,skillTag,skillId){
+ if(!map)return 0;
+ if(map instanceof Map)return Number(map.get(skillId)||map.get(skillTag)||0)||0;
+ if(typeof map==='object')return Number(map[skillId]||map[skillTag]||0)||0;
+ return 0;
+}
+function hasFailedSkill30(failed,skillTag,skillId,label){
+ if(!failed)return false;
+ if(failed instanceof Set)return failed.has(skillId)||failed.has(skillTag)||(label?failed.has(label):false);
+ if(failed instanceof Map)return Boolean(failed.get(skillId)||failed.get(skillTag)||(label&&failed.get(label)));
+ if(Array.isArray(failed))return failed.some(x=>{const k=canonicalSkill30(x);return k.skillId===skillId||k.skillTag===skillTag;});
+ if(typeof failed==='object')return Boolean(failed[skillId]||failed[skillTag]||(label&&failed[label]));
+ return false;
+}
+function levelRelevance30(itemLevel,targetLevel){
+ const levels=typeof C!=='undefined'&&Array.isArray(C.levels)?C.levels:['A1','A2','B1','B2','C1','C2'];
+ const ti=levels.indexOf(targetLevel);
+ const ii=levels.indexOf(itemLevel);
+ if(ti<0||ii<0)return 0.7;
+ const diff=ii-ti;
+ if(diff===0||diff===1)return 1;
+ if(diff===-1)return 0.75;
+ return 0.5;
+}
+// Pure, deterministic ranking using exact Wave 1 weights (30/25/20/15/10).
+function rankFeedbackItems(items,ctx={}){
+ if(!Array.isArray(items)||!items.length)return [];
+ const targetLevel=ctx?.level||(typeof state!=='undefined'?state.level:'B1');
+ const goal=String(ctx?.goal||(typeof state!=='undefined'?state.goal:'')||'').trim();
+ const goalSkills=new Set(Array.isArray(ctx?.goalSkills)?ctx.goalSkills.map(s=>canonicalSkill30(s).skillTag):(GOAL_SKILL_MAP_30[goal]||[]));
+ const scored=items.map((item,origIndex)=>{
+  const src=item?.c||item||{};
+  const optional=Boolean(item?.optional??(typeof C!=='undefined'&&typeof C.optionalWording==='function'?C.optionalWording(src):false));
+  const rawTag=item?.tag||src.tag||item?.skill||src.skill||item?.category||src.category||'';
+  const {skillTag,skillId}=canonicalSkill30(rawTag);
+  const label=String(item?.label||src.better||src.phrase||src.word||rawTag||skillId||'').toLowerCase().trim();
+  const explicitRec=item?.recurrence;
+  const count=Number(item?.count??item?.seenCount??lookupCount30(ctx?.recurrenceMap,skillTag,skillId))||0;
+  const recurrence=clampUnit30(Number.isFinite(Number(explicitRec))?explicitRec:(optional?0:Math.min(1,count/3)));
+  const explicitImp=item?.impact;
+  const defaultImp=optional?0.3:(HIGH_IMPACT_SKILLS_30.has(skillTag)||HIGH_IMPACT_SKILLS_30.has(skillId)?0.85:(item?.coach==='pronunciation'?0.75:0.65));
+  const impact=clampUnit30(Number.isFinite(Number(explicitImp))?explicitImp:defaultImp);
+  const explicitLvl=item?.levelRelevance;
+  const level=clampUnit30(Number.isFinite(Number(explicitLvl))?explicitLvl:levelRelevance30(item?.level||src.level,targetLevel));
+  const explicitFail=item?.failedPractice;
+  const hasFail=(Number(item?.lapses)>0)||Boolean(item?.unsuccessful)||hasFailedSkill30(ctx?.failedSkills,skillTag,skillId,label);
+  const failedPractice=clampUnit30(Number.isFinite(Number(explicitFail))?explicitFail:(hasFail?1:0));
+  const explicitGoal=item?.goalRelevance;
+  const goalMatch=Boolean(skillTag&&goalSkills.has(skillTag))||Boolean(skillId&&goalSkills.has(skillId))||Boolean(goal&&String(item?.goal||src.goal||'').toLowerCase()===goal.toLowerCase());
+  const goalScore=clampUnit30(Number.isFinite(Number(explicitGoal))?explicitGoal:(goalMatch?1:0.25));
+  const rawScore=FEEDBACK_WEIGHTS_30.recurrence*recurrence+
+   FEEDBACK_WEIGHTS_30.impact*impact+
+   FEEDBACK_WEIGHTS_30.level*level+
+   FEEDBACK_WEIGHTS_30.failedPractice*failedPractice+
+   FEEDBACK_WEIGHTS_30.goal*goalScore;
+  const rankScore=Math.round(rawScore*1e6)/1e6;
+  return {...item,skillId:skillId||label,_origIndex:origIndex,rankScore,
+   rankBreakdown:{recurrence,impact,level,failedPractice,goal:goalScore}};
+ });
+ return scored.sort((a,b)=>
+  (b.rankScore-a.rankScore)||
+  (Number(!!a.optional)-Number(!!b.optional))||
+  (b.rankBreakdown.impact-a.rankBreakdown.impact)||
+  (b.rankBreakdown.recurrence-a.rankBreakdown.recurrence)||
+  (a.skillId<b.skillId?-1:a.skillId>b.skillId?1:0)||
+  (a._origIndex-b._origIndex)
+ ).map(({_origIndex,...rest})=>rest);
+}
+// Non-destructive view helper merging overlapping observations across the 4 logical coaches.
+function dedupeCoachObservations(report){
+ const ai=report?.ai||{};
+ const normText=v=>{
+  const s=String(v||'');
+  if(typeof phraseText==='function')return phraseText(s);
+  if(typeof normalPhrase==='function')return normalPhrase(s);
+  return s.toLowerCase().replace(/[^a-z0-9']+/g,' ').trim();
+ };
+ const byCoach={pronunciation:[],conversation:[],language:[],tutor:[]};
+ const noteList=typeof C!=='undefined'&&typeof C.notes==='function'?C.notes(report||{}):(Array.isArray(report?.note)?report.note:[]);
+ for(const n of noteList.slice(0,3)){
+  if(!n||!(n.target||n.observation))continue;
+  byCoach.pronunciation.push({coach:'pronunciation',tag:'Pronunciation',quote:n.target||'',label:n.target||'Pronunciation',summary:n.observation||n.practice||'',raw:n});
+ }
+ for(const t of (Array.isArray(ai.targets)?ai.targets:[]).slice(0,3)){
+  if(!t||!(t.word||t.observed))continue;
+  byCoach.pronunciation.push({coach:'pronunciation',tag:'Pronunciation',quote:t.word||'',label:t.word||'Pronunciation',summary:t.observed||t.drill||'',raw:t});
+ }
+ if(ai.usage&&typeof ai.usage==='object'){
+  for(const [k,u] of Object.entries(ai.usage)){
+   if(!u||!(u.level||u.quote))continue;
+   byCoach.conversation.push({coach:'conversation',tag:k,quote:u.quote||'',label:k,summary:u.level?k+' · '+u.level:k,raw:u});
+  }
+ }
+ if(ai.nextPractice&&(ai.nextPractice.skill||ai.nextPractice.quote||ai.nextPractice.reason)){
+  byCoach.conversation.push({coach:'conversation',tag:ai.nextPractice.skill||'',quote:ai.nextPractice.quote||'',label:ai.nextPractice.skill||'Next practice',summary:ai.nextPractice.reason||ai.nextPractice.quote||'',raw:ai.nextPractice});
+ }
+ if(ai.follow)byCoach.conversation.push({coach:'conversation',tag:'interaction',quote:'',label:'Follow-up',summary:ai.follow,raw:ai.follow});
+ for(const c of (Array.isArray(ai.corrections)?ai.corrections:[])){
+  if(!c||!(c.said||c.better))continue;
+  byCoach.language.push({coach:'language',tag:c.tag||'',quote:c.said||c.better||'',label:c.better||c.said||c.tag,summary:c.why||((c.said||'')+' → '+(c.better||'')),raw:c});
+ }
+ for(const u of (Array.isArray(ai.grammarUse)?ai.grammarUse:[])){
+  if(!u||!(u.key||u.quote))continue;
+  byCoach.language.push({coach:'language',tag:u.key||'',quote:u.quote||'',label:u.key||'Grammar',summary:u.quote||'',raw:u});
+ }
+ for(const w of (Array.isArray(ai.wordUse)?ai.wordUse:[])){
+  if(!w||!(w.phrase||w.quote))continue;
+  byCoach.language.push({coach:'language',tag:'vocabulary',quote:w.phrase||w.quote||'',label:w.phrase||w.quote,summary:w.why||w.verdict||'',raw:w});
+ }
+ if(ai.focus)byCoach.tutor.push({coach:'tutor',tag:ai.grammar||'',quote:ai.original||'',label:'Focus',summary:ai.focus,raw:ai.focus});
+ if(ai.strength)byCoach.tutor.push({coach:'tutor',tag:'',quote:'',label:'Strength',summary:ai.strength,raw:ai.strength});
+ if(ai.drill)byCoach.tutor.push({coach:'tutor',tag:ai.grammar||'',quote:'',label:'Drill',summary:ai.drill,raw:ai.drill});
+ const merged=[],byKey=new Map(),byQuote=new Map(),bySkill=new Map();
+ let mergedCount=0;
+ const all=[...byCoach.language,...byCoach.pronunciation,...byCoach.conversation,...byCoach.tutor];
+ for(const entry of all){
+  const {skillTag,skillId}=canonicalSkill30(entry.tag);
+  const quoteKey=normText(entry.quote);
+  const useSkill=skillId&&!['pronunciation','vocabulary'].includes(skillId);
+  const existing=(quoteKey&&byQuote.get(quoteKey))||(useSkill&&bySkill.get(skillId))||null;
+  if(existing){
+   mergedCount++;
+   if(!existing.coaches.includes(entry.coach))existing.coaches.push(entry.coach);
+   existing.items.push(entry);
+   if(!existing.quote&&entry.quote)existing.quote=entry.quote;
+   if(!existing.skillId&&skillId){existing.skillId=skillId;existing.skillTag=skillTag;}
+   if(quoteKey&&!byQuote.has(quoteKey))byQuote.set(quoteKey,existing);
+   if(useSkill&&!bySkill.has(skillId))bySkill.set(skillId,existing);
+   continue;
+  }
+  const key=quoteKey||(useSkill?'skill:'+skillId:entry.coach+':'+normText(entry.label+':'+entry.summary).slice(0,48));
+  const record={key,skillId:skillId||'',skillTag:skillTag||'',quote:entry.quote,label:entry.label,summary:entry.summary,coaches:[entry.coach],items:[entry]};
+  merged.push(record);
+  byKey.set(key,record);
+  if(quoteKey)byQuote.set(quoteKey,record);
+  if(useSkill)bySkill.set(skillId,record);
+ }
+ return {observations:merged,mergedCount,byCoach};
+}
 function vocabulary22(r){
  const rows=wordRows22(r);
  const retry=!isFeedback(r)&&!isDraft()&&!r.flagged&&speech20(r)&&
    rows.filter(w=>!w.local&&w.example).length<3&&(rows.length<8||rows.some(w=>!w.example||w.local));
  if(!rows.length&&!retry)return '';
- return section('Vocabulary')+box((rows.length?'<small>Optional expressions for this situation</small>':'')+
-  rows.slice(0,3).map(w=>phraseRow22(w,w.index)).join('')+
-  (rows.length?'<div id="studyPhrases">'+btn('bank22',rows.length>3?'Vocabulary bank · '+(rows.length-3)+' more':'Vocabulary bank','link','book')+'</div>':'<p>The coach returned no vocabulary for this take.</p>')+
+ const top=rows.slice(0,3);
+ return section('Vocabulary')+box((top.length?'<small>Optional expressions for this situation</small>':'')+
+  (top.length?phraseRow22(top[0],top[0].index)+(top.length>1?'<details class="voiceMore"><summary>More vocabulary · '+(top.length-1)+'</summary>'+top.slice(1).map(w=>phraseRow22(w,w.index)).join('')+'</details>':''):'<p>The coach returned no vocabulary for this take.</p>')+
+  (rows.length?'<div id="studyPhrases">'+btn('bank22',rows.length>3?'Vocabulary bank · '+(rows.length-3)+' more':'Vocabulary bank','link','book')+'</div>':'')+
   (retry?btn('findWords22','Ask for vocabulary','link','refresh'):''));
 }
 // Guided takes use the existing parent, text and heading fields. Never count them as independent recall.
@@ -235,7 +395,8 @@ function askWords22(){
  wordJob22={id:item.id,provider,model,text};
  sheet('Find vocabulary', '<b class="modelId">'+esc(providerName(provider)+' · '+model)+'</b>'+
   '<p>Send the learner text below for vocabulary only. This uses one request and may cost money. Your scores and corrections stay unchanged.</p>'+
-  '<details><summary>See the exact text</summary><p class="transcript">'+esc(text)+'</p></details>',
+  '<details><summary>See the exact text</summary><p class="transcript">'+esc(text)+'</p></details>'+
+  (D.vocabInstruction?'<details class="preview"><summary>See the coaching prompt</summary><p class="transcript">'+esc(D.vocabInstruction())+'</p></details>':''),
   btn('sendWords22','Send to '+providerName(provider),'btn')+btn('dismiss','Cancel','link'));
 }
 function sendWords22(){
@@ -268,7 +429,7 @@ function receiveWords22(v){
 
 
 function progressSince22(r){
- if(r.edited||r.flagged||r.incomplete||r.usedHint||r.parent||r.mode==='shadow'||isFeedback(r)||r.time<=state.journal.since)return '';
+ if(typed28(r)||r.edited||r.flagged||r.incomplete||r.usedHint||r.parent||r.mode==='shadow'||isFeedback(r)||r.time<=state.journal.since)return '';
  const history=learningState().log.filter(p=>p.time<r.time&&!p.edited&&!p.incomplete&&!p.parent&&!p.usedHint&&!isFeedback(p)&&p.mode!=='shadow');
  const prior=history.filter(p=>p.mode===r.mode);
  const rows=[],pace=r.speech?.pace;
@@ -293,7 +454,7 @@ function progressSince22(r){
   for(const c of earlier.ai.corrections)if(!C.optionalWording(c))seen.add(C.skillTag(c.tag||c.better));
  }
  const saved=new Set(state.journal.reviews.filter(g=>g.stage>0&&g.day<C.dayNo(r.time)).map(g=>g.key));
- const recalled=prior.flatMap(p=>(p.ai?.phrases||[]).filter((word,i)=>saved.has(p.id+':'+i)&&r.spoken?.includes(normalPhrase(word))&&has(word)))[0];
+ const recalled=prior.flatMap(p=>(p.ai?.phrases||[]).filter((word,i)=>saved.has(p.id+':'+i)&&r.spoken?.some(x=>normalPhrase(x)===normalPhrase(word))&&has(word)))[0];
  if(recalled)rows.push('<p>Previously reviewed and used here · “'+esc(recalled)+'”</p>');
  return rows.length?section('Progress since last time')+box(rows.join('')):'';
 }
@@ -341,13 +502,14 @@ function receiveAudio22(v){
   item={...item,ai:{...ai,usable:false}};
   render();return;
  }
- const model=typeof v._model==='string'&&v._model?v._model:state.model;
+ const model=typeof v._model==='string'&&v._model?v._model:audioCoachModel();
  const live=isLive20(item);
  // Use the same evidence rules at capture time and after restoring a Live review.
  if(live&&ai.usable)ai=normaliseReview({...item,audioReview23:true},{...v,rubric:C.rubric});
  const copy={...item,ai,reportModel:model,provider:validProvider(v._provider)?v._provider:undefined,
   reportedModel:typeof v._reported==='string'&&v._reported!==model?v._reported.slice(0,180):undefined};
  if(ai.usable){
+  applyAudioReviewMeta(copy);
   copy.textReview20=false;
   if(live)copy.audioReview23=true;
   if(!ai.shadow){
@@ -366,7 +528,7 @@ function receiveAudio22(v){
 }
 function shadowReport22(r,can,facts,compare,source,actions,saving){
  const a=r.ai;
- const targets=(a.targets||[]).length?section('Focus sounds and stress')+a.targets.map((t,i)=>
+ const targets=(a.targets||[]).length?section('Focus sounds and stress')+a.targets.slice(0,3).map((t,i)=>
   box('<div class="row"><b>'+esc(t.word||'Target '+(i+1))+'</b>'+(t.target_sound_or_stress?pil(t.target_sound_or_stress):'')+'</div>'+
    (t.observed?'<p><small>Heard · </small>'+esc(t.observed)+'</p>':'')+
    (t.drill?'<p><small>Drill · </small>'+esc(t.drill)+'</p>':'')+
@@ -394,8 +556,8 @@ function shadowReport22(r,can,facts,compare,source,actions,saving){
 function report22(r,previous){
  const a=r.ai,live=isLive20(r),can=canPlay(r),gram=!!a?.grammarOnly;
  const stats=live?null:C.stats(a,r.seconds);
- const source=(live?'<small class="modelId">Google Live · '+esc(r.voiceModel||'Model not recorded')+'</small>':'')+
-  '<small class="modelId">'+esc(validProvider(r.provider)?providerName(r.provider):(live||r.textReview20?'Provider not recorded':'OpenRouter'))+' · '+esc(r.reportModel||'Model not recorded')+
+ const source=promptDetails(r)+(live?'<small class="modelId">Google Live · '+esc(r.voiceModel||'Model not recorded')+'</small>':'')+
+  '<small class="modelId">'+esc(validProvider(r.provider)||r.provider==='free'?providerName(r.provider):(live||r.textReview20?'Provider not recorded':'Legacy provider'))+' · '+esc(r.reportModel||'Model not recorded')+
   (r.audioReview23?' · Audio + Q&amp;A review':(live||r.textReview20?' · Based on captions':' · Audio review'))+'</small>'+
   (r.reportedModel?'<small class="modelId">Provider returned · '+esc(r.reportedModel)+'</small>':'')+sourceNotes(r);
  const check=live?(r.mock?mockResult(r):checkResult(r)):r.mode==='monthly'?monthlyResult(r):attemptGrade(r);
@@ -432,7 +594,7 @@ function report22(r,previous){
   more22('analysis22',gram?'Detailed grammar feedback':'Detailed feedback',coachingFeedback(r,previous,true)+
    (!live&&!['placement','check','monthly'].includes(r.mode)?check:'')+episodeReport10(r)+nextStep(r))+
   (reEval?more22('reviewAgain','Re-evaluate session',
-   (allowAudio?'<p>Re-check your recording audio'+(live?' with your Q&amp;A (all 6 skills)':' (all skills)')+' or compare a text-only second opinion.</p>'+btn('sendGoogleAudio',live?'Check all 6 skills with audio + Q&amp;A':'Re-check audio with Gemini','btn alt','sound'):'<p>Compare a temporary second opinion. Your saved report and grades stay unchanged.</p>')+
+   (allowAudio?'<p>Re-check your recording audio'+(live?' with your Q&amp;A (all 6 skills)':' (all skills)')+' or compare a text-only second opinion.</p>'+btn('sendGoogleAudio',live?'Check all 6 skills with audio + Q&amp;A':'Re-check audio with Gemini','btn alt','sound'):'<p>Compare a second opinion against your saved report. Choose Keep original report or confirm Replace report.</p>')+
    (speech20(r)?reportControls():'')):'')+
   more22('facts22','Progress and model details',facts+(gram?'':fluencyCard(r))+compare+source)+
   (saving?'':more22('options22','More actions',actions));
@@ -460,8 +622,12 @@ document.addEventListener('input',e=>{
  }
 });
 function action22(a,v){
- if(a==='dismiss'||a==='back'||a==='cancel')wordJob22=null;
+ if(a==='dismiss'||a==='back'||a==='cancel'){wordJob22=null;pendingReview22=null;}
  switch(a){
+  case 'dismissUnhelpful22':dismissCorrection(+v,'unhelpful');break;
+  case 'keepOriginalReview22':pendingReview22=null;hide();toast('Original report kept.');break;
+  case 'replaceReportConfirm22':confirmReplaceReport22();break;
+  case 'replaceReport22':replaceReport22();break;
   case 'bank22':bankView22='all';bankQuery22='';bankCount22=15;bank22();break;
   case 'bankFilter22':bankView22=v;bankCount22=15;bank22();break;
   case 'bankMore22':bankCount22+=15;$('bankRows22').innerHTML=bankRows22();break;

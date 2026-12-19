@@ -103,7 +103,7 @@ function previewFeedback(){
   review('Rewrites',examples.map(k=>'<p><b>'+k.toUpperCase()+'</b> · '+esc(h[k])+'</p>'))+
   review('Practice ideas',Object.entries({Grammar:h.grammar,Drill:h.drill,Conversation:h.conversation}).filter(([,v])=>v).map(([label,x])=>'<p><b>'+label+'</b><br>'+esc(x)+'</p>'));
  const sounds=note?review('Pronunciation',C.notes({note}).map(n=>'<p><b>'+esc(n.target)+'</b><br>'+esc(n.observation)+'<br>'+esc(n.practice)+'</p>'))+
-  '<label class="topicCheck"><input type="checkbox" id="chatAudio">Gemini heard my voice. Include these notes.</label>':'';
+  '<label class="topicCheck"><input type="checkbox" id="chatAudio">Gemini heard my voice. Include these notes.</label>':'<small>No audio evidence attached. Pronunciation, speech rate and fluency scores are excluded.</small>';
  sheet('Preview feedback','<div class="row"><b>'+esc(prompt)+'</b>'+btn('editFeedback','Edit','link')+'</div>'+
   '<details class="preview"'+(!h.focus&&!count?' open':'')+'><summary>Original feedback</summary><p class="transcript">'+esc(text)+'</p></details>'+
   '<label>Practice focus<textarea id="chatFocus" rows="2" maxlength="300" placeholder="e.g. Use the past tense consistently">'+esc(h.focus)+'</textarea></label>'+
@@ -143,9 +143,10 @@ function restoreFeedback(r){
 }
 function importedReport(r){
  const current=r.ai&&r.time>state.journal.since;
+ const hasVoice=r.includeVoice===true&&!!r.note;
  return header('Gemini feedback',btn('progress','Done','link'))+
   eyebrow('Imported · '+fmt(r.time))+'<h1 class="sessionTitle">'+esc(r.prompt)+'</h1>'+
-  '<small>'+(current?'Used for practice':'Saved in Progress')+' · No speaking time or level score</small>'+
+  '<small>'+(current?'Used for practice':'Saved in Progress')+' · No speaking time, speech rate, fluency or level score'+(hasVoice?'':' · Text only (no pronunciation claims)')+'</small>'+
   (r.ai?coachingFeedback(r)+'<details><summary>Original feedback</summary><p class="transcript">'+esc(r.text)+'</p></details>':
    box('<p class="transcript">'+esc(r.text)+'</p>'))+
   btn('remove','Delete feedback','link negative');

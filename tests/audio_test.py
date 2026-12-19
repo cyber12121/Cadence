@@ -1,8 +1,17 @@
 """Host JVM test of the production capture loop with deterministic synthetic input."""
 from pathlib import Path
-import tempfile, subprocess, os, wave
+import tempfile, subprocess, os, shutil, wave
 src=Path(__file__).resolve().parent.parent
-jdk=Path(os.environ['JAVA_HOME'])/'bin'
+java_home=os.environ.get('JAVA_HOME')
+if java_home:
+    jdk=Path(java_home)/'bin'
+else:
+    javac=shutil.which('javac')
+    if not javac:
+        raise RuntimeError('JAVA_HOME is not set and javac was not found on PATH.')
+    resolved=Path(javac).resolve()
+    jdk_bin=resolved.parent.parent/'bin'
+    jdk=jdk_bin if (jdk_bin/resolved.name).exists() else resolved.parent
 suffix='.exe' if os.name=='nt' else ''
 spec={
 'android/media/AudioRecord.java':'''

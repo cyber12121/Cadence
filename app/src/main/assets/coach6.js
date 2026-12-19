@@ -212,7 +212,7 @@ function weekAction(action){
  const text=JSON.stringify(data,null,2);
  if(action==='weekPreview'){
   weekConsent={text,model,provider};
-  sheet('Ask for a weekly plan?','<p>Send the weekly comparison and 90-day practice summary below to '+esc(providerName(provider))+' and its model provider. This uses quota and may incur charges. No recordings, transcripts or personal goals are included.</p><small class="modelId">'+esc(model)+'</small><details><summary>See exact summary</summary><p class="transcript">'+esc(text)+'</p></details><small>Keep one snapshot for seven days. A suggested practice method may change your drill. Marks and review dates stay local.</small>',
+  sheet('Ask for a weekly plan?','<p>Send the weekly comparison and 90-day practice summary below to '+esc(providerName(provider))+' and its model provider. This uses quota and may incur charges. No recordings, transcripts or personal goals are included.</p><small class="modelId">'+esc(model)+'</small><details><summary>See exact summary</summary><p class="transcript">'+esc(text)+'</p></details>'+(D.weeklyInstruction?'<details class="preview"><summary>See the coaching prompt</summary><p class="transcript">'+esc(D.weeklyInstruction())+'</p></details>':'')+'<small>Keep one snapshot for seven days. A suggested practice method may change your drill. Marks and review dates stay local.</small>',
    btn('weekSend','Send summary','btn')+btn('dismiss','Cancel','link'));
  }else if(weekConsent?.text===text&&weekConsent.provider===provider&&weekConsent.model===model){
   weekConsent=null;requested='week';showBusy('Preparing your weekly plan');

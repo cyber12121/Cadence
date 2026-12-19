@@ -1,9 +1,18 @@
 """Exercise the production checkpoint cipher on the host without an Android key."""
-import os, subprocess, tempfile
+import os, shutil, subprocess, tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-jdk = Path(os.environ['JAVA_HOME']) / 'bin'
+java_home = os.environ.get('JAVA_HOME')
+if java_home:
+    jdk = Path(java_home) / 'bin'
+else:
+    javac = shutil.which('javac')
+    if not javac:
+        raise RuntimeError('JAVA_HOME is not set and javac was not found on PATH.')
+    resolved = Path(javac).resolve()
+    jdk_bin = resolved.parent.parent / 'bin'
+    jdk = jdk_bin if (jdk_bin / resolved.name).exists() else resolved.parent
 java = root/'app/src/main/java/app/cadence/coach'
 with tempfile.TemporaryDirectory(dir=root/'build') as tmp:
     td=Path(tmp)

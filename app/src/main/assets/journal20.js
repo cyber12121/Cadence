@@ -55,14 +55,60 @@ function audioOptions20(){
  (D?.offlineEnglish?.()?option('captions20','On-device captions',device20()):'')+
  '<small>Live recordings contain your unmuted microphone only. Audio uses about 2 MB per minute. Choose an encrypted audio backup to include it. You can keep a single practice take from its review.</small>';
 }
+let scrubId20='',scrubPos20=0,scrubDur20=0,scrubTick20=null,scrubAt20=0,scrubDrag20=false;
+function stopScrub20(reset=true){
+ if(scrubTick20){clearInterval(scrubTick20);scrubTick20=null}
+ scrubAt20=0;scrubDrag20=false;
+ if(reset){scrubId20='';scrubPos20=0;scrubDur20=0}
+}
+function scrubText20(pos,dur){return clock(pos)+' of '+clock(dur)}
+function updateScrubUI20(pos,dur){
+ const clamped=Math.max(0,Math.min(dur||0,pos||0));
+ const el=$('scrub20');
+ if(el){
+  el.max=String(Math.max(1,dur||1));
+  el.value=String(Math.round(clamped));
+  el.setAttribute('aria-valuetext',scrubText20(clamped,dur));
+  const pct=dur>0?(clamped/dur)*100:0;
+  el.style?.setProperty?.('--scrub-pct',pct.toFixed(1)+'%');
+ }
+ const now=$('scrubNow20');
+ if(now)now.textContent=clock(clamped);
+}
+function startScrub20(id,dur){
+ if(scrubTick20)clearInterval(scrubTick20);
+ scrubId20=id;scrubDur20=dur;scrubAt20=Date.now();
+ scrubTick20=setInterval(()=>{
+  if(playing!==id||!$('scrub20')){stopScrub20(playing!==id);return}
+  const now=Date.now();
+  const elapsed=Math.max(0,(now-scrubAt20)/1000)*rate20;
+  scrubAt20=now;
+  if(!scrubDrag20){
+   scrubPos20=Math.min(scrubDur20,scrubPos20+elapsed);
+   updateScrubUI20(scrubPos20,scrubDur20);
+  }
+ },250);
+}
 function playback20(r){
  if(!canPlay(r))return '';
  const active=playing===r.id;
- return '<div class="tools playback">'+playBtn(r,'Play')+
+ const dur=Math.max(0,Math.round(Number(r.seconds)||0));
+ if(active){
+  if(scrubId20!==r.id){scrubId20=r.id;scrubPos20=0}
+  scrubDur20=dur;
+  startScrub20(r.id,dur);
+ }else if(scrubId20===r.id||playing!==scrubId20){
+  stopScrub20(true);
+ }
+ const pos=active?Math.max(0,Math.min(dur,scrubPos20)):0;
+ const pct=dur>0?(pos/dur)*100:0;
+ const scrubber=dur>0?'<div class="scrub20"><div class="scrubTimes" aria-hidden="true"><span id="scrubNow20">'+clock(pos)+'</span><span>'+clock(dur)+'</span></div>'+
+  '<input type="range" id="scrub20" data-id="'+esc(r.id)+'" min="0" max="'+dur+'" step="1" value="'+Math.round(pos)+'" aria-label="Playback position" aria-valuetext="'+esc(scrubText20(pos,dur))+'" style="--scrub-pct:'+pct.toFixed(1)+'%"></div>':'';
+ return scrubber+'<div class="tools playback">'+playBtn(r,'Play')+
  (active?btn('seek20','−10 s','soft','','-10000')+btn('seek20','+10 s','soft','','10000'):'')+
  (active?btn('speed20',rate20+'×','soft'):'')+
  (isLive20(r)?'':btn('retry','Try again','soft','refresh'))+
- btn('retain',r.keep?'Audio saved ✓':'Keep audio','soft')+'</div>'+
+ btn('retain',r.keep?'Audio saved':'Keep audio','soft',r.keep?'tick':'')+'</div>'+
  (!r.keep?'<small>Leaving this review deletes the audio. Your saved transcript stays.</small>':'');
 }
 function transcriptContent22(r,words){
@@ -192,7 +238,7 @@ function dayPayload20(){
 function previewDay20(){
  const provider=state.reportProvider,model=selectedModel(provider);
  if(!daySelection20.size)return toast('Select at least one transcript.');
- if(!hasKey(provider))return send(provider==='google'?'googleKey':provider==='nvidia'?'nvidiaKey':'key');
+ if(!hasKey(provider))return send(provider==='google'?'googleKey':'nvidiaKey');
  if(!model)return openModels(provider,false);
  let source;
  try{source=dayPayload20()}catch(e){return toast('Could not load every transcript. Try a smaller selection.')}
@@ -205,7 +251,6 @@ function previewDay20(){
  sheet('Review your day','<b class="modelId">'+esc(providerName(provider)+' · '+model)+'</b>'+
  (fallbacks.length?'<p>On failure, try in order</p>'+fallbacks.map(m=>'<small>'+esc(providerName(m.provider)+' · '+m.model)+'</small>').join(''):'')+
  '<p>'+view.ids.length+' selected · Learner text, topics and practice settings only. No audio or private memory notes. Provider terms and quotas apply.</p>'+
- (provider==='free'?'<p>OpenRouter may route text to another provider.</p>':'')+
  (count>1?'<p>Long day · '+count+' requests. Each part gets a separate review.</p>':'')+
  (reportFor20(day20)?'<small>A successful review replaces this date’s previous report.</small>':'')+
  '<details class="preview"><summary>See the exact text</summary><p class="transcript">'+esc(view.blocks.join('\n\n— Next request —\n\n'))+'</p></details>'+
@@ -341,10 +386,31 @@ function action20(a,v){
  case 'agreeCloud20':if(page==='setup'&&googleReady&&!target21(lesson.phone21)&&v===selectedModel('captions')){cloudChoice20={lesson,model:v};hide();render(false)}break;
  case 'liveTape20':if(savePreferences({liveTape20:!state.prefs.liveTape20}))render(false);break;
  case 'captions20':if(savePreferences({captions20:!device20()}))render(false);break;
- case 'speed20':rate20=({1:1.25,1.25:1.5,1.5:.75,.75:1})[rate20]||1;
+ case 'speed20':
+  if(playing&&scrubId20===playing&&scrubAt20){
+   scrubPos20=Math.min(scrubDur20,scrubPos20+Math.max(0,(Date.now()-scrubAt20)/1000)*rate20);
+   scrubAt20=Date.now();
+  }
+  rate20=({1:1.25,1.25:1.5,1.5:.75,.75:1})[rate20]||1;
   if(playing)send('speed20',{id:playing,speed:rate20});render(false);break;
- case 'seek20':if(playing)send('seek20',{id:playing,delta:+v});break;
- case 'jump20':if(canPlay(item))send('play',{id:item.id,position:+v*1000,speed:rate20});break;
+ case 'seek20':
+  if(playing){
+   if(scrubId20===playing){
+    scrubPos20=Math.max(0,Math.min(scrubDur20,scrubPos20+(+v/1000)));
+    scrubAt20=Date.now();
+    updateScrubUI20(scrubPos20,scrubDur20);
+   }
+   send('seek20',{id:playing,delta:+v});
+  }
+  break;
+ case 'jump20':
+  if(canPlay(item)){
+   const dur=Math.max(0,Math.round(Number(item.seconds)||0));
+   scrubId20=item.id;scrubDur20=dur;scrubPos20=Math.max(0,Math.min(dur,+v));scrubAt20=Date.now();
+   updateScrubUI20(scrubPos20,dur);
+   send('play',{id:item.id,position:+v*1000,speed:rate20});
+  }
+  break;
  case 'edit20':
   if(!item?.ai&&!isLive20(item))sheet('Transcript','<p>Enter the words you actually said. Editing retires any daily report based on this transcript.</p><textarea id="edit20" rows="7" maxlength="60000" aria-label="My words">'+esc(item.caption)+'</textarea>',
     btn('saveEdit20','Save transcript','btn')+btn('dismiss','Cancel','btn alt'));break;
@@ -371,6 +437,18 @@ function leaveReport20(){
  render(false);window.scrollTo(0,dayScroll20);
 }
 document.addEventListener('change',e=>{
+ if(e.target.id==='scrub20'){
+  scrubDrag20=false;
+  const id=e.target.dataset?.id||item?.id||'';
+  const dur=Math.max(0,Number(e.target.max)||0);
+  const pos=Math.max(0,Math.min(dur,Number(e.target.value)||0));
+  if(!id)return;
+  scrubId20=id;scrubDur20=dur;scrubPos20=pos;scrubAt20=Date.now();
+  updateScrubUI20(pos,dur);
+  if(playing===id)send('seek20',{id,position:Math.round(pos*1000)});
+  else if(canPlay(item)&&item.id===id)send('play',{id,position:Math.round(pos*1000),speed:rate20});
+  return;
+ }
  if(page!=='journal20')return;
  const id=e.target.dataset?.select20;
  if(id){
@@ -418,6 +496,15 @@ function find20(query){
  return rows.slice(0,80).map(r=>line(title20(r),date20(C.dayNo(r.time))+' · '+clock(r.seconds),'mic','findTake20',r.id)).join('')||'<p>Search by title, date or topic. Star a take to find it here.</p>';
 }
 document.addEventListener('input',e=>{
+ if(e.target.id==='scrub20'){
+  scrubDrag20=true;
+  const id=e.target.dataset?.id||item?.id||'';
+  const dur=Math.max(0,Number(e.target.max)||0);
+  const pos=Math.max(0,Math.min(dur,Number(e.target.value)||0));
+  scrubId20=id;scrubDur20=dur;scrubPos20=pos;scrubAt20=Date.now();
+  updateScrubUI20(pos,dur);
+  return;
+ }
  if(e.target.id==='find20'&&$('matches20'))$('matches20').innerHTML=find20(e.target.value);
 });
 function takeMenu20(r){

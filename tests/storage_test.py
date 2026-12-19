@@ -1,10 +1,19 @@
 """Run production Journal and Archive on the host. Android SQLite calls go to Python SQLite in memory."""
-import os,subprocess,sys,tempfile
+import os,shutil,subprocess,sys,tempfile
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
 java=root/'app/src/main/java/app/cadence/coach'
-jdk=Path(os.environ['JAVA_HOME'])/'bin'
+java_home=os.environ.get('JAVA_HOME')
+if java_home:
+    jdk=Path(java_home)/'bin'
+else:
+    javac=shutil.which('javac')
+    if not javac:
+        raise RuntimeError('JAVA_HOME is not set and javac was not found on PATH.')
+    resolved=Path(javac).resolve()
+    jdk_bin=resolved.parent.parent/'bin'
+    jdk=jdk_bin if (jdk_bin/resolved.name).exists() else resolved.parent
 sdk=Path(os.environ.get('ANDROID_HOME') or os.environ['ANDROID_SDK_ROOT'])
 gson = next((sdk/'cmdline-tools').rglob('gson-*.jar'),None)
 if not gson:
@@ -144,38 +153,77 @@ public class Probe {
  public static void main(String[] args)throws Exception{
   Journal j=new Journal(new android.content.Context());
   assert j.load().equals("");
+  assert j.loadPage(5,0).equals("[]");
+  assert j.loadPage(0,0).equals("[]");
+  assert j.loadPage(-3,0).equals("[]");
+  assert j.lastError().equals("");
   Journal migrated=new Journal(new android.content.Context());
   var db=migrated.getWritableDatabase();
   db.execSQL("DROP TABLE envelope");
   db.execSQL("INSERT INTO profile VALUES(0,?)",new Object[]{"{\"aim\":\"personal\"}".getBytes(StandardCharsets.UTF_8)});
   db.execSQL("INSERT INTO sessions VALUES('abc',111,?,?)",new Object[]{"{\"turns\":\"private\"}","{\"id\":\"abc\"}"});
+  db.execSQL("INSERT INTO sessions VALUES('dec','1700000000000.6',?,?)",new Object[]{"{\"turns\":\"decimal\"}","{\"id\":\"dec\"}"});
+  db.execSQL("INSERT INTO sessions VALUES('big',9007199254740993,?,?)",new Object[]{"{\"turns\":\"precise\"}","{\"id\":\"big\"}"});
   db.beginTransaction();migrated.onUpgrade(db,1,2);db.setTransactionSuccessful();db.endTransaction();
   var field=Journal.class.getDeclaredField("dataKey");field.setAccessible(true);field.set(migrated,null);
   assert migrated.load().contains("personal")&&migrated.session("abc").contains("private");
-  try(var c=db.rawQuery("SELECT data FROM sessions",null)){
+  assert migrated.session("dec").contains("decimal")&&migrated.session("big").contains("precise");
+  try(var c=db.rawQuery("SELECT stamp FROM sessions WHERE id='dec'",null)){
+   assert c.moveToFirst()&&Long.parseLong(c.getString(0))==1700000000001L;
+  }
+  try(var c=db.rawQuery("SELECT stamp FROM sessions WHERE id='big'",null)){
+   assert c.moveToFirst()&&Long.parseLong(c.getString(0))==9007199254740993L;
+  }
+  try(var c=db.rawQuery("SELECT data FROM sessions WHERE id='abc'",null)){
    assert c.moveToFirst()&&!new String(c.getBlob(0),StandardCharsets.UTF_8).contains("private");
   }
-  db.execSQL("UPDATE sessions SET data=summary");
+  // AAD tamper: swap ciphertext across rows and across columns.
+  db.execSQL("UPDATE sessions SET data=(SELECT data FROM sessions WHERE id='dec') WHERE id='abc'");
   try{migrated.session("abc");throw new AssertionError();}catch(IllegalStateException expected){}
+  db.execSQL("UPDATE sessions SET data=summary WHERE id='dec'");
+  try{migrated.session("dec");throw new AssertionError();}catch(IllegalStateException expected){}
   Path old=Path.of("learning.json");Files.writeString(old,"legacy");
   assert j.load().equals("legacy");
+  assert j.load(true).equals("legacy");
   String large="é".repeat(70000);
   String meta="{\"version\":1,\"aim\":\""+large+"\",\"allowCredits\":true,\"log\":[]}";
   assert !j.commit(meta,"[[1]]","[]",0);
+  assert j.lastError().equals("commit_failed");
   assert j.load().equals("legacy");
+  assert !j.stage("not-json",true);
+  assert j.lastError().equals("stage_failed");
   assert j.stage(change("one",1,"dialogue"),true);
+  assert j.lastError().equals("");
   assert j.stage(change("two",2,"other"),false);
+  // Staging isolation: staged rows must not be visible before commit.
+  assert j.loadPage(10,0).equals("[]");
   assert j.commit(meta,"[]","[]",2);
+  assert j.lastError().equals("");
   assert !Files.exists(old);
   assert json(j.load()).get("aim").getAsString().equals(large);
+  var header=json(j.load(true));
+  assert header.get("indexed").getAsBoolean()&&!header.has("log");
+  assert header.get("aim").getAsString().equals(large);
+  assert j.loadPage(1,0).contains("two")&&!j.loadPage(1,0).contains("one");
+  assert j.loadPage(1,-5).contains("two")&&!j.loadPage(1,-5).contains("one");
+  assert j.loadPage(0,0).equals("[]")&&j.loadPage(-2,0).equals("[]");
+  assert j.loadPage(1,1).contains("one")&&!j.loadPage(1,1).contains("dialogue");
+  assert j.loadPage(1,2).equals("[]");
+  assert j.loadPage(5,999).equals("[]");
   assert !j.load().contains("dialogue");
   assert json(j.load()).getAsJsonArray("log").get(0).getAsJsonObject().get("id").getAsString().equals("two");
   assert j.session("one").contains("dialogue");
   assert j.stage(change("three",3,"staged"),true);
+  assert j.loadPage(10,0).contains("one")&&!j.loadPage(10,0).contains("three");
+  assert !j.commit("{}","[]","[\"one\"]",0);
+  assert j.lastError().equals("count_mismatch");
+  assert j.stage(change("three",3,"staged"),true);
   assert !j.commit("{}","[[0]]","[\"one\"]",1);
+  assert j.lastError().equals("commit_failed");
   assert j.load().contains("one")&&!j.load().contains("three");
   assert j.session("one").contains("dialogue");
   assert j.commit(meta,change("one",1,"amended"),"[\"two\"]",0);
+  assert j.lastError().equals("");
   assert j.session("one").contains("amended");
   assert !j.load().contains("two");
   byte[] plain=Archive.encode(j::export,null);

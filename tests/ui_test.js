@@ -5,10 +5,11 @@ const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm'), a
 const assets=path.join(__dirname,'../app/src/main/assets');
 const html=fs.readFileSync(path.join(assets,'index.html'),'utf8');
 const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>path.join(assets,m[1]));
+if(!scripts.some(s=>s.endsWith('murphy.js'))){const gi=scripts.findIndex(s=>s.endsWith('grammar.js'));scripts.splice(gi>=0?gi:0,0,path.join(assets,'murphy.js'));}
 const cases={
  focus22:'Your next step',words22:'as a result',empty22:'Ask for vocabulary',details22:'Detailed feedback',vocabBank22:'Find a word or phrase',retry22:'Find vocabulary',
  captionPicker:'Test with sample',savedPicker:'Test with sample',captionSetup:'gemini-demo-live',captionConsent:'Change caption model',savedConsent:'Change transcription model',
- lab21:'Sound pairs',choose21:'Record one word',sound21:'Sound check',video21:'Video immersion',shadow21:'Video shadowing',bundle21:'Include 1 recording',caption20:'Live captions',journal20:'Speaking journal',daily20:'Daily report',consent20:'Review your day',take20:'Transcript',packs10:'Start practice test',quiz10:'Practice test',score10:'Test review',brain10:'Learning strategy',recall10:'Delayed review',bench10:'C2 · 1 / 4',report10:'Median reply delay',story10:'Your first episode',think10:'Listen once',health10:'Local restore points',models10:'openrouter/free',
+ lab21:'Sound pairs',choose21:'Record one word',sound21:'Sound check',video21:'Video immersion',shadow21:'Video shadowing',bundle21:'Include 1 recording',caption20:'Live captions',journal20:'Speaking journal',daily20:'Daily report',consent20:'Review your day',take20:'Transcript',packs10:'Start practice test',quiz10:'Practice test',score10:'Test review',brain10:'Learning strategy',recall10:'Delayed review',bench10:'C2 · 1 / 4',report10:'Median reply delay',story10:'Your first episode',think10:'Listen once',health10:'Local restore points',models10:'nvidia/nemotron-3-ultra-550b-a55b',
  start8:'Getting started',month8:'30-day plan',recover8:'Review captions',caps8:'Monthly limits',privacy8:'Privacy on this phone',setD8:'Type the missing',network8:'Live captions',evidence8:'What the coach heard',flag8:'Flag and exclude',partial8:'Partial',clip8:'Play selected clip',examiner8:'Examiner feedback',
  hour7:'Your 60-minute lesson',plan7:'Your 45-minute lesson',studio7:'Contrastive stress',drill7:'Listen, repeat',advanced7:'Evidence and synthesis',map7:'My skill profile',month7:'Monthly assessment',setC7:'What reservation',resume7:'Edit the context',repair7:'Mistake notebook',
  labs:'Salary negotiation',liveListen:'Live listening',hiddenPassage:'Reveal partner captions',weekPlan:'Weekly review',weekSheet:'Send summary',
@@ -21,7 +22,7 @@ const cases={
  geminiReport:'Review for Gemini',geminiConsent:'Send to Gemini',feedbackForm:'Copy prompt',feedbackPreview:'Save and use for practice',feedbackSaved:'Study unit 5',feedbackNote:'Saved in Progress',
  shadow:'Shadowing',debate:'Debate',check:'Level check',placement:'Find my level',review:'Repair a mistake',retell:'Show story',switch:'Switch audiences',vocab:'Active vocabulary',upgrade:'Sentence upgrade',
  noKey:'Add Google API key',soloReport:'Try again',providers:'Test connection',voiceTest:'Test prompt',catalog:'Search models',
- adaptive:'Two-way conversation',ownTopic:'I’ll speak first',summaryTopic:'Summarise in your own words',ownDebate:'Summarise both sides',
+ adaptive:'Guided Q&amp;A',ownTopic:'I’ll speak first',summaryTopic:'Summarise in your own words',ownDebate:'Summarise both sides',
  book:'Murphy grammar',lesson5:'Past Simple',ex5:'data-answer',
  models:'Import models',modelReply:'What did you learn today?',
  monthly:'Monthly speaking task',monthReport:'Monthly result',auto:'Back up now',sounds:'Check in Gemini Live',word:'Pronunciation check',
@@ -44,7 +45,7 @@ for(const [name,expected] of Object.entries(cases)){
  for(const file of [path.join(__dirname,'device.js'),...scripts,path.join(__dirname,'screens.js')]){
   vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
  }
- if(name==='settings')assert.match(elements.app.innerHTML,/Cadence Live · Android · 28\.0/);
+ if(name==='settings')assert.match(elements.app.innerHTML,/Cadence Live · Android · 30\.0/);
  const output=elements.app.innerHTML+(elements.layer?.innerHTML||'')+(elements.reader?.innerHTML||'');
  assert.ok(output.includes(expected),name+' missing '+expected);
  assert.doesNotMatch(output,/undefined|NaN|<script|auth_tokens\/|nvapi-|sk-or-/);
@@ -82,11 +83,11 @@ for(const [name,expected] of Object.entries(cases)){
   const foundNv=vm.runInContext("findMarkup('NVIDIA')",ctx);
   assert.match(foundNv,/NVIDIA API key/);
   const found=vm.runInContext("findMarkup('OpenRouter')",ctx);
-  assert.match(found,/OpenRouter/);
-  vm.runInContext("act('runFind','settingsCat|advanced-providers|1')",ctx);
+  assert.match(found,/Nothing matched “OpenRouter”/);
+  vm.runInContext("act('runFind','settingsCat|advanced-reports|1')",ctx);
   assert.equal(vm.runInContext('page',ctx),'settings');
   assert.equal(vm.runInContext('state.prefs.advanced',ctx),true);
-  assert.match(elements.app.innerHTML,/OpenRouter Free/);
+  assert.match(elements.app.innerHTML,/Text reports and fallbacks/);
  }
  if(name==='settings'){
   assert.equal(vm.runInContext('state.prefs.advanced',ctx),false);

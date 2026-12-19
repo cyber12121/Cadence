@@ -58,7 +58,7 @@ function extendedPlan(steps,p,priority){
  const advanced=C.levels.indexOf(state.level)>=4;
  const last=p.log.find(r=>r.slot===6&&r.level===state.level&&C.participation(r).done&&C.dateKey(r.time)===C.dateKey(Date.now()));
  const vocab={slot:6,mode:'vocab',title:phrase?'Use a saved expression':'Build active vocabulary',
-  reason:phrase?'Use a phrase in a different situation from the one you learnt it in.':'Apply new language twice in different contexts.'};
+  reason:phrase?'Use a phrase in a different situation from the one you learnt it in.':'Use a natural collocation, phrasal verb, or conversational expression in two real situations.'};
  if(phrase)vocab.override={heading:'From memory to speech',text:phrase.phrase,
   prompt:phrase.aging?contextCue(phrase):advanced?'Use this expression tactfully in a meeting. Make the same point to a friend, then paraphrase without the expression.':
   'Use this phrase about your own life. Now imagine a friend needs advice. Use it again in your reply.',hint:[]};
@@ -80,8 +80,8 @@ function correctionTask(error){
  const unit=topicUnit(error.tag,error.better);
  const recent=learningState().log.find(r=>r.repair&&C.skillTag(r.repair)===error.tag&&r.grade);
  const change=recent?.grade==='again';
- const prompt=change?'Contrast two situations. Explain how the wording changes. Give a third example without looking.':
-  'Use '+error.tag+' in two fresh sentences. Then explain the same idea to a friend without looking.';
+ const prompt=change?'Contrast two situations. Explain how the wording changes naturally. Give a third example without looking.':
+  'Use '+error.tag+' in two fresh, natural sentences. Then explain the same idea to a friend in everyday English.';
  return {heading:change?'Try a different approach':'Independent recall',prompt,text:'',hint:[],repair:error.tag,
   ...(unit?{unit}:{})};
 }

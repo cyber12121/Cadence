@@ -69,7 +69,7 @@ function snap(){
    D.autoStatus=()=>JSON.stringify({enabled:true,dates:'20261210,20261209,',keep:3});
    go('settings');act('settingsCat','data');$('autoBackup').open=true;
   }
-  if(view==='models10'){go('settings');act('testModel','free')}
+  if(view==='models10'){go('settings');act('testModel','nvidia')}
  }else if(['start8','month8','recover8','caps8','privacy8','setD8','network8','evidence8','flag8','partial8','clip8','examiner8'].includes(view)){
   if(view==='start8'){$('intro8').open=true;return}
   saveLevel('B2');googleReady=true;
@@ -313,7 +313,7 @@ function snap(){
      lesson.prep=0;
      if(view==='record'){act('start','');nativeEvent('started',{seconds:0});clearInterval(timer);for(let i=0;i<36;i++)meter()}
      else{
-       recordFixture();ready=true;requestCoach();nativeEvent('result',demoResult);
+       state.saveAudio=true;state.googleText='gemini-text';recordFixture();googleReady=true;askGoogleAudio();requestGoogleAudio();nativeEvent('result',demoResult);
        if(view==='returning')go('home');
        if(view==='progress')go('progress');
        if(view==='settings')go('settings');

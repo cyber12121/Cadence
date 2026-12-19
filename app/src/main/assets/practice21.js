@@ -58,7 +58,7 @@ function soundResult21(r){
  (previous.length?'<small>Earlier matches, newest first · '+previous.map(t=>t.match21.score).join(' · ')+'</small>':'');
  return header('Sound check',btn('done','Done','link'))+'<h1>'+esc(phoneLabel21(n))+'</h1>'+result+
  (canPlay(r)?'<div class="tools playback">'+playBtn(r,'My voice')+
- (m?.score!=null&&playing!==r.id?btn('focus21','Slow /'+esc(phonePair21(n)[2+n%2])+'/','soft','play'):'')+(last?playBtn(last,'Earlier take'):'')+btn('retain',r.keep?'Saved ✓':'Keep audio','soft')+'</div>':'')+
+ (m?.score!=null&&playing!==r.id?btn('focus21','Slow /'+esc(phonePair21(n)[2+n%2])+'/','soft','play'):'')+(last?playBtn(last,'Earlier take'):'')+btn('retain',r.keep?'Saved':'Keep audio','soft',r.keep?'tick':'')+'</div>':'')+
  box('<p>'+esc(phonePair21(n)[4])+'</p><div class="tools playback">'+[n,n^1].map(k=>btn('hearPhone21',esc(phonePair21(k)),'soft','sound',k)).join('')+'</div>')+
  btn('choosePhone21','Try again','btn','mic',n)+btn('choosePhone21','Try '+esc(other),'btn alt','refresh',n^1)+
  btn('lab21','Other sound pairs','link','book')+

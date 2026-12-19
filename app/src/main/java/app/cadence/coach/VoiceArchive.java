@@ -5,6 +5,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.GeneralSecurityException;
+import java.util.Arrays;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
 
@@ -55,6 +56,7 @@ final class VoiceArchive implements Closeable {
                 DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(staging)))){
                 if(raw.readInt()!=RIFF)return;
                 long length=raw.length();raw.seek(0);
+                if(length%2!=0&&length>45)length--;
                 if(length<=44||file.getParentFile().getUsableSpace()<length+5_000_000)throw new IOException();
                 begin(out,length);
                 byte[] chunk=new byte[BLOCK];
@@ -114,5 +116,10 @@ final class VoiceArchive implements Closeable {
             bytes-=got;pointer+=got;offset+=got;
         }
     }
-    @Override public synchronized void close()throws IOException{cached=null;current=-1;input.close();}
+    @Override public synchronized void close()throws IOException{
+        if(cached!=null)Arrays.fill(cached,(byte)0);
+        cached=null;
+        current=-1;
+        input.close();
+    }
 }

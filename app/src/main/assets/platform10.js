@@ -20,7 +20,7 @@ function parsePack10(raw){
    if(new Set(row.options.map(o=>o.toLowerCase())).size!==row.options.length)throw Error();
    row.key=q.key;row.why=field10(q.why,350);
    if(q.type==='grammar'){
-    if(!Number.isInteger(q.unit)||!Murphy[q.unit-1])throw Error();
+    if(!Number.isInteger(q.unit)||q.unit<1||q.unit>murphyCount())throw Error();
     row.unit=q.unit;
    }
   }
@@ -56,10 +56,8 @@ function studio10(v={},restore=false){
  return {packs,exams:examHistory10(v.exams),prompt,enabled:!restore&&!!prompt&&v.enabled===true,auto:!restore&&v.auto===true,
   target:[60,75,80,90,100].includes(v.target)?v.target:80,
   batch:[4,8,12,20].includes(v.batch)?v.batch:8,
-  liveDay:cap8(v.liveDay),textDay:cap8(v.textDay),
-  freeModel:freeId10(v.freeModel)?v.freeModel:'openrouter/free'};
+  liveDay:cap8(v.liveDay),textDay:cap8(v.textDay)};
 }
-const freeId10=s=>s==='openrouter/free'||typeof s==='string'&&s.length<=160&&/^[\w.-]+\/[\w.-]+:free$/.test(s)&&!s.includes('..')&&!/^(sk-|nvapi-|AIza)/i.test(s);
 function saveStudio10(patch){
  const old=state.studio;
  state.studio={...old,...patch};
@@ -94,12 +92,10 @@ function diagnostics10(){
  return fold('health10','Connection and device checks','Microphone, storage and model access',
  (d.sdk?dataLine('Android API',d.sdk)+dataLine('Microphone',!d.audio?'Unavailable':d.mic?'Permission granted':'Permission needed')+dataLine('Speech engine',d.tts?'Ready':'Initialising or unavailable')+
  dataLine('Space available',d.space+' MB'):'')+
- ['live','google','nvidia','free'].map(k=>line(k==='live'?'Gemini Live':providerName(k),selectedModel(k)||'Choose model','bolt','testModel',k)).join('')+
+ ['live','google','nvidia'].map(k=>line(k==='live'?'Gemini Live':providerName(k),selectedModel(k)||'Choose model','bolt','testModel',k)).join('')+
  '<small>Send a test to check latency or use Import models to refresh your catalogue. Access and quotas depend on the provider.</small>'+
  selectField('auto10','Refresh when choosing a model',{no:'Manual',yes:'Automatic with saved key'},v.auto?'yes':'no')+
- btn('catalog10','Save discovery choice','link')+
- btn('free10','Prefer OpenRouter Free','btn alt')+
- '<small>Sets OpenRouter Free for text, clears fallbacks and switches off paid recording requests. Google Live has its own quota.</small>','bolt');
+ btn('catalog10','Save discovery choice','link'),'bolt');
 }
 const thinking10=[
  ['Describe what you see','Pick something close by. Describe its shape, use and one detail without naming it.','drill'],
@@ -229,13 +225,6 @@ function platformAction10(a,v){
   }
  }else if(a==='catalog10'){
   if(saveStudio10({auto:$('auto10').value==='yes'})){render(false);toast('Discovery preference saved.')}
- }else if(a==='free10'){
-  sheet('Use OpenRouter Free?','<p>This sets the free text router, removes report fallbacks and turns off paid recording requests. Google Live keeps its own model and quota.</p>',btn('setFree10','Apply','btn','tick')+btn('dismiss','Cancel','link'));
- }else if(a==='setFree10'){
-  const old=state;
-  state={...state,studio:{...s,freeModel:'openrouter/free'},reportProvider:'free',reportFallbacks:[],allowCredits:false};
-  if(!persist()){state=old;return true}
-  hide();render(false);
  }else if(a==='retain10')send('retention',{days:+$('keep10').value});
  else if(a==='restore10'){
   transferring=true;
