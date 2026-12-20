@@ -1,0 +1,126 @@
+.progress31{
+ color:var(--ink);
+ font-variant-numeric:tabular-nums;
+
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ background:var(--white);
+ margin-block:var(--s8);
+}
+.progress31 .progress31Fold{min-width:0}
+.progress31Fold+.progress31Fold{border-top:1px solid var(--border)}
+.progress31Fold>summary{
+ position:relative;
+ display:block;
+ padding:var(--s12) 2.75rem var(--s12) var(--s16);
+ min-height:48px;
+ list-style:none;
+ border-radius:inherit;
+}
+.progress31Fold>summary::-webkit-details-marker{display:none}
+.progress31Fold>summary::after{
+ content:"";
+ position:absolute;
+ top:50%;
+ right:var(--s16);
+ width:.48rem;
+ height:.48rem;
+ border:solid var(--teal);
+ border-width:0 2px 2px 0;
+ transform:translateY(-75%) rotate(45deg);
+}
+.progress31Fold[open]>summary::after{transform:translateY(-25%) rotate(225deg)}
+.progress31Fold>summary small{display:block}
+.progress31Body{padding:0 var(--s16) var(--s16)}
+.progress31Body p{margin:var(--s8) 0}
+.progress31Body h3{font-size:var(--t16);margin:var(--s12) 0 var(--s4)}
+.progress31 .studioBadges{margin-block:0}
+.progress31Branches{margin-top:var(--s8)}
+.progress31Branches .progress31Fold{background:var(--paper)}
+.progress31Branches .progress31Fold>summary,.progress31Branches .progress31Body{padding-left:var(--s12)}
+.progress31Branches .progress31Body{padding-right:var(--s12)}
+.progress31Tree,.progress31Bars,.progress31Heat{list-style:none;margin:0;padding:0}
+.progress31Tree>li+li,.progress31Completion+.progress31Completion{border-top:1px solid var(--border)}
+.progress31Unit{display:block;width:100%;text-align:start;padding:var(--s8);min-height:48px}
+.progress31Unit small{display:block}
+.progress31Radar{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));
+ align-items:center;
+ gap:var(--s8);
+ margin:var(--s8) 0;
+}
+.progress31 .studioRadar{max-width:205px}
+.progress31 .studioRadar .recent circle,.progress31 .studioRadar .earlier rect{stroke:var(--white);stroke-width:1.25;fill-opacity:1}
+.progress31 .studioRadar .earlier rect{fill:var(--focus)}
+.progress31 .studioRadar .earlier polygon{fill:none;stroke:var(--focus);stroke-dasharray:4 3}
+.progress31RadarData,.progress31Report{width:100%;border-collapse:collapse;font-size:var(--t14)}
+.progress31RadarData td,.progress31RadarData th,.progress31Report td,.progress31Report th{
+ padding:var(--s4);
+ text-align:start;
+ border-bottom:1px solid var(--border);
+}
+.progress31 :is(.progress31RadarData,.progress31Report) tbody th{font-weight:var(--w500)}
+.progress31 :is(.progress31RadarData,.progress31Report) td{text-align:center}
+.progress31 :is(.progress31RadarData,.progress31Report) thead th:not(:first-child){text-align:center}
+.progress31 :is(.progress31RadarData,.progress31Report) tbody tr:last-child>*{border-bottom:0}
+.progress31 :is(.progress31RadarData,.progress31Report) th:first-child{padding-inline-start:0}
+.progress31Weekdays,.progress31Heat{
+ display:grid;
+ grid-template-columns:repeat(7,minmax(0,1fr));
+ gap:var(--s4);
+ max-width:26rem;
+ text-align:center;
+ font-size:var(--t12);
+}
+.progress31Weekdays{color:var(--gray);margin-bottom:var(--s4)}
+.progress31Heat{margin-block:0 var(--s8)}
+.progress31Heat li{
+ display:grid;
+ place-items:center;
+ min-height:1.8rem;
+ padding:2px;
+ border-radius:var(--s4);
+ background:var(--surface);
+ color:var(--gray);
+}
+.progress31Heat .heat1{background:var(--pale);color:var(--ink);border:1px solid var(--outline-subtle)}
+.progress31Heat .heat2{background:var(--pale);color:var(--ink);border:1px solid var(--teal)}
+.progress31Heat .heat3{background:var(--primary);color:var(--on-primary);border:1px solid var(--primary)}
+.progress31Hidden{
+ position:absolute;
+ width:1px;
+ height:1px;
+ overflow:hidden;
+ clip-path:inset(50%);
+ white-space:nowrap;
+}
+.progress31Track,.progress31Goal progress{
+ display:block;
+ width:100%;
+ height:var(--s8);
+ border:0;
+ border-radius:var(--pill-radius);
+ background:var(--chart-track);
+}
+.progress31Track i,.progress31Goal progress::-webkit-progress-value{
+ display:block;
+ height:100%;
+ border-radius:inherit;
+ background:var(--primary);
+}
+.progress31Goal progress::-webkit-progress-bar{background:var(--chart-track);border-radius:inherit}
+.progress31Goal progress::-moz-progress-bar{background:var(--primary);border-radius:inherit}
+.progress31Goal+.progress31Goal,.progress31Bars li+li{margin-top:var(--s8)}
+.progress31Bars,.progress31Report{margin-bottom:var(--s8)}
+.progress31Completion{padding-block:var(--s4)}
+.progress31 .data{gap:var(--s8)}
+.progress31 .data b{text-align:end;min-width:0}
+.progressPanes .pane .line{min-height:52px;padding-block:var(--s8)}
+.progressPanes .line[data-a="notebook"] small,
+#sessionHistory .line .grow>*{
+ display:-webkit-box;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:2;
+ overflow:hidden;
+}

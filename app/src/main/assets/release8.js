@@ -1,7 +1,7 @@
 'use strict';
 let recoveredDraft=null;
 function checkpointCall(s,force=false){
- if(!D.checkpoint||s.test||!s.active||s.closed||!s.turns.length)return;
+ if(!D.checkpoint||s.test||s.lesson?.noHistory||!s.active||s.closed||!s.turns.length)return;
  const now=Date.now();
  if(!force&&s.lastCopy&&now-s.lastCopy<8000)return;
  const turns=s.turns.filter(t=>t.text.trim()).map(({who,text})=>({who,text}));
@@ -65,17 +65,6 @@ function releaseAction(a,v){
  return true;
 }
 
-function evidencePanel(r){
- const a=r.ai,uses=(a.wordUse||[]).slice(0,1);
- const grammar=(a.grammarUse||[]).filter(u=>has10(skills10,u.key)).slice(0,1);
- const examples=Object.entries(a.proof||{}).slice(0,3-uses.length-grammar.length);
- if(!examples.length&&!uses.length&&!grammar.length)return '';
- return fold('evidence8','What the coach heard',(grammar.length+examples.length)+' supporting quotes · '+uses.length+' expressions',
-  examples.map(([k,q])=>'<p><b>'+esc(C.skills[k])+' · '+esc(a.levels[k])+'</b></p><div class="quote">'+esc(q)+'</div>').join('')+
-  grammar.map(u=>'<p><b>'+esc(skills10[u.key][0])+'</b> '+pil('Coach example')+'</p><div class="quote">'+esc(u.quote)+'</div>').join('')+
-  uses.map((x,i)=>'<p><b>'+esc(x.phrase)+'</b> '+pil(x.verdict==='fits'?'Fits here':'Revise')+'</p><div class="quote">'+esc(x.quote)+'</div><p>'+esc(x.why)+'</p>'+btn('use8','Try a new context','link','mic',i)).join('')+
-  '<small>Quotes match learner captions. The model’s interpretation can be wrong. A phrase match alone cannot confirm correct usage.</small>','book');
-}
 const phases8=[
  ['Tell a clear story','Describe a routine','Retell a change of plan','Connect cause and effect','Add a contrasting detail','Tell it from another viewpoint'],
  ['Speak with precision','Name the key detail','Paraphrase a difficult word','Choose a stronger verb','Explain a small difference','Summarise without repetition'],

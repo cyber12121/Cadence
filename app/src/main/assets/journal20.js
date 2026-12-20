@@ -197,22 +197,28 @@ function journalScreen20(){
  const rows=dayRows20(day20),pos=days.indexOf(day20);
  const ready=rows.filter(r=>!r.flagged&&transcriptReady20(r));
  const nav=(label,idx,arrow)=>days[idx]!=null?'<button aria-label="'+label+'" class="circle" data-a="day20" data-v="'+days[idx]+'">'+ic(arrow)+'</button>':'<span class="stub"></span>';
- const summary=rows.map(r=>{
+ const takeRow=(r,selectable)=>{
   const enabled=!r.flagged&&transcriptReady20(r);
   const status=target21(r.phone21)?'Sound check':r.flagged?'Flagged':!enabled?'Add transcript':r.incomplete?'Partial captions':r.ai?'Reviewed':'Transcript ready';
   const at=new Date(r.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  return '<div class="take20">'+(enabled?'<label><input type="checkbox" data-select20="'+r.id+'" aria-label="Include '+esc(title20(r))+'" '+(daySelection20.has(r.id)?'checked':'')+'></label>':'<span class="stub">'+ic('mic',19)+'</span>')+
+  return '<div class="take20">'+(selectable&&enabled?'<label><input type="checkbox" data-select20="'+r.id+'" aria-label="Include '+esc(title20(r))+'" '+(daySelection20.has(r.id)?'checked':'')+'></label>':'<span class="stub">'+ic('mic',19)+'</span>')+
    '<button class="grow" data-a="view20" data-v="'+r.id+'"><b>'+esc(title20(r))+'</b><small>'+at+' · '+clock(r.seconds)+' · '+status+'</small></button>'+
    (r.keep&&r.audio?'<button class="circle" aria-label="Play or stop '+esc(title20(r))+'" data-a="play" data-v="'+r.id+'">'+ic(playing===r.id?'stop':'play')+'</button>':btn('view20',ic('right'),'circle','',r.id).replace('<button ','<button aria-label="Open session" '))+'</div>';
+ };
+ const summary=rows.map(r=>takeRow(r,true)).join('');
+ const otherDates=days.filter(d=>d!==day20).slice(0,6).map(d=>[d,dayRows20(d)]).filter(([,takes])=>takes.length).slice(0,5).map(([d,takes])=>{
+  return fold('journalDate'+d,date20(d),takes.length+' session'+(takes.length===1?'':'s'),
+   '<div class="sessions20">'+takes.slice(0,3).map(r=>takeRow(r,false)).join('')+'</div>'+
+   btn('day20','Open day for review','soft','chart',d),'clock');
  }).join('');
  const report=reportFor20(day20);
  return header('Speaking journal',btn('find20','Find','link'))+'<div class="date20">'+nav('Previous date',pos+1,'back')+
   '<select id="date20" aria-label="Practice date">'+days.map(d=>'<option value="'+d+'" '+(day20===d?'selected':'')+'>'+date20(d)+'</option>').join('')+'</select>'+nav('Next date',pos-1,'right')+'</div>'+
   (!rows.length?box('<h2>No speaking sessions today</h2><p>Record an answer or save a Live conversation to begin.</p>'+btn('go','Explore practice','btn','mic','practice')):'')+
-  (rows.length?section(rows.length+' session'+(rows.length===1?'':'s'),ready.length?btn('select20',daySelection20.size===ready.length?'Clear all':'Select all','link'):'')+
+  (rows.length?section(date20(day20)+' · '+rows.length+' session'+(rows.length===1?'':'s'),ready.length?btn('select20',daySelection20.size===ready.length?'Clear all':'Select all','link'):'')+
   '<div class="group sessions20">'+summary+'</div>'+
   (ready.length?btn('analyse20','Review selected · '+daySelection20.size,'btn','chart')+'<small class="center">'+esc(providerName(state.reportProvider))+' · Preview text before sending</small>':'<p>Open a session to add a transcript.</p>'):'')+
-  (report?showDayReport20(report):'');
+  (report?showDayReport20(report):'')+(otherDates?section('Other recent dates')+group(otherDates):'');
 }
 
 // Full transcripts are hydrated only for the selected date and the consent preview.
@@ -337,12 +343,20 @@ function showDayReport20(d){
   if(!grouped.has(c.session))grouped.set(c.session,[]);
   grouped.get(c.session).push(c);
  }
- for(const fixes of grouped.values())for(const p of sessionChapters(fixes))chapters.set(p.correction,p.id);
+ const selected=new Set();
+ for(const [number,fixes] of grouped){
+  const session=sessions.find(row=>row.id===d.ids[number-1]?.[0]);
+  if(!session)continue;
+  const corrections=fixes.map(c=>({...c,said:c.quote}));
+  const indices=topMistakes36({...session,ai:{...session.ai,corrections}});
+  for(const i of indices)selected.add(fixes[i]);
+  for(const p of sessionChapters(fixes))chapters.set(p.correction,p.id);
+ }
  return '<div id="report20">'+section('Daily report',pil(d.ids.length+' reviewed'))+
   '<article class="coach review22">'+eyebrow(d.parts.length===1?'Next focus':'First focus · '+d.parts.length+' parts')+'<h2>'+esc(first.focus)+'</h2><p>'+esc(first.strength)+'</p>'+btn('drill20','Practise now','btn lime','mic',0)+'</article>'+
   (vocab.length?section('Vocabulary from today')+box(vocab.slice(0,3).join('')+more22('dayWords22','More vocabulary · '+(vocab.length-3),vocab.slice(3).join(''))+btn('bank22','Vocabulary bank','link','book')):'<p>No vocabulary was returned. Open a session to ask for suggestions.</p>')+
   repetitionCard22(sessions)+d.parts.map((r,i)=>{
-  const corrections=r.corrections.map(c=>{
+  const corrections=r.corrections.filter(c=>selected.has(c)).map(c=>{
    const unit=chapters.get(c);
    return '<div class="fix"><small>'+(C.optionalWording(c)?'Optional wording':esc(c.tag))+'</small><p>'+esc(c.quote)+'</p><b>'+esc(c.better)+'</b><p>'+esc(c.why)+'</p>'+
     btn('view20','Session '+c.session,'link','arrow',d.ids[c.session-1][0])+
@@ -368,7 +382,7 @@ function action20(a,v){
   const ready=dayRows20(day20).filter(r=>!r.flagged&&transcriptReady20(r));
   daySelection20=new Set(daySelection20.size===ready.length?[]:ready.map(r=>r.id));render(false);break}
  case 'view20':{
-  const r=dayRows20(day20).find(row=>row.id===v);if(!r)break;
+  const r=state.log.find(row=>row.id===v&&!isFeedback(row));if(!r)break;
   dayScroll20=window.scrollY||0;clearSound();openSession(v);fromDay20=page==='report';break}
  case 'analyse20':previewDay20();break;
  case 'confirmDay20':sendDay20();break;

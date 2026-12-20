@@ -80,7 +80,7 @@ function correctionTask(error){
  const unit=topicUnit(error.tag,error.better);
  const recent=learningState().log.find(r=>r.repair&&C.skillTag(r.repair)===error.tag&&r.grade);
  const change=recent?.grade==='again';
- const prompt=change?'Contrast two situations. Explain how the wording changes naturally. Give a third example without looking.':
+ const prompt=change?'Contrast two situations. Explain how the wording changes naturally. Give a third example without looking.':error.practice||
   'Use '+error.tag+' in two fresh, natural sentences. Then explain the same idea to a friend in everyday English.';
  return {heading:change?'Try a different approach':'Independent recall',prompt,text:'',hint:[],repair:error.tag,
   ...(unit?{unit}:{})};
@@ -202,7 +202,10 @@ function tutorAction(a,v){
   send('speak',{text:item.text});
  }else if(a==='coachSound7'&&item?.mode==='shadow'){
   const drill=soundLessons.find(s=>s[0]===item.soundKey);
-  if(drill){startConversation({scene:drill[0],level:item.level,seconds:180});liveWord=drill[2];render(false)}
+  if(drill){
+   const focus=/stress|rhythm|link|intonation|thought/i.test(drill[0])?3:/th|r and l|sound|vowel/i.test(drill[0])?2:1;
+   clearSound();startVoice28(focus,drill[2]);liveLevel=item.level||state.level;render(false);
+  }
  }else if(a==='resume7')resumePreview(v);
  else if(a==='resumeSetup7'&&$('resumeNotes')){
   const row=learningState().log.find(r=>r.id===v);

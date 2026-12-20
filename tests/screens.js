@@ -7,6 +7,34 @@ function recordFixture(){
 const fullFeedback="Topic: A delayed train\nStrength: “I called ahead” explains how you handled the delay.\nFocus: Keep your story in the past tense when you describe a finished event.\nCorrection: Yesterday I miss the train → Yesterday I missed the train | Past simple | Use the past form for a finished event.\nCorrection: I waited since an hour → I waited for an hour | For vs since | Use “for” with a duration.\nCorrection: I reached to the office → I reached the office | Verb preposition | Reach takes a direct object here.\nGrammar: Past simple\nPhrase: call ahead | I called ahead to reserve a table.\nPhrase: run late | Let me know if you are running late.\nPhrase: make up for lost time | We took a shortcut to make up for lost time.\nPhrase: catch the next one | If we miss this bus, we can catch the next one.\nPhrase: as it turned out | As it turned out, the interview went well.\nOriginal: Yesterday I miss the train and I called ahead.\nA2: I missed the train yesterday. I called ahead.\nB1: Yesterday I missed the train, so I called ahead.\nB2: I called ahead after missing my train yesterday.\nC1: Having missed my train yesterday, I called ahead.\nC2: When I missed my train yesterday, I made a point of calling ahead.\nPronunciation: missed | The final sound was hard to hear. | I missed it. Link the final sound to “it”.\nPronunciation: ahead | The stress fell on the first syllable. | Call a-HEAD.\nDrill: Explain a delay at an airport and what you did next.\nConversation: Tell a colleague why you are late. Agree on a new meeting time and check whether it works for them.";
 function snap(){
  let view=location.hash.slice(1);
+ if(view.startsWith('plus31')){
+  saveLevel('B1');go('practice');
+  switch(view){
+   case 'plus31Studio':act('studioOpen');break;
+   case 'plus31Picture':act('studioLesson','picture');break;
+   case 'plus31Sounds':act('studioLesson','sound');break;
+   case 'plus31Dictate':act('studioLesson','dictation');act('studioModel');break;
+   case 'plus31Memory':act('tutor');break;
+   case 'plus31Profile':act('profile31');break;
+   case 'plus31Stats':go('progress');for(const d of $('app').querySelectorAll?.('.progress31Fold')||[])d.open=true;break;
+   case 'plus31Library':act('library31');break;
+   case 'plus31Size':act('settingsCat','sound');act('font31','150');$('typeSize31').open=true;break;
+   case 'plus31Reminder':D.reminder31=()=>1080;act('settingsCat','learning');act('remind31');break;
+  }
+  return;
+ }
+ if(view==='pipIntro'){act('studioIntro');return}
+ if(view==='pipGame'){go('practice');act('studioGame','odd');act('studioPlay');return}
+ if(view==='pipStress'){go('practice');act('studioLesson','stress');return}
+ if(view==='pipGap'){act('studioLesson','gap');act('studioRecord');recordFixture();return}
+ if(view==='pipChart'){saveLevel('B1');begin('topic');recordFixture();item.ai=C.normalise({...demoResult,levels:{...demoResult.levels,interaction:'B1'}});go('progress');return}
+ if(view==='pipWords'){
+  saveLevel('B1');act('studioLesson','stress');act('studioRecord');recordFixture();
+  item.ai=C.normalise({usable:true,shadow:true,heard_transcript:item.text,strength:'Good timing.',chunk_drill:'Repeat slowly.',
+   word_notes:[{index:'2',word:'need',heard:'Long vowel was distinct.',status:'clear',start_ms:'540',end_ms:'980'},
+    {index:'5',word:'umbrella.',heard:'The middle syllable sounded light.',status:'retry'}]});
+  render();return;
+ }
  if(['focus22','words22','empty22','details22','vocabBank22','retry22'].includes(view)){
   saveLevel('B1');googleReady=true;state.googleText='gemini-text';state.reportProvider='google';
   state.saveAudio=true;begin('topic');recordFixture();
@@ -75,7 +103,7 @@ function snap(){
   saveLevel('B2');googleReady=true;
   const r={id:'8'.repeat(32),time:Date.now()-60000,mode:'live',level:'B2',goal:'Work',prompt:'Making plans with a colleague',turns:[{who:'input',text:'Can we start over?'},{who:'output',text:'Of course.'}],ai:{...demoResult,proof:{interaction:'Can we start over?'},wordUse:[{phrase:'start over',quote:'Can we start over?',verdict:'fits',why:'A natural request for a fresh start.'}]},voice:0,seconds:15,slot:3,planned:1200,adaptive:true,coaching:'natural'};
   if(view==='recover8'){recoveredDraft=r;go('home');act('recovery8')}
-  if(view==='evidence8'||view==='flag8'){state.log=[r];act('history',r.id);$('evidence8').open=true;if(view==='flag8')act('flag8')}
+  if(view==='evidence8'||view==='flag8'){state.log=[r];act('history',r.id);if(view==='flag8')act('flag8')}
   if(view==='month8'){state.journal.program=C.dayNo(Date.now())-11;go('home');act('openPlan8')}
   if(view==='caps8'||view==='privacy8'){go('settings');act('settingsCat','advanced-usage');$('requestStats').open=true;if(view==='privacy8')act('data8')}
   if(view==='setD8'){act('exams');act('paperForm',3);act('written','usage')}
@@ -97,7 +125,7 @@ function snap(){
   if(view==='month7'||view==='setC7'){act('exams');act('paperForm','2');$('monthPapers').open=true;if(view==='setC7')act('mockListen')}
   if(view==='resume7'){act('history',r.id);act('resume7',r.id)}
   if(view==='repair7')act('notebook',0);
-  if(view==='map7'){go('progress');act('progressSeg','mistakes');$('learnerMap').open=true}
+  if(view==='map7'){go('progress');act('progressSeg','overview');$('learnerMap').open=true}
  }else if(['labs','liveListen','hiddenPassage','weekPlan','weekSheet','examGap','examTimed','examDialog','route','targeted','targetReview','examRead','examUsage','examWrite','examWritten','examHub','examPaper','examScore','examTalk','voiceSetup','challenges','listening','quiz','skillMap','weekly','longPlan','deepGrammar','usage','checkReport'].includes(view)){
   saveLevel('B2');googleReady=true;
   if(['labs','liveListen','hiddenPassage'].includes(view)){
@@ -116,7 +144,7 @@ function snap(){
   }
   if(['route','targeted','targetReview'].includes(view)){
    state.papers=[{version:42,kind:'usage',level:'B2',answers:[1,0,1,2],time:Date.now()-60000}];
-   go('progress');act('progressSeg','mistakes');$('learningRoute').open=true;$('learningRoute').scrollIntoView?.();
+   go('progress');act('progressSeg','overview');$('learningRoute').open=true;$('learningRoute').scrollIntoView?.();
    if(view!=='route')act('coursePractice','usage0');
    if(view==='targetReview')recordFixture();
   }

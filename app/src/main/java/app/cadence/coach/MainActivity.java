@@ -32,6 +32,22 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class MainActivity extends CadenceHost {
     static final String HOST="cadence.invalid", KEY="cadence-key-v1";
     private FrameLayout holder;
+    private int learnerSlot, pendingReminder=-1;
+    private Context learner;
+    private boolean listeningForRoute;
+    private final BroadcastReceiver noisyRoute=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(!AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction()))return;
+            boolean wasPlaying=player!=null;
+            silence();
+            if(wasPlaying)send("playEnd",true);
+            if(live!=null){
+                int id=live.id;
+                endLive();
+                liveEvent(id,"error","Headset disconnected. Check the audio route before calling again.");
+            }
+        }
+    };
     private final ExecutorService workers=Executors.newFixedThreadPool(3);
     private Runnable unregisterBack;
     private volatile String offlineVoices="[]";
@@ -58,9 +74,13 @@ public final class MainActivity extends CadenceHost {
             if(!token.matches("exam-[0-9a-f]{32}"))token="lesson";
             if(!ttsReady){if(!token.equals("lesson"))send("paperError",token);warn("Enable an English voice in Android text-to-speech settings.");return;}
             android.speech.tts.Voice voice=installed.get(x.optString("reader",""));
+            if(voice==null&&x.optBoolean("offline31")){
+                for(android.speech.tts.Voice candidate:installed.values())
+                    if(voice==null||candidate.getQuality()>voice.getQuality())voice=candidate;
+            }
             if(voice==null)voice=installed.get(defaultEnglish);
             if(voice==null||tts.setVoice(voice)!=TextToSpeech.SUCCESS){
-                if(tts.setLanguage(Locale.US)<0){if(!token.equals("lesson"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
+                if(x.optBoolean("offline31")||tts.setLanguage(Locale.US)<0){if(!token.equals("lesson"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
             }
             tts.setSpeechRate((float)Math.max(.65,Math.min(1.2,x.optDouble("rate",.93))));
             if(tts.speak(x.getString("text"),TextToSpeech.QUEUE_FLUSH,null,token)==TextToSpeech.ERROR){
@@ -116,7 +136,9 @@ public final class MainActivity extends CadenceHost {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         if(state==null)acceptFeedback(getIntent());
-        automatic=AutoBackup.get(this);
+        learnerSlot=0;
+        learner=LearnerSpace.forSlot(this,0);
+        automatic=AutoBackup.get(learner,learnerSlot);
         store=automatic.journal;
         automatic.observer=refreshBackup;
         List<String> failedKeys=new ArrayList<>();
@@ -214,7 +236,7 @@ public final class MainActivity extends CadenceHost {
         applyTheme();
         web.evaluateJavascript("window.setNight && window.setNight("+nightMode()+")",null);
     }
-    SharedPreferences prefs(){return getSharedPreferences("options",MODE_PRIVATE);}
+    SharedPreferences prefs(){return learner.getSharedPreferences("options",MODE_PRIVATE);}
     synchronized SecretKey master()throws Exception{
         KeyStore keys=KeyStore.getInstance("AndroidKeyStore");keys.load(null);
         if(keys.containsAlias(KEY))return (SecretKey)keys.getKey(KEY,null);
@@ -302,14 +324,14 @@ public final class MainActivity extends CadenceHost {
     private volatile AudioBackup.Pending stagedVoices;
     private ArrayList<String> backupIds;
     private File voiceDirectory(){
-        return voiceSet.isEmpty()?getFilesDir():new File(getFilesDir(),voiceSet);
+        return voiceSet.isEmpty()?learner.getFilesDir():new File(learner.getFilesDir(),voiceSet);
     }
     private synchronized void forgetStagedVoices(){
         AudioBackup.Pending pending=stagedVoices;stagedVoices=null;
         if(pending!=null&&!pending.dir.getName().equals(voiceSet))pending.clear();
     }
     private void cleanVoices(){
-        File[] all=getFilesDir().listFiles();
+        File[] all=learner.getFilesDir().listFiles();
         if(all==null)return;
         for(File f:all){
             String name=f.getName();
@@ -426,7 +448,9 @@ public final class MainActivity extends CadenceHost {
             player.prepareAsync();
         }catch(Exception ex){paperEnd(player,false);}
     }
+    EslInput eslInput;
     void silence(){
+        if(eslInput!=null)eslInput.stop(true);
         playbackId="";
         if(clipPlaying){clipPlaying=false;send("clipPlaying",false);}
         if(paperToken!=null){send("paperError",paperToken);paperToken=null;}
@@ -505,8 +529,23 @@ public final class MainActivity extends CadenceHost {
             if(stream!=null)stream.start();
         }catch(Exception e){warn("Cannot start. Check microphone access, other audio apps and free space.");}
     }
+    private void reminder(int minute){
+        if(minute>=0&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            pendingReminder=minute;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},33);
+            return;
+        }
+        send("reminder31",PracticeReminder.configure(this,minute)?
+            (minute<0?"Reminder off.":"Daily reminder saved."):"Check notification settings and try again.");
+    }
     @Override public void onRequestPermissionsResult(int request,String[] perm,int[] result){
         super.onRequestPermissionsResult(request,perm,result);
+        if(request==33){
+            int value=pendingReminder;pendingReminder=-1;
+            if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED&&value>=0)reminder(value);
+            else send("reminder31","Reminder unchanged. Allow notifications in Android Settings.");
+            return;
+        }
         if(request==32&&pendingLive!=0){
             if(result.length==0||result[0]!=PackageManager.PERMISSION_GRANTED){
                 liveEvent(pendingLive,"error","Microphone access is required for live calls.");
@@ -776,7 +815,7 @@ public final class MainActivity extends CadenceHost {
         java.util.List<String> models=new java.util.ArrayList<>();
         services.add(service);
         models.add(job.optString("model"));
-        if(review&&!test&&job.has("fallbacks")){
+        if(review&&!test&&!job.optBoolean("upgrade37")&&job.has("fallbacks")){
             JSONArray fb=job.optJSONArray("fallbacks");
             if(fb!=null){
                 for(int i=0;i<fb.length()&&services.size()<9;i++){
@@ -889,7 +928,7 @@ public final class MainActivity extends CadenceHost {
                     finishTransfer("Encrypted backup saved with "+ids.size()+" recordings.");
                 }else{
                     AudioBackup.Pending result;
-                    File dir=new File(getFilesDir(),"voices-"+UUID.randomUUID().toString().replace("-",""));
+                    File dir=new File(learner.getFilesDir(),"voices-"+UUID.randomUUID().toString().replace("-",""));
                     try(InputStream in=getContentResolver().openInputStream(uri)){
                         result=AudioBackup.open(in,dir,master(),passphrase);
                     }
@@ -1040,6 +1079,7 @@ public final class MainActivity extends CadenceHost {
             try{
                 if(req==73){
                     if(seal==null)throw new IOException();
+                    if(LearnerSpace.inUse(this,learnerSlot,uri.toString()))throw new IOException("Choose a separate backup for each learner.");
                     automatic.enable(uri,seal,displayName(uri));
                     finishTransfer("Automatic backup enabled. Check its status in Settings.");
                 }else if(req==71){
@@ -1078,7 +1118,7 @@ public final class MainActivity extends CadenceHost {
     private static final java.util.concurrent.ExecutorService drafts=
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private android.util.AtomicFile draftFile(){
-        return new android.util.AtomicFile(new File(getNoBackupFilesDir(),"live.resume"));
+        return new android.util.AtomicFile(new File(learner.getNoBackupFilesDir(),"live.resume"));
     }
     private static short[] tone(int start,int end,int n){
         short[] pcm=new short[n];
@@ -1129,6 +1169,7 @@ public final class MainActivity extends CadenceHost {
     }
 
     public final class Bridge {
+        @JavascriptInterface public boolean eslAvailable31(){return EslInput.available(MainActivity.this);}
         @JavascriptInterface public void feel(String event,boolean sound,boolean touch){
             runOnUiThread(()->cue(event,sound,touch));
         }
@@ -1181,6 +1222,12 @@ public final class MainActivity extends CadenceHost {
             }catch(Exception e){return "{}";}
         }
         @JavascriptInterface public String autoStatus(){return automatic.status();}
+        @JavascriptInterface public int profile31(){return 0;}
+        @JavascriptInterface public int reminder31(){return PracticeReminder.minute(MainActivity.this);}
+        @JavascriptInterface public long bytes31(String id){
+            if(!id.matches("[0-9a-f]{32}"))return 0;
+            return audio(id).length();
+        }
         @JavascriptInterface public void useVoiceFolder(String folder){
             if(folder.isEmpty()||folder.matches("voices-[a-f0-9]{32}"))voiceSet=folder;
         }
@@ -1203,7 +1250,9 @@ public final class MainActivity extends CadenceHost {
         }
         @JavascriptInterface public boolean nvidiaReady(){return !nvidiaToken.isEmpty();}
         @JavascriptInterface public boolean googleReady(){return !googleToken.isEmpty();}
+        @JavascriptInterface public String deviceInstruction31(){return Coach.DEVICE_ESL_INSTRUCTION;}
         @JavascriptInterface public String reportInstruction(){return Coach.REVIEW_INSTRUCTION;}
+        @JavascriptInterface public String plainReviewInstruction(){return Coach.PLAIN_REVIEW_INSTRUCTION;}
         @JavascriptInterface public String grammarInstruction(){return Coach.GRAMMAR_REVIEW_INSTRUCTION;}
         @JavascriptInterface public String writingInstruction(){return Coach.WRITING_INSTRUCTION;}
         @JavascriptInterface public String vocabInstruction(){return Coach.VOCAB_INSTRUCTION;}
@@ -1309,7 +1358,28 @@ public final class MainActivity extends CadenceHost {
                         case "stop":
                             finishTake();break;
                         case "silence":silence();break;
+                        case "reminder31":reminder(x.getInt("minute"));break;
+                        case "profile31":
+                            break;
                         case "paperAudio":playPaper(x.getString("clip"),x.getString("utterance"));break;
+                        case "eslListen31":{
+                            String token=x.getString("token");
+                            if(token.isEmpty()||token.length()>80)break;
+                            if(!foreground||live!=null||take!=null||!EslInput.available(MainActivity.this)){
+                                EslInput.reply(MainActivity.this,token,"","Offline dictation unavailable. Type your answer.");
+                            }else if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                                EslInput.reply(MainActivity.this,token,"","Allow microphone access, then tap the microphone again.");
+                                askMicrophone(34,"Use the microphone for on-device English dictation.",null);
+                            }else{
+                                silence();
+                                eslInput=new EslInput(MainActivity.this,token);
+                                eslInput.start();
+                            }
+                            break;
+                        }
+                        case "eslStop31":
+                            if(eslInput!=null&&eslInput.token.equals(x.optString("token")))eslInput.stop(x.optBoolean("cancel"));
+                            break;
                         case "speak":
                             silence();
                             readExercise(x);
@@ -1415,6 +1485,12 @@ public final class MainActivity extends CadenceHost {
     @Override public void onBackPressed(){navigateBack();} // Android 8–12 and legacy dispatch.
     @Override protected void onResume(){
         super.onResume();foreground=true;automatic.resume();
+        if(!listeningForRoute){
+            IntentFilter route=new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(noisyRoute,route,Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(noisyRoute,route);
+            listeningForRoute=true;
+        }
         if(web!=null){
             web.onResume();
             if(Build.VERSION.SDK_INT>=31)web.evaluateJavascript("window.applyAccent && window.applyAccent()",null);
@@ -1422,6 +1498,8 @@ public final class MainActivity extends CadenceHost {
         if(pendingLive!=0&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startPendingLive();
     }
     @Override protected void onPause(){
+        if(eslInput!=null)eslInput.stop(true);
+        if(listeningForRoute){unregisterReceiver(noisyRoute);listeningForRoute=false;}
         foreground=false;silence();if(videoPractice!=null)videoPractice.pause();
         if(live!=null){
             int id=live.id;endLive();liveEvent(id,"error","Live session ended when you left Cadence.");
@@ -1430,6 +1508,7 @@ public final class MainActivity extends CadenceHost {
         send("suspended",true);if(web!=null)web.onPause();super.onPause();
     }
     @Override protected void onDestroy(){
+        if(eslInput!=null)eslInput.stop(true);
         dead=true;if(videoPractice!=null)videoPractice.dispose();endLive();cancel();silence();forgetStagedVoices();
         if(unregisterBack!=null){unregisterBack.run();unregisterBack=null;}
         // Let ongoing backup writes finish and clear their passphrases.

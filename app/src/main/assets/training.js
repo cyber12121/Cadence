@@ -43,7 +43,9 @@ function dailyPlan(p=profile()){
    plan[0].title=target.label.length<=42?target.label:'Sound warm-up';
   }
  }
- return journalPlan20(daily10(routine8(personalPlan(plan,p),p),p),p).map((s,i)=>{
+ const daily=journalPlan20(daily10(routine8(personalPlan(plan,p),p),p),p);
+ if(typeof Learning31!=='undefined')Learning31.adapt(daily,p);
+ return daily.map((s,i)=>{
   if(s.done)return s;
   const prior=p.log.find(r=>r.slot===i&&r.level===state.level&&C.dateKey(r.time)===C.dateKey(Date.now()));
   if(!prior)return s;

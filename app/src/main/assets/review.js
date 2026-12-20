@@ -125,13 +125,75 @@ function leaveConversation(){
   btn('saveCall','Save to Progress','btn','tick')+btn('discardCall','Discard draft','link negative'));
 }
 const learnerText=r=>r.turns.filter(t=>t.who==='input').map(t=>t.text).join('\n');
+const goals34={
+ interview:['Describe your role','Give a concrete achievement','Respond to a new constraint'],
+ salary:['Show your impact','Propose an alternative','Agree on a next step'],
+ group:['Acknowledge both views','Offer a compromise','Summarise the decision'],
+ presentation:['Explain the idea','Answer an objection','Give a takeaway'],
+ opening:['Find common ground','Respond to a change of plan'],
+ diplomacy:['Acknowledge the impact','Explain the delay','Offer a remedy'],
+ debate:['State a position','Concede a point','Refine the claim'],
+ register:['Explain to a friend','Address the director','Respond tactfully to an objection'],
+ listen:['Retell the gist','Answer the detail question']
+};
+function goalReport34(r){
+ const goals=goals34[r.role];
+ if(!Array.isArray(goals))return '';
+ const rows=r.ai?.taskGoals||[];
+ return box(eyebrow('Conversation goals')+goals.map((goal,i)=>{
+  const hit=rows.find(x=>x.id===String(i+1));
+  return '<p><b>'+esc(goal)+'</b><br>'+(hit?'Met · “'+esc(hit.quote)+'”':'No verified example')+'</p>';
+ }).join(''));
+}
+// Keep the saved turn order, including unanswered prompts and caption fragments.
+function discussionRows35(r,all=false){
+ if((!all&&r.esl23?.kind!=='topic')||!Array.isArray(r.turns))return [];
+ const rows=[];
+ for(const turn of r.turns){
+  const text=turn.text.trim();
+  if(!text)continue;
+  const input=turn.who==='input';
+  let row=rows[rows.length-1];
+  if(!row||(!input&&(row.answer||row.prompt.endsWith('?')))){
+   row={id:String(rows.length+1),prompt:'',answer:'',inputs:[]};
+   rows.push(row);
+  }
+  const field=input?'answer':'prompt';
+  row[field]+=(row[field]?'\n':'')+text;
+  if(input)row.inputs.push(turn);
+ }
+ return rows;
+}
+function discussionIds35(r){
+ return new Map(discussionRows35(r).flatMap(row=>row.inputs.map(t=>[t,row.id])));
+}
+function validatedAnswers35(r,values){
+ if(!Array.isArray(values))return [];
+ const rows=discussionRows35(r),seen=new Set(),accepted=[];
+ const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+ let budget=100000;
+ for(const v of values.slice(0,rows.length)){
+  const id=String(v?.id||''),row=rows[Number(id)-1];
+  if(!row?.answer||row.id!==id||seen.has(id))continue;
+  const quote=clean20(v.quote,500),answer=norm(row.answer);
+  if(!quote||!(answer+' ').startsWith(norm(quote)+' ')||norm(quote).split(' ').length<Math.min(6,answer.split(' ').length))continue;
+  const corrected=clean20(v.corrected,4000),upgrade=r.level==='C2'?'':clean20(v.upgrade,4000),coach=clean20(v.coach,800);
+  if(!corrected&&!upgrade&&!coach)continue;
+  budget-=quote.length+corrected.length+upgrade.length+coach.length;
+  if(budget<0)break;
+  accepted.push({id,quote,corrected,upgrade,coach});seen.add(id);
+ }
+ return accepted;
+}
 function reviewText(r){
  r=asReview20(r);
  const gOnly=r.esl23?.kind==='grammar';
  const lines=['Level: '+r.level,'Goal: '+r.goal,'Scene: '+r.prompt,
   'Task focus: '+(typed28(r)?'Written answer. Only coach grammar, word choice and organisation. No speaking scores or audio claims.':gOnly?'Evaluate ONLY grammar accuracy and natural usage of the target grammar rule: '+r.esl23.title+' ('+r.esl23.category+').':
-   r.esl23?.kind==='topic'?'Evaluate this ESL topic Q&A conversation ('+r.esl23.title+' · '+r.esl23.category+') across vocabulary, grammar, coherence, interaction, argument and a level-up rewrite.':
+   r.esl23?.kind==='topic'?'ESL discussion: relevance, development and interaction.':
    taskFocus22(r))];
+ if(Array.isArray(goals34[r.role]))lines.push('Role goals: '+goals34[r.role].map((goal,i)=>(i+1)+'. '+goal).join(' | '));
+ if(deviceEsl31(r))lines.push('Typed or edited answers. Language advice only. No scores or audio claims.');
  if(gOnly)lines.push('Grammar target: '+r.esl23.title+' ('+r.esl23.category+')');
  else if(r.esl23?.kind==='topic')lines.push('Topic category: '+r.esl23.category);
  if(r.mode==='vocab'&&r.text)lines.push('Target expressions (not learner speech): '+r.text);
@@ -139,7 +201,14 @@ function reviewText(r){
  if(r.mock)lines.push('Speaking mock. Parts answered: '+r.mock.completed+' of 4. Assess only demonstrated skills. Do not assume missing parts were attempted.');
  if(r.own?.summary)lines.push('Task: summarise in the learner’s own words.');
  if(r.own&&r.text)lines.push('Reference material (not learner speech): '+r.text);
- for(const t of r.turns)lines.push((t.who==='input'?'Learner':'Partner')+': '+t.text.replace(/\s+/g,' '));
+ // A final unanswered question has no learner evidence to evaluate.
+ let last=r.turns.length-1;
+ while(last>=0&&r.turns[last].who!=='input')last--;
+ const answerIds=discussionIds35(r);
+ for(const t of (r.esl23&&last>=0?r.turns.slice(0,last+1):r.turns)){
+  if(answerIds.has(t))lines.push('Answer ID: '+answerIds.get(t));
+  lines.push((t.who==='input'?'Learner':'Partner')+': '+t.text.replace(/\s+/g,' '));
+ }
  if(!gOnly)for(const n of C.notes(r))lines.push('Gemini listening notes: '+[n.observation,n.practice].join(' ').trim());
  if(!r.check&&shareReport&&shareable(r.id))lines.push('Historical hints for planning only (never score or treat avoidRepeating as active mistakes):',conciseMemory(profile(r.id),true));
  return lines.join('\n');
@@ -151,23 +220,25 @@ function reviewConsent(provider){
  const name=providerName(provider),primaryModel=selectedModel(provider);
  const fallbacks=readyFallbacks(provider,primaryModel).slice(0,Math.max(0,allowance8(false).left-1));
  consent={id:item.id,provider,model:primaryModel,fallbacks,grammar23:gOnly,text:reviewText(item)};
+ if(!item.ai&&provider==='google'&&state.prefs.feedbackView==='Detailed')consent.compare=plan37(item);
  const policy='Check your API billing and quota. Your provider may retain inputs and replies.';
  const fallbackInfo=fallbacks.length?'<div class="fallbackConsent"><small>Fallbacks if primary fails (in order):</small>'+
   fallbacks.map((fb,i)=>'<small class="modelId">'+(i+1)+'. '+esc(providerName(fb.provider)+' · '+fb.model)+'</small>').join('')+'</div>':'';
  const retryNote=item.ai?'Temporary second opinion only. Choose Keep original report or confirm Replace report.':fallbacks.length?'If the primary model fails, Cadence tries the listed fallback models in order. A successful report saves this conversation in Progress on your phone.':
   'A successful report saves this conversation in Progress on your phone. No automatic retries or provider changes.';
- const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):(D.reportInstruction?D.reportInstruction():'');
+ const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(item)?(D.deviceInstruction31?.()||''):(provider==='nvidia'&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
  sheet(gOnly?'Grammar review preview':'Review before sending',
   '<b class="modelId">'+esc(name+' · '+consent.model)+'</b>'+fallbackInfo+'<p>'+policy+' No audio is attached.'+(gOnly?' Grammar feedback only (vocabulary and other skills excluded).':'')+' Check any included notes or excerpts in the preview.</p>'+(asReview20(item).check?'<small>Tutor memory is off for this check.</small>':memoryOption(true))+
   '<details class="preview"><summary>See the exact text</summary><p class="transcript">'+esc(consent.text)+'</p></details>'+
   (promptText?'<details class="preview"><summary>See the coaching prompt</summary><p class="transcript">'+esc(promptText)+'</p></details>':'')+
-  '<small>'+retryNote+'</small>',
+  '<small>'+retryNote+'</small>'+(consent.compare?.tooLong?preview37(consent.compare):consent.compare?preview37(consent.compare)+'<label class="compareOpt37"><input type="checkbox" id="include37"> Also send my answers to Google for comparison after review</label>':''),
   btn('confirmReview','Send to '+name,'btn','arrow',provider)+btn('dismiss','Keep private','btn alt'));
 }
 function requestReview(provider){
  if(!transcriptReady20(item)||item.flagged||!['nvidia','google'].includes(provider)||!selectedModel(provider)||!hasKey(provider)||busy)return;
  if(consent?.provider!==provider||consent.model!==selectedModel(provider)||consent.id!==item.id||consent.text!==reviewText(item))return;
  const text=consent.text,fallbacks=consent.fallbacks||[],grammar23=!!consent.grammar23;
+ upgradeJob37=consent.compare&&document.getElementById('include37')?.checked?consent.compare:null;
  consent=null;
  shareReport=false;
  reviewProvider=provider;
@@ -176,6 +247,7 @@ function requestReview(provider){
  showBusy('Asking '+providerName(provider));
  const payload={provider,text,model:selectedModel(provider)};
  if(grammar23)payload.grammar23=true;
+ else if(deviceEsl31(item))payload.deviceEsl31=true;
  if(fallbacks.length)payload.fallbacks=fallbacks;
  send('liveReview',payload);
 }
@@ -218,7 +290,7 @@ function restoreReviewMeta(x,r){
  return x;
 }
 function applyAudioReviewMeta(copy){
- copy.ai.promptVersion=copy.ai.shadow?'shadow-30.0':'audio-30.0';
+ copy.ai.promptVersion=copy.ai.shadow?'shadow-30.1':'audio-30.0';
  excludeCorrections(copy.ai,item.ai?.dismissedCorrections,item.ai?.dismissedTags);
 }
 function dismissCorrection(index,reason='misheard'){
@@ -237,16 +309,20 @@ function dismissCorrection(index,reason='misheard'){
  toast(reason==='unhelpful'?'Suggestion dismissed from this report and tutor memory.':'Correction removed from this report and tutor memory.');
 }
 function normaliseReview(r,v){
- if(typeof v?.usable!=='boolean'||typeof v.focus!=='string'||!v.focus.trim())throw Error();
+ if(typeof v?.usable!=='boolean')throw Error();
+ const missing=['strength','focus','drill'].filter(k=>typeof v[k]!=='string'||!v[k].trim());
+ const partial=[...new Set([...(typeof v._partial==='string'?v._partial.split(/,\s*/):[]),...missing])].join(', ');
  const transcript=learnerText(r),audioTranscript=r.audioReview23&&typeof v.transcript==='string'?v.transcript.trim():'';
  const gOnly=r.esl23?.kind==='grammar'||v.grammarOnly===true;
- const report=C.normalise({...v,...(gOnly?{grammarOnly:true}:{}),transcript:audioTranscript||transcript});
- if(report.usable&&(!report.strength||!report.drill))throw Error();
+ const report=C.normalise({...v,_partial:partial,...(gOnly?{grammarOnly:true}:{}),transcript:audioTranscript||transcript});
  const sources=r.turns.filter(t=>t.who==='input').map(t=>t.text);
  if(audioTranscript)sources.push(audioTranscript);
  C.groundQuotes(report,sources);
+ const answers=validatedAnswers35(r,v.answerReviews);
+ if(answers.length)report.answerReviews=answers;
+ if(v.usable&&missing.length===3&&!report.corrections.length&&!report.phrases.length&&!report.grammar&&!report.original)throw Error('Empty coaching response');
  if(!r.audioReview23){report.levels.fluency=report.levels.clarity=null;}
- if(typed28(r)){report.levels={};report.pronunciation=[];}
+ if(typed28(r)||deviceEsl31(r)){report.levels={};report.confidence='low';report.proof={};report.usage={};report.pronunciation=[];delete report.nextPractice}
  if(report.grammarUse){
   const supplied=' '+phraseText([r.text,r.prompt,...r.turns.filter(t=>t.who==='output').map(t=>t.text)].join(' '))+' ';
   report.grammarUse=report.grammarUse.filter(u=>!supplied.includes(' '+phraseText(u.quote)+' '));
@@ -289,16 +365,26 @@ function receiveReview(v){
  if(!busy||!requested||!reviewProvider||!transcriptReady20(item)||requested!==item.id)return;
  const usedProvider=validProvider(v._provider)?v._provider:reviewProvider;
  const usedModel=typeof v._model==='string'&&v._model?v._model:selectedModel(usedProvider);
- const result=normaliseReview({...asReview20(item),audioReview23:false},{...v,rubric:C.rubric});
+ let result;
+ try{
+  result=normaliseReview({...asReview20(item),audioReview23:false},{...v,rubric:C.rubric});
+ }catch(e){
+  busy=requested=reviewProvider=reviewError='';hide();
+  reviewError='The provider returned a malformed report. Your transcript is still available.';
+  render(false);return;
+ }
  result.promptVersion=result.grammarOnly?'grammar-30.0':REVIEW_PROMPT_VERSION;
  excludeCorrections(result,item.ai?.dismissedCorrections,item.ai?.dismissedTags);
  if(item.ai?.usable||(!isDraft()&&item.ai&&item.ai.strength&&item.ai.drill)){
   busy=requested=reviewProvider=reviewError='';hide();
   pendingReview22=state.log.includes(item)?{id:item.id,provider:usedProvider,model:usedModel,reported:v._reported,result}:null;
-  const rows=result.corrections.slice(0,3).map(c=>'<p>'+(C.optionalWording(c)?'Optional wording · ':'')+esc(c.said)+' → '+esc(c.better)+'</p>').join('');
+  const rows=topMistakes36({...item,caption:speech20(item),ai:result}).map(i=>{
+   const c=result.corrections[i];
+   return '<p>'+esc(c.said)+' → '+esc(c.better)+'</p>';
+  }).join('');
   const actions=pendingReview22?btn('keepOriginalReview22','Keep original report','btn')+btn('replaceReportConfirm22','Replace report','btn alt'):btn('dismiss','Keep original report','btn');
   sheet('Second opinion','<small>'+esc(providerName(usedProvider)+' · '+usedModel)+'</small><h2>'+esc(result.focus)+'</h2><p>'+esc(result.strength)+'</p>'+rows+
-    wordRows22({ai:result}).slice(0,3).map(w=>phraseRow22(w,w.index,true)).join('')+
+    partialNote31(result)+wordRows22({ai:result}).slice(0,6).map(w=>phraseRow22(w,w.index,true)).join('')+
     '<p>'+esc(result.drill)+'</p><small>Previous focus</small><p>'+esc(item.ai.focus)+'</p><small>'+(pendingReview22?'Your saved report and grades stay unchanged unless you confirm Replace report.':'This opinion closes without saving.')+'</small>',actions);
   return;
  }
@@ -307,7 +393,7 @@ function receiveReview(v){
   const copy={...item,ai:result,textReview20:true,provider:usedProvider,reportModel:usedModel};
   if(result.usable){localWords22(copy);if(!typed28(copy)){copy.spoken=observedPhrases(copy);copy.speech=phraseStats(copy);indexCheck(copy)}}
   busy=requested=reviewProvider=reviewError='';
-  hide();change20(item,copy);render();return;
+  hide();const saved=change20(item,copy);render();if(saved&&upgradeJob37)sendUpgrade37();return;
  }
  item.ai=result;localWords22(item);
  item.provider=usedProvider;
@@ -317,6 +403,7 @@ function receiveReview(v){
  hide();
  const saved=saveConversation();
  render();
+ if(saved&&upgradeJob37)sendUpgrade37();
  if(!saved)toast('Could not save your report. Free up space and tap Save.');
 }
 function restoreConversation(x,r){
@@ -337,7 +424,12 @@ function restoreConversation(x,r){
  x.memoryUsed=r.memoryUsed===true;x.edited=r.edited===true;
  x.esl23=cleanEsl23(r.esl23);
  if(x.role==='sound')x.usedHint=true;
- x.audioReview23=r.audioReview23===true;
+ if(x.esl23&&r.voiceModel==='device-esl31'){
+  x.voiceModel=r.voiceModel;x.note=null;
+  const size=eslTopicById(x.esl23.id)?.questions.length||0;
+  if(Array.isArray(r.remaining31))x.remaining31=[...new Set(r.remaining31.filter(i=>Number.isInteger(i)&&i>=0&&i<size))];
+ }
+ x.audioReview23=!deviceEsl31(x)&&r.audioReview23===true;
  if(r.check===true&&x.adaptive&&!x.memoryUsed&&x.coaching==='end'){
   if(r.mock){
    if(!Number.isInteger(r.mock.completed)||r.mock.completed<0||r.mock.completed>4)throw Error();
@@ -357,7 +449,7 @@ function editTurn(index){
  if(item?.mode!=='live'||item.ai||!item.turns[index])return;
  const t=item.turns[index];
  sheet('Correct a caption','<p>Fix a misheard word before requesting feedback. Check the rest of the conversation for private details too.</p>'+
-  '<label for="captionEdit">'+(t.who==='input'?'You':'Gemini')+'</label>'+
+  '<label for="captionEdit">'+(t.who==='input'?'You':deviceEsl31(item)?'Question':'Gemini')+'</label>'+
   '<textarea id="captionEdit" rows="5" maxlength="'+Math.max(4000,t.text.length)+'">'+esc(t.text)+'</textarea>'+
   '<small>'+(isDraft()?'Your changes stay in this draft.':'Changes are saved to this session on your phone.')+'</small>',
   btn('applyEdit','Update caption','btn','tick',index)+btn('dismiss','Cancel','btn alt'));
@@ -381,9 +473,9 @@ function applyEdit(index){
 }
 function transcriptPanel(r){
  return '<details id="dialogue" class="dialogue"><summary>Conversation transcript</summary><small>'+
-  (r.ai?'Live captions can contain mistakes.':'Tap a caption to correct it before sending.')+'</small>'+
+  (r.ai?deviceEsl31(r)?'Answers may include edits.':'Live captions can contain mistakes.':'Tap a caption to correct it before sending.')+'</small>'+
   r.turns.map((t,i)=>{
-   const contents='<b>'+(t.who==='input'?'You':'Gemini')+'</b><span>'+esc(t.text)+'</span>';
+   const contents='<b>'+(t.who==='input'?'You':deviceEsl31(r)?'Question':'Gemini')+'</b><span>'+esc(t.text)+'</span>';
    return r.ai?'<div class="speech '+t.who+'">'+contents+'</div>':
     '<button class="speech '+t.who+'" data-a="editTurn" data-v="'+i+'">'+contents+'<small>Edit</small></button>';
   }).join('')+'</details>';
@@ -394,7 +486,7 @@ function practicePlan(r){
  return group(fold('reportPlan','Your practice plan','15 minutes · 4 exercises',tasks,'clock'));
 }
 function voiceSource(r){
- return r.mode==='live'?'Gemini Live':isFeedback(r)?'Imported · Gemini chat':'Recording feedback';
+ return deviceEsl31(r)?'Device practice':r.mode==='live'?'Gemini Live':isFeedback(r)?'Imported · Gemini chat':'Recording feedback';
 }
 function soundSummary(r){
  const notes=C.notes(r).slice(0,3);
@@ -406,58 +498,102 @@ function soundSummary(r){
   (notes.length?entry(notes[0],0)+(notes.length>1?'<details class="voiceMore"><summary>More voice tips · '+(notes.length-1)+'</summary>'+notes.slice(1).map((n,i)=>entry(n,i+1)).join('')+'</details>':''):
    '<p>No voice note came through. Next time, use Finish &amp; review and wait for Gemini’s recap.</p>')+'</article>';
 }
-function correctionPanel(r){
+function repeatedLanguage31(r){
+ if(r.mode!=='topic'&&!r.esl23)return '';
+ const text=(r.mode==='live'?learnerText(r):r.ai.transcript||r.caption||'').toLowerCase();
+ const rows=['yeah','right now','you know','so i think','what will happen','very very','more and more','basically','actually'].map(p=>[p,(text.match(new RegExp('\\b'+p+'\\b','g'))||[]).length]).filter(([,n])=>n>=3).sort((a,b)=>b[1]-a[1]).slice(0,4);
+ return rows.length?more22('repeatedLanguage31','Repeated expressions',rows.map(([p,n])=>dataLine(p,n+' times')).join('')+'<small>Repetition can be natural. Try retelling one point without the most frequent expression.</small>'):'';
+}
+function patternEvidence31(r,fixes){
+ const units=[];
+ let partner=true;
+ const norm=s=>' '+String(s).toLowerCase().replace(/[^a-z0-9']+/g,' ').trim()+' ';
+ if(r.mode==='live'){
+  for(const t of r.turns||[]){
+   if(t.who==='output'){partner=true;continue}
+   if(partner)units.push(t.text);else units[units.length-1]+=' '+t.text;
+   partner=false;
+  }
+ }else units.push(...(r.ai?.transcript||r.caption||'').split(/[.!?]+\s+|\n+/));
+ const lines=units.map(norm),found=new Map();
+ for(const c of fixes){
+  if(C.optionalWording(c))continue;
+  const hits=new Map();
+  for(const q of [c.said,...(c.repeats||'').split('|')]){
+   const clean=norm(q);
+   if(clean.trim().split(' ').length<2)continue;
+   lines.forEach((line,index)=>{
+    if(!hits.has(index)&&line.includes(clean))hits.set(index,q.trim());
+   });
+  }
+  found.set(c,[...hits]);
+ }
+ return found;
+}
+function rankedMistakes36(r){
+ const fixes=r.ai?.corrections||[];
+ const evidence=patternEvidence31(r,fixes),groups=new Map();
+ fixes.forEach((c,index)=>{
+  if(C.optionalWording(c)||!c.said||!c.better||c.said===c.better)return;
+  const tag=C.skillTag(c.tag);
+  const key=tag&&tag!=='expression'?tag:'example:'+c.said.toLowerCase().trim();
+  const hits=evidence.get(c)||[];
+  if(!groups.has(key))groups.set(key,{index,representativeHits:hits.length,examples:new Map()});
+  const group=groups.get(key);
+  if(hits.length>group.representativeHits){
+   group.index=index;
+   group.representativeHits=hits.length;
+  }
+  for(const [unit,quote] of hits)if(!group.examples.has(unit))group.examples.set(unit,quote);
+ });
+ return [...groups.values()].filter(group=>group.examples.size>=2)
+  .sort((a,b)=>b.examples.size-a.examples.size||a.index-b.index).slice(0,3);
+}
+function topMistakes36(r){
+ return rankedMistakes36(r).map(group=>group.index);
+}
+function shortReason32(reason,view){
+ const first=view==='Detailed'?null:reason.match(/^.{1,175}?[.!?](?=\s|$)/)?.[0];
+ if(first&&first.length<reason.length)return '<p>'+esc(first)+'</p><details><summary>More explanation</summary><p>'+esc(reason.slice(first.length).trim())+'</p></details>';
+ return '<p>'+esc(reason)+'</p>';
+}
+function correctionPanel(r,view='Balanced'){
  const note=r.ai.tooShortForLevel&&!typed28(r)?'<small role="status">Too little speech for a level estimate.</small>':'';
  const rawFixes=r.ai.corrections||[];
- if(!rawFixes.length)return note;
- const tags=new Map(),inReport=new Map(),failedSkills=new Set();
- for(const past of learningState().log){
-  if(past.repair&&past.grade==='again'){
-   const fk=C.skillTag(past.repair);
-   failedSkills.add(fk);
-   if(typeof C.skillKey==='function'){const sk=C.skillKey(fk);if(sk)failedSkills.add(sk);}
-  }
-  if(past.time>=r.time||!past.ai?.usable)continue;
-  for(const key of new Set(past.ai.corrections.filter(c=>!C.optionalWording(c)).map(c=>C.skillTag(c.tag))))tags.set(key,1+(tags.get(key)||0));
- }
- for(const c of rawFixes){
-  if(C.optionalWording(c))continue;
-  const key=C.skillTag(c.tag);
-  inReport.set(key,1+(inReport.get(key)||0));
- }
- const indexed=rawFixes.map((c,origIndex)=>{
-  const optional=C.optionalWording(c),key=optional?'':C.skillTag(c.tag);
-  const prior=optional?0:tags.get(key)||0;
-  const repeatHere=optional?0:Math.max(0,(inReport.get(key)||0)-1);
-  return {c,origIndex,tag:c.tag,optional,count:prior,recurrence:optional?0:Math.min(1,(prior+repeatHere)/3)};
- });
- const ranked=typeof rankFeedbackItems==='function'?rankFeedbackItems(indexed,{level:r.level,goal:r.goal,recurrenceMap:tags,failedSkills}):indexed;
- const fixes=ranked.slice(0,3);
- const chapters=sessionChapters(rawFixes);
- const cards=fixes.map(entry=>{
-  const {c,origIndex:i,optional,count:prev}=entry;
-  const id=chapters.find(p=>p.correction===c)?.id;
-  return '<div class="fix">'+eyebrow(optional?'Optional wording':esc(c.tag))+
-   (prev?'<small>Also seen in '+prev+(prev===1?' earlier report':' earlier reports')+'</small>':'')+
-   (optional?'<p>':'<p class="said">')+esc(c.said)+'</p><b>'+esc(c.better)+'</b>'+
-   '<div class="tools">'+btn('repeatFix22','Say it again','soft','mic',i)+btn('correct','Hear it','link','sound',i)+
+ const fixes=rankedMistakes36(r),unit=r.mode==='live'?'answer':'sentence';
+ if(!fixes.length)return note+(view==='Quick'?'':box('<p>No recurring mistakes were identified in this session.</p>'));
+ if(view==='Quick')return note+fixes.map(({index,examples})=>{
+  const c=rawFixes[index];
+  return '<div class="quickFix"><small>'+esc(c.tag||'Correction')+' · '+examples.size+' '+unit+'s</small><p>'+esc(c.better)+'</p></div>';
+ }).join('');
+ const chapters=sessionChapters(rawFixes,r.id||'');
+ const cards=fixes.map(({index:i,examples})=>{
+  const c=rawFixes[i],id=chapters.find(p=>p.correction===c)?.id;
+  return '<div class="fix"><details class="reviewFix"'+(view==='Detailed'?' open':'')+'><summary><span class="fixPreview">'+
+   '<small>'+esc(c.tag||'Correction')+' · '+examples.size+' '+unit+'s</small><b>'+esc(c.better)+'</b></span></summary>'+
+   '<div class="fixBody"><small>You said</small><p class="said">'+esc(c.said)+'</p>'+
+   (c.why?shortReason32(c.why,view):'')+
+   '<details><summary>Examples from '+examples.size+' '+unit+'s</summary>'+
+   [...examples].sort(([a],[b])=>a-b).map(([n,q])=>'<p>'+unit+' '+(n+1)+' · “'+esc(q)+'”</p>').join('')+'</details>'+
+   '<div class="tools">'+btn('choice32','Practise this mistake','btn alt','tick','report:'+i)+btn('correct','Hear it','link','sound',i)+'</div>'+
+   '<details class="why22"><summary>Practice options &amp; feedback</summary><div class="tools">'+
+   btn('liveFix33','Gemini Live','soft','mic','report:'+i)+
+   (id?btn('unit','Study Unit '+id,'soft','book',id):'')+
    (state.log.includes(r)?btn('dismissCorrection',"That's not what I said.",'link','',i):'')+'</div>'+
-   '<details class="why22"><summary>Why and how to practise</summary><p>'+esc(c.why)+'</p>'+
-   '<div class="tools">'+btn('repair','Use it in a new sentence','soft','mic',i)+
-   (id?btn('unit','Unit '+id,'link','book',id):'')+
-   (state.log.includes(r)?btn('dismissUnhelpful22','This suggestion is not helpful.','link','',i):'')+'</div></details></div>';
+   '<p>'+esc(c.practice||'Say the idea in a different situation.')+'</p>'+
+   '<div class="tools">'+(state.log.includes(r)?btn('dismissUnhelpful22','This suggestion is not helpful.','link','',i):'')+
+   '</div></details></div></details></div>';
  });
- return note+section('Try saying it this way',pil(cards.length))+box(cards[0]+(cards.length>1?
-  '<details class="voiceMore"><summary>More corrections · '+(cards.length-1)+'</summary>'+cards.slice(1).join('')+'</details>':''));
+ return note+section('Recurring mistakes',pil(cards.length))+box(cards.join(''));
 }
 function studyPanel(r,prev){
  const a=r.ai;
- const rewrites=C.rewriteKeys.filter(k=>a[k]&&k!==rewriteTarget22(r.level).toLowerCase());
+ const rewrites=C.rewriteKeys.filter(k=>a[k]&&!rewriteLevels31(r.level).includes(k));
  const row=k=>'<div class="studyLine"><span class="grow"><b>'+k.toUpperCase()+' example</b><small>'+esc(a[k])+'</small></span>'+btn('read','Listen','link','sound',k)+'</div>';
  const rewritesPanel=rewrites.length?fold('rewrites','Other examples',rewrites.map(k=>k.toUpperCase()).join(' · '),
   rewrites.slice(0,3).map(row).join('')+more22('extraExamples','More examples',rewrites.slice(3).map(row).join(''))+
   '<small>Practice examples do not set your level.</small>','chat'):'';
- const data=isFeedback(r)?'':fold('estimates',r.mode==='live'?'Language profile':'Speaking profile','Skill estimates for this sample',
+ const data=isFeedback(r)||deviceEsl31(r)?'':fold('estimates',r.mode==='live'?'Language profile':'Speaking profile','Skill estimates for this sample',
   skills(r,prev)+Object.entries(a.usage||{}).map(([key,point])=>dataLine(focusLabels[key],point.level)+'<p class="quote">'+esc(point.quote)+'</p>').join('')+(a.evidence?'<p>'+esc(a.evidence)+'</p>':''),'chart');
  return (a.phrases.length>1?btn('useWords','Use these phrases','link','book'):'')+(rewritesPanel||data?group(rewritesPanel+data):'');
 }
@@ -475,14 +611,19 @@ function liveReport(r){
  }else{
   analysis=box('<h2>'+(gOnly?'Get grammar feedback':'Get a coaching report')+'</h2><p>'+(gOnly?'Check only grammar accuracy and your use of '+esc(r.esl23.title)+'.':audioEligible&&googleReady?'Send your Q&amp;A transcript for language feedback, or send audio + Q&amp;A to check all 6 skills including Fluency and Clarity.':'Choose a provider for grammar, useful phrases and a drill. Cadence remembers your choice.')+'</p>'+(audioEligible&&googleReady?btn('sendGoogleAudio','Check all 6 skills with audio + Q&amp;A','btn','sound'):'')+reportControls(),'analysis');
  }
- return header('Live review',draft||unsavedReport===r?btn('saveCall','Save','link'):btn('done','Done','link'))+
+ return header(deviceEsl31(r)?'ESL review':'Live review',draft||unsavedReport===r?btn('saveCall','Save','link'):btn('done','Done','link'))+
   (unsavedReport===r?'<p role="alert">This report could not be saved. Free up space and tap Save.</p>':'')+
   eyebrow(esc(r.esl23?(r.esl23.kind==='grammar'?'Grammar · '+r.esl23.category:r.esl23.category):r.goal)+' · '+esc(r.level)+' · '+fmt(r.time))+
   '<h1 class="sessionTitle">'+(draft?'Your conversation':'Session recap')+'</h1>'+
   '<details class="sceneContext"><summary>'+ (r.own?.summary?'Summary practice':r.esl23?.kind==='grammar'?'Grammar topic':r.esl23?'ESL topic':r.adaptive?'Conversation topic':'Practice scene')+'</summary><p>'+esc(r.prompt)+'</p></details>'+sourceNotes(r)+
-  '<div class="callFacts">'+ic('clock',17)+clock(r.seconds)+' call <span>·</span> '+words+' words from you</div>'+
+  '<div class="callFacts">'+(deviceEsl31(r)?checkStats(r).exchanges+' answers':ic('clock',17)+clock(r.seconds)+' call')+' <span>·</span> '+words+' words from you</div>'+
   (r.slot>=0?box(eyebrow('Daily lesson')+'<p>'+esc(C.participation(r).why||'Activity complete')+'</p>'+(draft?'<small>Save this conversation to count your participation.</small>':nextStep(r))):'')+
-  '<small class="modelId">Google Live · '+esc(r.voiceModel||'Model not recorded')+'</small>'+playback20(r)+(draft?'':btn('day20','Review this day','link','chart',C.dayNo(r.time)))+summary+checkWarning(r)+fluencyCard(r)+transcriptPanel(r)+transcriptDrill28(r)+turnEvidence28(r)+analysis+(a?.usable?'':grammarCard(r))+
+  '<small class="modelId">'+(deviceEsl31(r)?'Device practice · Typed or dictated answers':'Google Live · '+esc(r.voiceModel||'Model not recorded'))+'</small>'+playback20(r)+(draft?'':btn('day20','Review this day','link','chart',C.dayNo(r.time)))+summary+checkWarning(r)+(deviceEsl31(r)?'':fluencyCard(r))+transcriptPanel(r)+transcriptDrill28(r)+turnEvidence28(r)+analysis+(a?.usable?'':grammarCard(r))+
   episodeReport10(r)+flagControl8(r)+(draft?btn('saveCall','Save to Progress','btn alt','tick')+'<small class="center">Temporary captions can be recovered for up to 24 hours.</small>'+btn('confirmDiscard','Discard draft','link negative'):
-   takeMenu20(r)+resumeButton(r)+btn('repeatLive','Practise this scene again','btn alt','refresh')+btn('remove','Delete this session','link negative'));
+   takeMenu20(r)+repeatConversation31(r)+btn('remove','Delete this session','link negative'));
+}
+function deviceEsl31(r){return !!r?.esl23&&r.voiceModel==='device-esl31'}
+function repeatConversation31(r){
+ return deviceEsl31(r)?btn('eslRepeat31','Practise these questions again','btn alt','refresh',r.esl23.id):
+  resumeButton(r)+btn('repeatLive','Practise this scene again','btn alt','refresh');
 }

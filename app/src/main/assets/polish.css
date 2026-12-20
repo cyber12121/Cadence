@@ -1,0 +1,63 @@
+
+.eyebrow,.sectionTitle,.section h2{ text-transform:none;letter-spacing:normal }
+.quickFix{padding:12px 0;border-bottom:1px solid var(--border)}
+.quickFix p{margin:4px 0;color:var(--teal);font-weight:600}
+.quickFix+.btn,.grammarBrief{margin-block:16px}
+.grammarBrief .btn{width:100%}
+.card>.card:not(.coach),.card>details:not(.fold),.more22>.card,.fixBody>details{
+ border-radius:0;box-shadow:none;background:transparent;border:0;border-top:1px solid var(--border);padding-inline:0
+}
+.tools,.unitTabs{flex-wrap:wrap}
+.rewrite31,.grow,.line>span,.unitBody{min-width:0;overflow-wrap:anywhere}
+.tools button,.sheet button,details>summary{height:auto;min-height:48px;white-space:normal}
+details:not(.fold)>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details:not(.fold)>summary:not(:has(>svg:last-child))::after{
+ content:''!important;display:block;flex:0 0 8px;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
+ transform:rotate(45deg);margin:0 6px 4px;color:var(--teal)
+}
+details[open]:not(.fold)>summary:not(:has(>svg:last-child))::after{transform:rotate(225deg);margin-bottom:-4px}
+@media(prefers-reduced-motion:no-preference){
+ details>summary::after{transition:transform .16s ease}
+ details[open]>:not(summary){animation:revealDetail .16s ease-out}
+ @keyframes revealDetail{from{opacity:.5;transform:translateY(-2px)}to{opacity:1;transform:none}}
+}
+@media(max-width:480px){
+ #app>h1,#app>.row>h1{font-size:1.75rem;line-height:1.2}
+ #app>.card,#app>details:not(.fold){margin-block:8px}
+ .studyLine.rewrite31{display:flex;flex-wrap:wrap;gap:4px}
+ .studyLine.rewrite31 .grow{flex-basis:100%}
+}
+
+#review32-overview .exchange35,#review32-overview .coachNotes35{padding:16px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+#review32-overview .answerLine35{margin-block:14px}
+#review32-overview .answerLine35 small{color:var(--teal);font-weight:600}
+#review32-overview .answerLine35 p{white-space:pre-wrap;line-height:1.55;margin:4px 0 0}
+#review32-overview .exchange35 h3{margin:0}
+
+.bankControls22{margin:10px 0 16px}
+.bankControls22 #filterWords22{display:block;width:100%;margin:0 0 12px;min-height:48px;padding:10px;background:var(--white);color:var(--ink);border:1px solid var(--border);border-radius:12px}
+.bankTabs22,.segControl.yesterdayMistakeTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.segControl.yesterdayMistakeTabs{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:16px;padding:6px}
+.bankTabs22 button,.segControl.yesterdayMistakeTabs button{min-width:0;min-height:48px;padding:6px 3px;font-size:var(--t14);overflow-wrap:anywhere;white-space:normal}
+.bankTabs22 button[aria-pressed=true]{background:var(--primary);color:var(--on-primary,#fff)}
+.bankPair22 span:first-child:not(:only-child){font-weight:400;color:var(--gray)}
+.bankPair22 span:last-child{color:var(--teal)}
+.choiceResults33{padding:0;list-style:none}
+.choiceResult33{border:1px solid var(--border);border-radius:14px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+.choiceResult33.correct{background:var(--pale);color:var(--teal)}
+.choiceResult33.selected{border:2px solid var(--danger)}
+.choiceResult33.selected.correct{border-color:var(--teal)}
+.choiceResult33 small{display:block;color:inherit;font-weight:600}
+.bankCount22{display:block;margin-bottom:6px;color:var(--gray)}
+.bankRow22{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:10px;align-items:center;text-align:left;width:100%;background:transparent;color:var(--ink);border-radius:0;border-top:1px solid var(--border);padding:14px 2px}
+.bankRow22 b,.bankRow22 small{display:block;overflow-wrap:anywhere;line-height:1.4}
+.bankRow22 small{color:var(--gray);margin-top:3px;font-weight:400}
+.bankStage22{font-size:var(--t14);font-weight:600;color:var(--teal)}
+.bankRow22:active{background:var(--pale)}
+.compare37 mark{background:#cfe4ff;color:#112e56;font-weight:650;border-radius:3px}
+.compare37 .answerLine35:nth-last-child(3) mark{background:#ffe1a4;color:#392700}
+.sheet button{min-width:48px}
+.sheet .sheetHead button{flex-shrink:0}
+.sheet .compareOpt37{display:flex;align-items:center;gap:12px;min-height:48px;margin-block:12px}
+.sheet #include37{width:22px;height:22px;flex:none}

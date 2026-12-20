@@ -67,7 +67,7 @@ vm.runInContext('('+function(){
  const rejected=grammarPick(legacy).key;
  state.grammar=bookState({dismissed:[rejected]});
  assert.equal(grammarPick(legacy).id,0);
- assert.match(grammarCard(legacy),/No matching chapter/);
+ assert.match(grammarCard(legacy),/No confident chapter match/);
  state.grammar=bookState();
  state.log=[legacy];assert.equal(weeklyGrammar(),'');
  state.log.push({...legacy,id:'b'.repeat(32)});assert.match(weeklyGrammar(),/2 sessions/);
@@ -82,7 +82,7 @@ vm.runInContext('('+function(){
  const article={tag:'Articles',said:'I am student',better:'I am a student'};
  const agreement={tag:'Subject-verb agreement',said:'He work',better:'He works'};
  const fixes=[correction,article,agreement,{...article}];
- const multi={...legacy,ai:{usable:true,corrections:fixes}};
+ const multi={...legacy,mode:'topic',ai:{usable:true,transcript:[article,agreement,article,agreement].map(x=>x.said).join('. '),corrections:fixes}};
  const chapters=sessionChapters(fixes);
  assert.deepEqual(chapters.map(p=>p.id),[72,2]);
  assert.equal(sessionChapters([article,{...article}]).length,1);
@@ -91,8 +91,10 @@ vm.runInContext('('+function(){
  assert.deepEqual(idsIn(grammarCard(multi)),[72,2]);
  state.log=[multi,{...multi,id:'b'.repeat(32)}];
  assert.deepEqual(idsIn(weeklyGrammar()).sort((a,b)=>a-b),[2,5,72]);
- assert.deepEqual(idsIn(correctionPanel(multi)),[72,2]);
+ // The correction panel ranks mistakes independently of the chapter summary.
+ assert.deepEqual(idsIn(correctionPanel(multi)).sort((a,b)=>a-b),[2,72]);
  const part=(session,cs)=>({phrases:[],plan:[],corrections:cs.map(({said,...c})=>({...c,quote:said,session}))});
+ state.log.push({...multi,id:'a'},{...multi,id:'b',ai:{...multi.ai,transcript:correction.said+'. '+correction.said}});
  const daily={ids:[['a'],['b']],parts:[part(1,fixes.slice(0,2)),part(1,fixes.slice(2)),part(2,[correction])]};
  assert.deepEqual(idsIn(showDayReport20(daily)),[72,2,5]);
  state.grammar=bookState({dismissed:[chapters[1].key],done:[5]});

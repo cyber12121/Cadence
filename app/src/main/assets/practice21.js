@@ -24,7 +24,8 @@ function soundSetup21(l){
  '<h1>'+esc(phoneLabel21(n))+'</h1><p>'+esc(phonePair21(n)[4])+'</p></article>'+
  section('Listen and compare')+'<div class="tools playback">'+[n,n^1].map(k=>btn('hearPhone21',esc(phoneLabel21(k)),'soft','sound',k)).join('')+'</div>'+
  '<p>In a quiet room, pause briefly before and after the word. Record at least one second.</p>'+
- btn('choosePhone21','Switch to '+esc(phonePair21(n)[1-n%2]),'link','refresh',n^1)+'</div>'+
+ btn('choosePhone21','Switch to '+esc(phonePair21(n)[1-n%2]),'link','refresh',n^1)+
+ btn('livePhone21','Compare with Gemini Live','link','sound',n)+'</div>'+
  '<div class="sessionActions">'+btn('start','Record one word','btn','mic')+'<small>Offline · Up to 10 seconds</small></div>';
 }
 function cleanMatch21(m){
@@ -61,6 +62,7 @@ function soundResult21(r){
  (m?.score!=null&&playing!==r.id?btn('focus21','Slow /'+esc(phonePair21(n)[2+n%2])+'/','soft','play'):'')+(last?playBtn(last,'Earlier take'):'')+btn('retain',r.keep?'Saved':'Keep audio','soft',r.keep?'tick':'')+'</div>':'')+
  box('<p>'+esc(phonePair21(n)[4])+'</p><div class="tools playback">'+[n,n^1].map(k=>btn('hearPhone21',esc(phonePair21(k)),'soft','sound',k)).join('')+'</div>')+
  btn('choosePhone21','Try again','btn','mic',n)+btn('choosePhone21','Try '+esc(other),'btn alt','refresh',n^1)+
+ btn('livePhone21','Check with Gemini Live','link','sound',n)+
  btn('lab21','Other sound pairs','link','book')+
  '<details><summary>How the match works</summary><p>Cadence compares the sound pattern with both words using six reference takes. Cadence aligns your word to both sets of references. The estimated sound region carries extra weight. Slow replay plays it twice with a little context. A score near 50 is ambiguous. This cannot certify pronunciation or identify every other word. It never changes your CEFR level.</p></details>'+
  takeMenu20(r)+btn('remove','Delete this session','link negative');
@@ -101,6 +103,7 @@ function action21(a,v){
  switch(a){
  case 'lab21':clearSound();go('lab21');break;
  case 'choosePhone21':startPhone21(+v);break;
+ case 'livePhone21':if(target21(+v)){const pair=phonePair21(+v);clearSound();startVoice28(2,pair[0]+' and '+pair[1]);}break;
  case 'focus21':{
   const m=item?.match21;
   if(m?.score!=null&&target21(item.phone21)&&canPlay(item))send('play',{id:item.id,speed:.75,from21:m.start,to21:m.end});

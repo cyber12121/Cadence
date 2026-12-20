@@ -22,11 +22,12 @@ import org.json.JSONObject;
 final class AutoBackup {
     private static final String ALIAS="cadence-automatic-backup-v1";
     private static final byte[] PASS_AAD="Cadence/AutoBackupPass/1".getBytes(StandardCharsets.UTF_8);
-    private static final int JOB=14711;
-    private static AutoBackup instance;
-    static synchronized AutoBackup get(Context context){
-        if(instance==null)instance=new AutoBackup(context.getApplicationContext());
-        return instance;
+    static final int BASE_JOB=14711;
+    private final int JOB;
+    private static final java.util.Map<Integer,AutoBackup> instances=new java.util.HashMap<>();
+    static AutoBackup get(Context context){return get(context,0);}
+    static synchronized AutoBackup get(Context context,int slot){
+        return instances.computeIfAbsent(slot,i->new AutoBackup(context.getApplicationContext(),i));
     }
 
     final Journal journal;
@@ -37,7 +38,8 @@ final class AutoBackup {
     private volatile String lastError="";
     volatile Runnable observer;
 
-    private AutoBackup(Context context){
+    private AutoBackup(Context context,int slot){
+        JOB=BASE_JOB+slot;
         app=context;
         prefs=app.getSharedPreferences("automatic",Context.MODE_PRIVATE);
         journal=new Journal(app);

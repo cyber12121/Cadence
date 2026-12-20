@@ -156,7 +156,7 @@ vm.runInContext('('+function(){
   assert.ok(profile().recurring.some(([k,v])=>k==='past tense'&&v.count>=2),'past tense must be recurring before dismissal');
   // Verify correctionPanel passes failedSkills signal (word order has prior 'again' repair)
   const cpHtml=correctionPanel(s2);
-  assert.ok(cpHtml.includes('Try saying it this way'));
+  assert.ok(cpHtml.includes('No recurring mistakes'));
   // Dismiss both past tense corrections (misheard + unhelpful) across both sessions
   page='report';item=s2;dismissCorrection(0,'misheard');
   item=s1;dismissCorrection(0,'unhelpful');

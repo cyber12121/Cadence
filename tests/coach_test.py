@@ -60,6 +60,7 @@ public class JSONObject {
  public boolean isNull(String k){return !o.has(k)||o.get(k).isJsonNull();}
  public String getString(String k){return o.get(k).getAsString();}
  public Object opt(String k){return new Gson().fromJson(o.get(k),Object.class);}
+ public Object remove(String k){return o.remove(k);}
  public String optString(String k){return optString(k,"");}
  public String optString(String k,String d){return o.has(k)&&!o.get(k).isJsonNull()?getString(k):d;}
  public boolean optBoolean(String k){return Boolean.TRUE.equals(opt(k));}
@@ -73,10 +74,13 @@ public class JSONArray {
  final JsonArray a;
  public JSONArray(){a=new JsonArray();}
  public JSONArray(JsonArray value){a=value;}
+ public JSONArray put(String value){a.add(value);return this;}
  public JSONArray put(JSONObject value){a.add(value.o);return this;}
  public String toString(){return a.toString();}
  public int length(){return a.size();}
  public JSONObject getJSONObject(int i){return new JSONObject(a.get(i).toString());}
+ public JSONObject optJSONObject(int i){return a.get(i).isJsonObject()?getJSONObject(i):null;}
+ public String getString(int i){return a.get(i).getAsString();}
 }''',
 'Probe.java':r'''package app.cadence.coach;
 import org.json.*;
@@ -120,7 +124,7 @@ public class Probe {
      if(sent.toString().contains("audio/wav")){
       assert chunkLength>0||fixedContentLength==body.size()||fixedContentLengthLong==body.size();
      }
-     assert sent.toString().contains("audio/wav")||sent.toString().contains("hello there")||sent.toString().contains("It was snowing.");
+     assert sent.toString().contains("audio/wav")||sent.toString().contains("hello there")||sent.toString().contains("It was snowing.")||sent.toString().contains("I goes by bus.");
      assert !sent.toString().contains("hidden")&&!sent.toString().contains("fake-");
     }
     return 200;
@@ -161,9 +165,11 @@ public class Probe {
   reply="<think>{}</think>\n{\"usable\":true,\"strength\":\"Good\",\"focus\":\"Pace\",\"drill\":\"Say more\"}";
   assert c.review(job).getString("drill").equals("Say more");
   assert sent.getJSONArray("messages").length()==2;
-  assert sent.getJSONArray("messages").getJSONObject(0).getString("content").equals(Coach.REVIEW_INSTRUCTION);
+  assert sent.getJSONArray("messages").getJSONObject(0).getString("content").equals(Coach.PLAIN_REVIEW_INSTRUCTION);
   assert Coach.REVIEW_INSTRUCTION.contains("up to 3 distinct genuine errors")&&Coach.REVIEW_INSTRUCTION.contains("Recommend 3 useful words");
-  assert Coach.REVIEW_INSTRUCTION.contains("one level above")&&Coach.REVIEW_INSTRUCTION.contains("conversational in b1")&&Coach.REVIEW_INSTRUCTION.contains("Never infer pronunciation");
+  assert Coach.REVIEW_INSTRUCTION.contains("cleanly at the practice level")&&Coach.REVIEW_INSTRUCTION.contains("one level above")&&Coach.REVIEW_INSTRUCTION.contains("Never infer pronunciation");
+  assert Coach.REVIEW_INSTRUCTION.contains("English Grammar in Use (Murphy)")&&Coach.REVIEW_INSTRUCTION.contains("Do not guess chapter numbers");
+  assert Coach.AUDIO_REVIEW_INSTRUCTION.contains("English Grammar in Use (Murphy)")&&Coach.AUDIO_REVIEW_INSTRUCTION.contains("not half or one sentence");
   assert sent.getJSONArray("messages").getJSONObject(1).getString("content").equals(sample);
   c.review(new JSONObject().put("text","{}").put("weekly",true));
   assert sent.getJSONArray("messages").getJSONObject(0).getString("content").equals(Coach.WEEKLY_INSTRUCTION);
@@ -246,14 +252,42 @@ public class Probe {
   assert g.review(job).getString("focus").equals("Tense");
   JSONObject config=sent.getJSONObject("generationConfig");
   assert ((Number)config.opt("temperature")).doubleValue()==0.2;
+  String mandatory=config.getJSONObject("responseSchema").getJSONArray("required").toString();
+  for(String key:new String[]{"grammar","corrections","phrases","strength","drill"})assert mandatory.contains(key);
+  for(String prompt:new String[]{Coach.REVIEW_INSTRUCTION,Coach.DEVICE_ESL_INSTRUCTION,Coach.AUDIO_REVIEW_INSTRUCTION})
+   assert prompt.contains("grammatical errors")&&prompt.contains("3 multiword phrases");
   JSONObject fields=config.getJSONObject("responseSchema").getJSONObject("properties");
   for(String key:new String[]{"usable","strength","focus","drill","phrases","evidence","confidence"})assert fields.opt(key)!=null;
+  assert !fields.has("answerReviews")&&fields.has("original");
   JSONObject corrections=fields.getJSONObject("corrections").getJSONObject("items").getJSONObject("properties");
   for(String key:new String[]{"said","better","tag","why"})assert corrections.opt(key)!=null;
   JSONObject levels=fields.getJSONObject("levels").getJSONObject("properties");
   for(String key:new String[]{"accuracy","range","coherence","interaction"})assert levels.opt(key)!=null;
   assert sent.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text").equals(Coach.REVIEW_INSTRUCTION);
   assert sent.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text").equals(sample);
+  JSONObject upgradeInput=new JSONObject().put("level","B1").put("target","B2").put("answers",new JSONArray()
+   .put(new JSONObject().put("id","1").put("question","How do you get to work?").put("answer","I goes by bus."))
+   .put(new JSONObject().put("id","2").put("question","Is it convenient?").put("answer","The stop is near my house.")));
+  JSONObject upgradeJob=new JSONObject().put("text",upgradeInput.toString()).put("upgrade37",true);
+  JSONArray upgrades=new JSONArray()
+   .put(new JSONObject().put("id","1").put("corrected","I go by bus.").put("upgrade","I take the bus to work.").put("why","‘I go’ fixes agreement. ‘Take the bus to work’ is more precise."))
+   .put(new JSONObject().put("id","2").put("corrected","The stop is near my house.").put("upgrade","The bus stop is close to home.").put("why","‘Close to home’ keeps the same meaning."));
+  JSONObject responsePart=new JSONObject().put("text",new JSONObject().put("upgrades",upgrades).toString());
+  JSONObject upgradeMock=new JSONObject().put("candidates",new JSONArray().put(new JSONObject().put("content",
+   new JSONObject().put("parts",new JSONArray().put(responsePart)))));
+  mock=upgradeMock.toString();
+  assert g.review(upgradeJob).getJSONArray("upgrades").length()==2;
+  JSONObject upgradeSchema=sent.getJSONObject("generationConfig").getJSONObject("responseSchema");
+  assert upgradeSchema.getJSONArray("required").getString(0).equals("upgrades");
+  assert upgradeSchema.getJSONObject("properties").getJSONObject("upgrades").getJSONObject("items").getJSONArray("required").length()==4;
+  assert sent.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text").equals(Coach.UPGRADE_INSTRUCTION);
+  assert sent.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text").equals(upgradeInput.toString());
+  try{c.review(upgradeJob);throw new AssertionError("Non-Google upgrade accepted");}catch(Coach.Issue expected){}
+  JSONObject c2Input=new JSONObject(upgradeInput.toString()).put("level","C2").put("target","C2");
+  assert g.review(new JSONObject().put("text",c2Input.toString()).put("upgrade37",true)).has("upgrades");
+  responsePart.put("text",new JSONObject().put("upgrades",new JSONArray().put(upgrades.getJSONObject(0))).toString());
+  mock=upgradeMock.toString();
+  try{g.review(upgradeJob);throw new AssertionError("Partial answer upgrades accepted");}catch(Coach.Issue expected){}
   mock="{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"usable\\\":true,\\\"grammarOnly\\\":true,\\\"focus\\\":\\\"Past tense\\\",\\\"strength\\\":\\\"Clear\\\",\\\"drill\\\":\\\"Try again\\\"}\"}]}}]}";
   assert g.review(new JSONObject().put("text",sample).put("grammar23",true)).optBoolean("grammarOnly");
   JSONObject gConfig=sent.getJSONObject("generationConfig");
@@ -324,9 +358,19 @@ public class Probe {
    JSONObject topicOut=g.analyse(recording,new JSONObject().put("id","topic1").put("context",topicCtx),null);
    assert topicOut.optBoolean("usable")&&topicOut.getJSONObject("levels").getString("fluency").equals("B1");
    assert sent.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text").contains("Analyse this speaking attempt");
+   JSONObject aConfig=sent.getJSONObject("generationConfig");
+   assert ((Number)aConfig.opt("temperature")).doubleValue()==0.2;
+   JSONObject aFields=aConfig.getJSONObject("responseSchema").getJSONObject("properties");
+   for(String key:new String[]{"usable","transcript","strength","focus","drill","follow","pronunciation","corrections","phrases","rewriteWhy","levels","evidence","confidence"})assert aFields.opt(key)!=null;
+   assert aFields.getJSONObject("levels").getJSONObject("properties").opt("fluency")!=null&&aFields.getJSONObject("levels").getJSONObject("properties").opt("clarity")!=null;
    assert sent.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text").contains("Plan vs improvise");
    assert sent.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(1).getJSONObject("inlineData").getString("mimeType").equals("audio/wav");
 
+   mock=new JSONObject().put("candidates",new JSONArray().put(new JSONObject().put("content",new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",new JSONObject().put("notes","Stress the first syllable.").toString())))))).toString();
+   JSONObject voice=g.analyse(recording,new JSONObject().put("context",new JSONObject().put("mode","voiceOnly38").put("prompt","PRIVATE_TEXT")),null);
+   assert voice.getJSONArray("voiceNotes38").getString(0).startsWith("Stress");
+   assert !sent.toString().contains("PRIVATE_TEXT");
+   assert sent.getJSONObject("generationConfig").getJSONObject("responseSchema").getJSONObject("properties").has("notes");
    JSONObject liveCtx=new JSONObject().put("mode","live").put("level","B1").put("prompt","Work and stress")
     .put("esl_topic",new JSONObject().put("title","Work").put("category","Work, Education & Money").put("kind","topic"))
     .put("turns",new JSONArray().put(new JSONObject().put("speaker","Partner").put("text","Do you enjoy your work?")).put(new JSONObject().put("speaker","Learner").put("text","Yes, I work hard every day.")));
@@ -352,6 +396,7 @@ public class Probe {
    JSONObject sConfig=sent.getJSONObject("generationConfig");
    assert ((Number)sConfig.opt("temperature")).doubleValue()==0.2;
    JSONObject sFields=sConfig.getJSONObject("responseSchema").getJSONObject("properties");
+   assert sFields.getJSONObject("word_notes").getJSONObject("items").getJSONObject("properties").has("heard");
    for(String key:new String[]{"usable","heard_transcript","strength","targets","chunk_drill","overall_score","confidence","focus"})assert sFields.opt(key)!=null;
    assert sConfig.getJSONObject("responseSchema").getJSONArray("required").length()==1;
    assert sent.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text").equals(Coach.SHADOW_INSTRUCTION);

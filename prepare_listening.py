@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(dir=root/'build') as tmp:
                         data.extend(f.readframes(f.getnframes()))
                         data.extend(bytes(int(hz*.16)*2))
                 assert len(data)>hz
-                subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(hz),'-ac','1','-i','pipe:0','-af','loudnorm=I=-18:TP=-2:LRA=9','-ar','24000','-b:a','64k',str(out/name)],input=data,check=True)
+                subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(hz),'-ac','1','-i','pipe:0','-af','loudnorm=I=-18:TP=-2:LRA=9','-ar','24000','-ac','1','-b:a','32k',str(out/name)],input=data,check=True)
                 manifest[name]=[hashlib.sha256(row[0].encode()).hexdigest(),hashlib.sha256((out/name).read_bytes()).hexdigest()]
             print('Ready',form,level,flush=True)
 (root/'tests/listening_checksums.json').write_text(json.dumps(manifest,indent=2))

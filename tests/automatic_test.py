@@ -57,7 +57,31 @@ public class SharedPreferences{
   public boolean commit(){return true;}
  }
 }''',
+'android/database/DatabaseErrorHandler.java':'package android.database; public interface DatabaseErrorHandler {}',
+'android/database/sqlite/SQLiteDatabase.java':'''package android.database.sqlite;
+public class SQLiteDatabase {
+ public interface CursorFactory {}
+ public String name;
+ public SQLiteDatabase(String name){this.name=name;}
+}''',
+'android/content/ContextWrapper.java':'''package android.content;
+import java.io.File;
+import android.database.sqlite.SQLiteDatabase;
+public class ContextWrapper extends Context {
+ private final Context base;
+ protected ContextWrapper(Context c){base=c;}
+ public Context getApplicationContext(){return base.getApplicationContext();}
+ public File getFilesDir(){return base.getFilesDir();}
+ public File getNoBackupFilesDir(){return base.getNoBackupFilesDir();}
+ public SharedPreferences getSharedPreferences(String n,int m){return base.getSharedPreferences(n,m);}
+ public File getDatabasePath(String n){return base.getDatabasePath(n);}
+ public SQLiteDatabase openOrCreateDatabase(String n,int m,SQLiteDatabase.CursorFactory f){return base.openOrCreateDatabase(n,m,f);}
+ public SQLiteDatabase openOrCreateDatabase(String n,int m,SQLiteDatabase.CursorFactory f,android.database.DatabaseErrorHandler h){
+  return base.openOrCreateDatabase(n,m,f,h);
+ }
+}''',
 'android/content/Context.java':'''package android.content;
+import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import java.io.*;
 public class Context {
@@ -66,7 +90,14 @@ public class Context {
  public volatile byte[] file;
  public volatile int writes;
  public final SharedPreferences prefs=new SharedPreferences();
- public SharedPreferences getSharedPreferences(String name,int m){return prefs;}
+ private final java.util.Map<String,SharedPreferences> stores=new java.util.HashMap<>();
+ public SharedPreferences getSharedPreferences(String name,int m){
+  return name.equals("automatic")?prefs:stores.computeIfAbsent(name,k->new SharedPreferences());
+ }
+ public File getFilesDir(){return new File("files");}
+ public File getDatabasePath(String n){return new File("databases",n);}
+ public SQLiteDatabase openOrCreateDatabase(String n,int m,SQLiteDatabase.CursorFactory f){return new SQLiteDatabase(n);}
+ public SQLiteDatabase openOrCreateDatabase(String n,int m,SQLiteDatabase.CursorFactory f,android.database.DatabaseErrorHandler h){return new SQLiteDatabase(n);}
  public File getNoBackupFilesDir(){return new File(".");}
  public Context getApplicationContext(){return this;}
  public Context getContentResolver(){return this;}
@@ -127,11 +158,30 @@ public class Probe{
  static void run()throws Exception{
   Context c=new Context();
   AutoBackup b=AutoBackup.get(c);
+  assert LearnerSpace.COUNT==1;
+  assert LearnerSpace.forSlot(c,0)==c&&LearnerSpace.backup(c,0)==b;
+  java.util.Set<File> paths=new java.util.HashSet<>();
+  for(int i=0;i<LearnerSpace.COUNT;i++){
+   Context learner=LearnerSpace.forSlot(c,i);
+   assert learner.getApplicationContext()==learner;
+   assert paths.add(learner.getFilesDir())&&paths.add(learner.getNoBackupFilesDir());
+   File db=learner.getDatabasePath("journal");
+   assert paths.add(db);
+   assert db.getName().equals(learner.openOrCreateDatabase("journal",0,null).name);
+   assert db.getName().equals(learner.openOrCreateDatabase("journal",0,null,null).name);
+   assert learner.getSharedPreferences("options",0).edit().putString("owner",""+i).commit();
+  }
+  for(int i=0;i<LearnerSpace.COUNT;i++)
+   assert (""+i).equals(LearnerSpace.forSlot(c,i).getSharedPreferences("options",0).getString("owner",null));
+  for(int invalid:new int[]{-1,1,LearnerSpace.COUNT}){
+   try{LearnerSpace.forSlot(c,invalid);throw new AssertionError();}catch(IllegalArgumentException expected){}
+  }
   assert b.commit("first","[]","[]",0,"change");
   assert !b.pending()&&c.writes==0;
   String sealed=b.seal(plain.toCharArray());
   assert !sealed.contains(plain);
   b.enable(Uri.parse("content://provider/123"),sealed,"backup.cadence");
+  assert !LearnerSpace.inUse(c,0,"content://provider/123");
   assert b.status().contains("keep=3");
   flush(b);
   assert c.grant&&c.writes==1&&!b.pending()&&Archive.encrypted(c.file);
@@ -220,5 +270,5 @@ with tempfile.TemporaryDirectory(dir=root/'build') as directory:
         p.parent.mkdir(parents=True,exist_ok=True)
         p.write_text(text,encoding='utf8')
     ext='.exe' if os.name=='nt' else ''
-    subprocess.run([jdk/('javac'+ext),'-encoding','UTF-8','-d',d,src/'Archive.java',*d.rglob('*.java')],check=True)
+    subprocess.run([jdk/('javac'+ext),'-encoding','UTF-8','-d',d,src/'Archive.java',src/'LearnerSpace.java',*d.rglob('*.java')],check=True)
     subprocess.run([jdk/('java'+ext),'-ea','-cp',d,'app.cadence.coach.Probe'],cwd=d,timeout=60,check=True)

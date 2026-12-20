@@ -47,10 +47,11 @@ function practiceLaunchers(){
   '<button data-a="surprise" class="startTopic"><span>'+ic('shuffle',25)+ic('arrow',19)+'</span><b>Surprise me</b><small>Random or custom topic</small></button></div>';
 }
 const practiceCategories=[
- ['speak','Conversation coach','Speak, discuss and role-play','chat'],
- ['listen','Pronunciation coach','Listen and sounds','sound'],
- ['grammar','Language coach','Grammar and words','book'],
- ['exams','Personal tutor','Exams and custom practice','target']
+ ['speak','Speaking','Conversation, role-play and solo drills','chat'],
+ ['listen','Listening','Listening clips, shadowing and sounds','sound'],
+ ['grammar','Grammar','Grammar lessons and mistake repair','book'],
+ ['vocab','Vocabulary','Saved words, recall and upgrades','chat'],
+ ['exams','Assessments & custom practice','Speaking checks, exams and packs','target']
 ];
 function categoryItems(cat){
  if(cat==='speak')return [
@@ -75,12 +76,15 @@ function categoryItems(cat){
   ...soundLessons.map(([label,pair],i)=>({title:label,sub:pair,icon:'sound',a:'soundLesson7',v:String(i)}))
  ];
  if(cat==='grammar')return [
+  {title:'Grammar bank',sub:'Review grammar corrections across sessions',icon:'book',a:'grammarBank36',v:''},
   {title:'Grammar coach',sub:'Guided questions with Gemini Live',icon:'book',a:'grammar28',v:''},
-  {title:'Vocabulary bank',sub:'Recall words from your reports',icon:'book',a:'bank22',v:''},
   {title:'Murphy grammar',sub:state.grammar.done.length+' of '+murphyCount()+' units complete',icon:'book',a:'book',v:''},
-  {title:C.modes.vocab[0],sub:C.modes.vocab[1],icon:C.modes.vocab[2],a:'mode',v:'vocab'},
-  {title:C.modes.upgrade[0],sub:C.modes.upgrade[1],icon:C.modes.upgrade[2],a:'mode',v:'upgrade'},
   {title:C.modes.review[0],sub:C.modes.review[1],icon:C.modes.review[2],a:'mode',v:'review'}
+ ];
+ if(cat==='vocab')return [
+  {title:'Vocabulary bank',sub:'Recall words from your reports',icon:'book',a:'bank22',v:''},
+  {title:C.modes.vocab[0],sub:C.modes.vocab[1],icon:C.modes.vocab[2],a:'mode',v:'vocab'},
+  {title:C.modes.upgrade[0],sub:C.modes.upgrade[1],icon:C.modes.upgrade[2],a:'mode',v:'upgrade'}
  ];
  if(cat==='exams')return [
   {title:'Practice exams',sub:'Speaking, listening and written papers',icon:'flag',a:'exams',v:''},
@@ -115,6 +119,10 @@ function recentActivities(){
 }
 function searchCatalog(){
  const items=[
+  {title:'Speaking studio',sub:'Sounds, word stress, dictation, pictures, rapid responses, storytelling, debate and sentence games',icon:'sound',a:'studioOpen',v:''},
+  {title:'Offline collections',sub:'Download-free practice packs',icon:'book',a:'library31',v:''},
+  {title:'Saved recordings',sub:'Compare recordings or free up space',icon:'sound',a:'files31',v:''},
+  {title:'Personal dictionary',sub:'Add a word or expression',icon:'book',a:'word31',v:'new'},
   {title:'Live speaking',sub:'Talk with Gemini',icon:'sound',a:'live',v:''},
   {title:'Surprise me',sub:'Random or custom topic',icon:'shuffle',a:'surprise',v:''},
   {title:'Text practice',sub:'Type or paste your answer',icon:'book',a:'type28',v:''},
@@ -143,6 +151,7 @@ function findMarkup(query){
  const q=topicText(query);
  if(!q)return '';
  const hits=searchCatalog().filter(x=>topicText(x.title+' '+x.sub).includes(q)).slice(0,12);
+ if(q.length>=2&&hits.length<12)hits.push(...Companion31.search(q).slice(0,12-hits.length));
  if(!hits.length)return '<div class="emptyState"><span class="bubble">'+ic('search')+'</span><b>Nothing matched “'+esc(query)+'”</b><small>Try a word like debate, grammar, backup or NVIDIA.</small></div>';
  return section('Matches',pil(hits.length))+list(hits.map(x=>line(x.title,x.sub+(x.adv?' · Advanced':''),x.icon,'runFind',x.a+'|'+x.v+'|'+(x.adv?'1':'0'))).join(''));
 }

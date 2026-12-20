@@ -129,25 +129,144 @@ function repetitionCard22(rows){
  }).join('')+'<small>Local suggestions for variety. Repetition alone is not a mistake.</small>');
 }
 function localWords22(r){
- if(!r.ai?.usable||r.ai.phrases.length>=3||r.ai.shadow||r.ai.grammarOnly||isFeedback(r))return;
+ if(!r.ai?.usable||r.ai.phrases.length>=8||r.ai.shadow||r.ai.grammarOnly||isFeedback(r))return;
  const existing=new Set(r.ai.phrases.map(phraseText));
  const sources=new Set(r.ai.phraseDetails.map(d=>phraseText(d?.source||'')));
  const distance=entry=>Math.abs(C.levels.indexOf(entry.row[4])-C.levels.indexOf(r.level||state.level)-1);
  for(const {row:[word,phrase,meaning,example,level],source} of matchingWords22(r).sort((x,y)=>distance(x)-distance(y))){
   if(existing.has(phraseText(phrase))||sources.has(phraseText(source)))continue;
+  if(r.ai.phrases.filter(s=>s.trim().includes(' ')===phrase.trim().includes(' ')).length>=3)continue;
   existing.add(phraseText(phrase));sources.add(phraseText(source));
   r.ai.phrases.push(phrase);r.ai.examples.push(example);
   r.ai.phraseDetails.push({source,meaning,local:true,usage:level+' practice · Use only if the meaning fits.'});
-  if(r.ai.phrases.length>=3)break;
+  if(r.ai.phrases.length>=8)break;
  }
+}
+function question32(id,quote){
+ if(!quote||!id)return '';
+ const row=state.log.find(r=>r.id===id&&!r.flagged);
+ if(!row)return '';
+ if(row.mode!=='live')return row.prompt||'';
+ try{
+  const turns=read20(row).turns||[],needle=phraseText(quote);
+  let question='',match='';
+  for(const t of turns){
+   if(t.who==='output'){question=t.text;continue}
+   if(needle&&(' '+phraseText(t.text)+' ').includes(' '+needle+' ')){
+    if(match&&match!==question)return '';
+    match=question;
+   }
+  }
+  return match.slice(0,480);
+ }catch{return ''}
+}
+function recallMask32(phrase){
+ const parts=phrase.match(/[\p{L}\p{N}]+/gu)||[];
+ return parts.length?new RegExp('(?<![\\p{L}\\p{N}])'+parts.join('[^\\p{L}\\p{N}]*')+'(?![\\p{L}\\p{N}])','giu'):null;
+}
+function practiceCue32(w){
+ const target=recallMask32(w.phrase);
+ const mask=s=>target?(s||'').replace(target,'____'):(s||'');
+ for(const text of [w.improved,w.example]){
+  const cue=mask(text);
+  if(text&&cue!==text&&cue.replace(/____/g,'').trim().length>=5)return cue;
+ }
+ const source=mask(w.source),meaning=mask(w.meaning),practice=mask(w.practice);
+ if(source&&!source.includes('____'))return 'Replace “'+source+'” in a sentence of your own.';
+ if(meaning&&!meaning.includes('____'))return 'Say a sentence meaning “'+meaning+'”.';
+ if(practice&&!practice.includes('____'))return practice;
+ return 'Recall the expression and use it in a sentence.';
+}
+function wordResult32(r){
+ if(r.mode!=='vocab'||r.heading!=='Complete it aloud'||!r.context)return '';
+ const i=profile().deck.findIndex(w=>w.key===r.context);
+ if(i<0)return '';
+ const w=profile().deck[i];
+ return box(eyebrow('Compare your recording')+'<h2>'+esc(w.phrase)+'</h2><p>'+esc(w.improved||w.example||w.meaning)+'</p>'+
+  btn('hearPhrase','Hear expression','soft','sound',i)+
+  (r.voice>=3&&w.due<=C.dayNo(Date.now())?'<p>Did you recall it without a hint?</p>'+btn('good','Yes, independently','btn','tick',i)+btn('again','Review tomorrow','btn alt','refresh',i):''));
+}
+function wordDetail32(w){
+ return (w.source?'<small>You said</small><p class="quote">'+esc(w.source)+'</p>':'')+
+  (w.improved?'<small>Try saying</small><p>'+esc(w.improved)+'</p>':'')+
+  (w.usageNote?'<b>'+(w.source?'Why this fits':'When to use it')+'</b><p>'+esc(w.usageNote)+'</p>':'')+
+  (w.practice?'<small>Try it aloud</small><p>'+esc(w.practice)+'</p>':'');
+}
+function mistakeComparison32(original,corrected){
+ const texts=[original||'',corrected||''];
+ const words=texts.map(s=>Array.from(s.matchAll(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu)));
+ const [a,b]=words,lookup=Array.from({length:a.length+1},()=>new Uint16Array(b.length+1));
+ const same=(i,j)=>a[i][0]===b[j][0];
+ for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)
+  lookup[i][j]=same(i,j)?1+lookup[i+1][j+1]:Math.max(lookup[i+1][j],lookup[i][j+1]);
+ const shared=[new Set(),new Set()];
+ for(let i=0,j=0;i<a.length&&j<b.length;){
+  if(same(i,j)){shared[0].add(i++);shared[1].add(j++)}
+  else if(lookup[i+1][j]>=lookup[i][j+1])i++;
+  else j++;
+ }
+ return texts.map((text,side)=>{
+  let end=0;
+  const html=words[side].map((word,i)=>{
+   const prefix=esc(text.slice(end,word.index));
+   end=word.index+word[0].length;
+   const value=esc(word[0]);
+   return prefix+(shared[side].has(i)?value:'<mark>'+value+'</mark>');
+  }).join('');
+  return html+esc(text.slice(end));
+ });
+}
+function mistakeDue32(e,now=Date.now()){
+ const days=e.due-C.dayNo(now);
+ return days<=0?'Due now':days===1?'Tomorrow':'In '+days+' days';
+}
+function mistakeRow32(e,i,now){
+ return '<button class="line mistakeRow32" data-a="notebook" data-v="'+esc(i)+'"><span class="grow"><b>'+
+  esc(e.tag)+'</b><small>'+esc(e.better)+'</small></span><span class="mistakeDue32">'+
+  esc(e.mastered?'Mastered':mistakeDue32(e,now))+'</span>'+ic('right',16)+'</button>';
+}
+function mistakeCard32(i){
+ const e=C.errors(learningState())[i];if(!e)return;
+ const unit=chapterForCorrection(e,e.sessionId);
+ const [original,corrected]=mistakeComparison32(e.said,e.better);
+ const why=(e.why||'').trim();
+ const shortWhy=why.match(/^(?:.+?(?:[.!?](?=\s|$)|$)\s*){1,2}/s)?.[0].trim()||why;
+ const sample=(kind,label,html,action)=>'<div class="mistakeSample32 '+kind+'"><div class="row"><b>'+label+'</b>'+
+  '<button class="link" aria-label="Listen to '+label.toLowerCase()+'" data-a="'+action+'" data-v="'+esc(i)+'">'+ic('sound',18)+'Listen</button></div><p>'+html+'</p></div>';
+ const dots=Array.from({length:3},(_,n)=>'<span'+(n<e.wins?' class="complete"':'')+'></span>').join('');
+ const alternatives=list(line('Gemini Live','Practise in conversation','mic','liveFix33',i)+line('Try a new situation','Apply the same rule in a new answer','refresh','fresh32',i));
+ sheet(e.tag,'<div class="mistakeDetail32">'+sample('original','Your wording',original,'listenOriginal32')+
+  sample('corrected','Corrected wording',corrected,'listenFix32')+
+  (why?'<section class="mistakeSection32"><h3>Why it changes</h3><p>'+esc(shortWhy)+'</p>'+
+   (shortWhy!==why?'<details><summary>Full explanation</summary><p>'+esc(why)+'</p></details>':'')+'</section>':'')+
+  (unit&&!state.grammar.dismissed?.includes(unit.key)?list(line(murphyTitle(unit.id),'Grammar · Unit '+unit.id,'book','unit',unit.id)):'')+
+  '<div class="mistakeProgress32"><span class="mistakeDots32" aria-hidden="true">'+dots+'</span><small>'+e.wins+
+  ' of 3 successful review days</small><small>'+esc(mistakeDue32(e))+'</small></div>'+
+  '<details class="mistakeSection32"><summary>More ways to practise</summary>'+alternatives+'</details></div>',
+  '<div class="mistakeFooter32">'+btn('choice32','Practise this mistake','btn','tick',i)+'</div>');
+}
+function practiceOrder34(r){
+ return topMistakes36(r).map(i=>'report:'+i);
+}
+function fixAction32(a,i){
+ const report=typeof i==='string'&&i.startsWith('report:')&&page==='report'?item:null;
+ const correction=report?.ai?.corrections?.[Number(i.slice?.(7))];
+ const e=report?(correction&&!C.optionalWording(correction)?{...correction,sessionId:report.id}:null):
+  typeof i==='string'&&i.startsWith('history:')?historicalFix36(i):C.errors(learningState())[Number(i)];
+ if(!e)return;
+ if(a==='fresh32')return begin('review',{error:e});
+ if(a==='liveFix33')return startMistakeLive28(e);
+ if(a==='listenFix32')return send('speak',{text:e.better});
+ if(a==='listenOriginal32')return send('speak',{text:e.said});
+ if(['choice32','right32','wrong32','nextQuiz36'].includes(a))return grammarQuiz36(a,i,e,report);
 }
 function phraseRow22(w,i,day=false){
  const m=w.meaning||'',source=w.source||'';
  return '<details class="word22"><summary><span>'+
-  (source?'<small>'+esc(source)+' →</small>':'')+'<b>'+esc(w.phrase)+'</b></span></summary>'+
+  '<b>'+esc(w.phrase)+'</b>'+(source?'<small>Instead of “'+esc(source)+'”</small>':'')+'</span></summary>'+
   (w.local?'<small>On-device suggestion</small>':'')+(m?'<p>'+esc(m)+'</p>':'')+(w.example?'<p class="quote">'+esc(w.example)+'</p>':'')+
-  (w.usage?'<small>'+esc(w.usage)+'</small>':'')+
-  (day?'':'<div class="tools">'+btn('hearWord','Listen','link','sound',i)+btn('tryWord22','Use in a sentence','link','mic',i)+(!isDraft()?btn('talkWord28','Try in conversation','link','chat',i):'')+'</div>')+'</details>';
+  wordDetail32({...w,usageNote:w.usage})+
+  (day?'':'<div class="tools">'+btn('hearWord','Listen','link','sound',i)+btn('saveReview31','Save word','link','book',i)+btn('wordQuiz33','Quiz me','link','tick','report:'+i)+btn('wordLive33','Gemini Live','link','mic','report:'+i)+'</div>')+'</details>';
 }
 // Recall grades use the original array index. Order the view only.
 function wordRows22(r){
@@ -315,15 +434,15 @@ function dedupeCoachObservations(report){
  return {observations:merged,mergedCount,byCoach};
 }
 function vocabulary22(r){
- const rows=wordRows22(r);
- const retry=!isFeedback(r)&&!isDraft()&&!r.flagged&&speech20(r)&&
-   rows.filter(w=>!w.local&&w.example).length<3&&(rows.length<8||rows.some(w=>!w.example||w.local));
+ const rows=wordRows22(r),words=rows.filter(w=>!w.phrase.trim().includes(' ')),phrases=rows.filter(w=>w.phrase.trim().includes(' '));
+ const incomplete=[words,phrases].some(set=>set.filter(w=>!w.local&&w.example).length<3);
+ const retry=!isFeedback(r)&&!isDraft()&&!r.flagged&&speech20(r)&&incomplete&&(rows.length<8||rows.some(w=>!w.example||w.local));
  if(!rows.length&&!retry)return '';
- const top=rows.slice(0,3);
- return section('Vocabulary')+box((top.length?'<small>Optional expressions for this situation</small>':'')+
-  (top.length?phraseRow22(top[0],top[0].index)+(top.length>1?'<details class="voiceMore"><summary>More vocabulary · '+(top.length-1)+'</summary>'+top.slice(1).map(w=>phraseRow22(w,w.index)).join('')+'</details>':''):'<p>The coach returned no vocabulary for this take.</p>')+
-  (rows.length?'<div id="studyPhrases">'+btn('bank22',rows.length>3?'Vocabulary bank · '+(rows.length-3)+' more':'Vocabulary bank','link','book')+'</div>':'')+
-  (retry?btn('findWords22','Ask for vocabulary','link','refresh'):''));
+ const groupRows=(title,set)=>set.length?'<h3>'+title+'</h3>'+set.slice(0,3).map(w=>phraseRow22(w,w.index)).join(''):'';
+ const extra=rows.length-Math.min(3,words.length)-Math.min(3,phrases.length);
+ return '<div class="reviewWords">'+(rows.length?groupRows('Words',words)+groupRows('Phrases',phrases):'<p>The coach returned no vocabulary for this take.</p>')+
+  (rows.length?'<div id="studyPhrases">'+btn('bank22',extra?'Vocabulary bank · '+extra+' more':'Vocabulary bank','link','book')+'</div>':'')+
+  (retry?btn('findWords22','Ask for vocabulary','link','refresh'):'')+'</div>';
 }
 // Guided takes use the existing parent, text and heading fields. Never count them as independent recall.
 function guidedFix22(r){
@@ -353,33 +472,66 @@ function repeatResult22(r){
   '<small>Guided practice checks wording only. Captions can miss words.</small>'+
   '<div class="tools">'+btn('retry','Repeat','soft','mic')+btn('independent22','Try without hints','link','arrow')+'</div>');
 }
-function quickReview22(r){
+function partialNote31(a){
+ if(!a._partial)return '';
+ const labels={usable:'assessment eligibility',strength:'strength',focus:'focus',drill:'exercise'};
+ const missing=a._partial.split(', ').map(k=>labels[k]).filter(Boolean);
+ return '<p role="status">Partial feedback · Missing '+esc(missing.join(', '))+'. '+
+  (missing.includes('exercise')?'Cadence supplied a practice exercise. ':'')+
+  (missing.includes('assessment eligibility')?'No level estimate was saved.':'')+'</p>';
+}
+function quickReview22(r,summaryOnly=false){
  const a=r.ai;
- const focus=clean20(a.focus,600),strength=clean20(a.strength,600);
- const brief=(s,n)=>s.length<=n?esc(s):esc(s.slice(0,n).replace(/\s+\S*$/,''))+'…';
- return '<article class="coach review22">'+eyebrow(a.grammarOnly?'Grammar focus':'Your next step')+'<h2>'+brief(focus,155)+'</h2>'+
-  (strength?'<p>'+brief(strength,170)+'</p>':'')+
-  (a.drill?btn('drill','Practise for 1 minute','btn lime','mic'):'')+'</article>'+
-  coachEvidence28(r)+progressSince22(r)+correctionPanel(r)+grammarCard(r)+(a.grammarOnly?'':vocabulary22(r));
+ const focus=clean20(a.focus,1500),strength=clean20(a.strength,1500);
+ if(summaryOnly){
+  const preview=(text,label)=>{
+   if(!text)return '';
+   const first=text.match(/^.{1,145}?[.!?](?=\s|$)/)?.[0];
+   if(!first&&text.length>145)return more22(label+'22',label,'<p>'+esc(text)+'</p>');
+   return '<p>'+esc(first||text)+'</p>'+(first&&text.length>first.length?more22(label+'22',label,'<p>'+esc(text.slice(first.length).trim())+'</p>'):'');
+  };
+  return partialNote31(a)+'<article class="coach review22">'+eyebrow(a.grammarOnly?'Grammar focus':'Your next step')+
+   preview(focus,'Focus')+
+   (strength&&strength!==focus?preview(strength,'Strengths'):'')+'</article>';
+ }
+ const view=state.prefs.feedbackView||'Balanced';
+ const extra=coachEvidence28(r)+progressSince22(r)+repeatedLanguage31(r)+grammarCard(r);
+ return quickReview22(r,true)+
+  (a.drill?btn('drill','Practise for 1 minute','btn lime','mic'):'')+
+  correctionPanel(r,view)+
+  (a.grammarOnly?'':vocabulary22(r))+
+  (view==='Detailed'?extra:more22('extraEvidence32','More coaching notes',extra));
 }
 function rewriteTarget22(level){
  const levels=C.levels;
  return levels[Math.min(levels.length-1,Math.max(0,levels.indexOf(level||state.level))+1)];
 }
-function improve22(r){
+function rewriteLevels31(level){
+ const i=Math.max(0,C.levels.indexOf(level||state.level));
+ return [...new Set([C.levels[i],rewriteTarget22(C.levels[i])])].map(k=>k.toLowerCase());
+}
+function improve22(r,details='',compact=false){
  const a=r.ai;
- const target=rewriteTarget22(r.level),key=target.toLowerCase();
- const choices=a[key]?[[key,target+' example']]:[];
- return (a.focus?.length>155||a.strength?.length>170?box('<p>'+esc(a.strength)+'</p><p>'+esc(a.focus)+'</p>'):'')+
-  (choices.length?box((a.original?'<p class="quote">'+esc(a.original)+'</p>':'')+choices.map(([k,label])=>
-  '<div class="studyLine"><span class="grow"><b>'+label+'</b><p>'+esc(a[k])+'</p></span>'+btn('read','Listen','link','sound',k)+'</div>').join('')):'');
+ const level=r.level||state.level;
+ const target=rewriteTarget22(level);
+ const heading=target!==level&&a[target.toLowerCase()]?'Compare your answer with '+target+' (next CEFR practice level)':a[level.toLowerCase()]?'Compare your answer with '+level:'Answer feedback';
+ const choices=rewriteLevels31(level).reverse().filter(k=>a[k]).map(k=>{
+  const name=k.toUpperCase();
+  return [k,name+' example · '+(name===level?'Clean '+name:'Next level')];
+ });
+ const notes=!compact&&(a.focus?.length>155||a.strength?.length>170)?box('<p>'+esc(a.strength)+'</p><p>'+esc(a.focus)+'</p>'):'';
+ const examples=choices.length?box((a.original?'<b>Your answer</b><p class="quote">'+esc(a.original)+'</p>':'')+choices.map(([k,label],index)=>
+  (index?'<details><summary>Clean '+esc(level)+' example</summary>':'')+'<div class="studyLine rewrite31"><span class="grow"><b>'+label+'</b><p>'+esc(a[k])+'</p></span>'+btn('read','Listen','link','sound',k)+(isDraft()?'':btn('tryRewrite31','Practise','link','mic',k))+'</div>'+(index?'</details>':'')).join('')+
+   (a.rewriteWhy?'<p><b>What changed</b> '+esc(a.rewriteWhy)+'</p>':'')+'<small>Practice examples only. These examples do not determine your CEFR level.</small>'):'';
+ return notes+(compact?more22('examples32','Compare answers',examples):((choices.length||details)?section(heading):'')+examples)+
+  more22('analysis22',a.grammarOnly?'Grammar evidence':'Detailed feedback',details);
 }
 function more22(id,title,body){
  return body?'<details class="card more22" id="'+id+'"><summary>'+esc(title)+'</summary>'+body+'</details>':'';
 }
 function drill22(r){
  const a=r.ai,phrase=wordRows22(r)[0]?.phrase,fix=a.corrections.find(c=>!C.optionalWording(c));
- const task=a.drill||'Express the same idea in a different situation.';
+ const task=fix?.practice||a.drill||'Express the same idea in a different situation.';
  const prompt=task+(phrase&&!task.toLowerCase().includes(phrase.toLowerCase())?' If it fits, use “'+phrase+'”.':'');
  begin('review',{override:{level:r.level,seconds:60,prompt,text:fix?.better||'',repair:fix?.tag.toLowerCase()||'',heading:'One-minute practice',parent:r.id}});
 }
@@ -409,14 +561,20 @@ function receiveWords22(v){
  const q=wordJob22;
  if(!busy||requested!=='words22'||!q||q.id!==item?.id)return;
  wordJob22=null;requested=busy='';hide();
- const words=C.normaliseHints({phrases:v.phrases,vocabulary:v.vocabulary,examples:v.examples});
+ const words=C.normaliseHints({words:v.words,phrases:v.phrases,vocabulary:v.vocabulary,examples:v.examples});
  C.groundQuotes(words,speechLines22(item));
  const a=item.ai,phrases=a.phrases.slice(),examples=[...(a.examples||[])],phraseDetails=phrases.map((_,i)=>a.phraseDetails?.[i]||{});
  let added=0;
  for(const [i,phrase] of words.phrases.entries()){
-  if(!words.examples[i]||added>=3)continue;
+  if(!words.examples[i]||added>=6)continue;
   let at=phrases.findIndex(p=>normalPhrase(p)===normalPhrase(phrase));
-  if(at===-1){if(phrases.length>=8)continue;at=phrases.length}
+  if(at===-1){
+   const sameGroup=p=>p.trim().includes(' ')===phrase.trim().includes(' ');
+   if(phrases.filter(sameGroup).length>=3||phrases.length>=8){
+    at=phrases.findIndex((p,j)=>sameGroup(p)&&phraseDetails[j]?.local);
+    if(at<0)continue;
+   }else at=phrases.length;
+  }
   else if(examples[at]&&!phraseDetails[at]?.local)continue;
   phrases[at]=phrase;examples[at]=words.examples[i];phraseDetails[at]=words.phraseDetails[i];added++;
  }
@@ -494,6 +652,15 @@ function remapReviews22(r,ai){
  }
  return kept;
 }
+function voiceOnly38(r){
+ return !!(r?.ai?.usable&&state.log.includes(r)&&!r.flagged&&!r.check&&!r.mock&&!r.ai.shadow&&canPlay(r)&&
+  (r.textReview20||r.mode==='live'&&!r.audioReview23));
+}
+function voicePanel38(r){
+ const notes=(r.voiceNotes38||[]).map(t=>'<p class="transcript">'+esc(t)+'</p>').join('');
+ return (notes?more22('delivery38','Voice feedback',notes):'')+
+  (voiceOnly38(r)?btn('voiceOnly38',notes?'Review audio again':'Add audio-only feedback','btn alt','mic'):'');
+}
 function receiveAudio22(v){
  let ai=C.normalise({...v,rubric:C.rubric});
  busy=requested='';hide();
@@ -533,7 +700,7 @@ function shadowReport22(r,can,facts,compare,source,actions,saving){
    (t.observed?'<p><small>Heard · </small>'+esc(t.observed)+'</p>':'')+
    (t.drill?'<p><small>Drill · </small>'+esc(t.drill)+'</p>':'')+
    (t.word||t.drill?'<div class="tools">'+btn('speakShadowTarget','Listen','soft','sound',i)+'</div>':''))).join(''):
-  box('<p>No clear word, sound or stress issues stood out in this take.</p>');
+  (a.word_notes?.length?'':box('<p>No specific sound or stress drills were returned for this take.</p>'));
  return header('Pronunciation report',saving?btn('saveCall','Save','link'):btn('done','Done','link'))+
   eyebrow(esc(title20(r))+' · '+fmt(r.time))+
   (can&&!r.keep?'<div class="row"><small>Leaving deletes this audio.</small>'+btn('retain','Keep audio','soft')+'</div>':'')+
@@ -541,7 +708,7 @@ function shadowReport22(r,can,facts,compare,source,actions,saving){
   '<h2>'+esc(a.chunk_drill||a.focus)+'</h2>'+
   (a.strength?'<p>'+esc(a.strength)+'</p>':'')+
   btn('retry','Try again','btn lime','refresh')+'</article>'+
-  section('Target vs what Gemini heard')+box(
+  Studio.evidence(r)+section('Target vs what Gemini heard')+box(
    '<small>Target sentence</small><div class="quote">'+esc(r.text||r.prompt)+'</div>'+
    '<small>What Gemini heard</small><p class="transcript">'+esc(a.heard_transcript||a.transcript)+'</p>'+
    (a.overall_score!=null?dataLine('Match score',a.overall_score+' / 100'):'')+
@@ -553,92 +720,410 @@ function shadowReport22(r,can,facts,compare,source,actions,saving){
   more22('facts22','Progress and model details',facts+compare+source)+
   (saving?'':more22('options22','More actions',actions));
 }
+let reportView32={id:'',key:'overview'};
+function compareAttempts34(r){
+ if(!r.parent||r.flagged)return '';
+ const earlier=learningState().log.find(x=>x.id===r.parent&&!x.flagged&&x.time<r.time);
+ if(!earlier)return '';
+ let before=earlier.ai?.corrections?.find(c=>r.repair&&C.skillTag(c.tag)===C.skillTag(r.repair))?.said;
+ if(!before)try{before=speech20(read20(earlier))}catch{before=''}
+ const after=speech20(r);
+ if(!before&&!canPlay(earlier)||!after&&!canPlay(r))return '';
+ const sample=(row,label,text)=>'<p><b>'+label+'</b></p><p>'+esc(clean20(text||'',350))+'</p>'+(canPlay(row)?playBtn(row,'Hear '+label.toLowerCase()):'');
+ return '<details class="block8"><summary>Compare attempts</summary>'+sample(earlier,'Before',before)+sample(r,'Now',after)+'</details>';
+}
+let upgradeJob37=null;
+function exchanges37(r){
+ if(r.mode==='live')return discussionRows35(r,true);
+ return [{id:'1',prompt:r.prompt||'',answer:r.ai?.transcript||r.caption||''}];
+}
+function validUpgrades37(r,values=r.upgrades37){
+ if(!Array.isArray(values))return [];
+ const rows=new Map(exchanges37(r).map(row=>[row.id,row])),seen=new Set(),out=[];
+ for(const v of values){
+  const row=rows.get(v?.id);
+  if(!row?.answer||seen.has(row.id)||v.source!==row.answer||v.question!==row.prompt||v.level!==r.level||
+   !['corrected','upgrade','why'].every(k=>typeof v[k]==='string'&&v[k].trim()&&v[k].length<=180000))continue;
+  seen.add(row.id);
+  const {id,level,question,source,corrected,upgrade,why}=v;
+  out.push({id,level,question,source,corrected,upgrade,why});
+ }
+ return out;
+}
+// Keep unfinished fragments in memory until the complete answer validates.
+const fragments37=new WeakMap();
+function plan37(r){
+ if(!r||r.flagged||r.ai?.grammarOnly||r.ai?.shadow||r.esl23?.kind==='grammar'||r.mode==='shadow'||!C.levels.includes(r.level))return null;
+ const done=new Set(validUpgrades37(r).map(v=>v.id)),level=r.level,target=rewriteTarget22(level);
+ const batches=[];
+ let answers=[],size=0;
+ for(const {id,prompt:question,answer} of exchanges37(r)){
+  if(!answer.trim()||done.has(id))continue;
+  if(answer.length>16000){
+   if(answers.length){batches.push(JSON.stringify({level,target,answers}));answers=[];size=0}
+   let rest=answer;
+   while(rest){
+    let end=Math.min(16000,rest.length);
+    if(end<rest.length){
+     const space=rest.lastIndexOf(' ',end-1);
+     if(space>8000)end=space+1;
+     else if(/[\uD800-\uDBFF]/.test(rest[end-1]))end--;
+    }
+    const part=rest.slice(0,end);
+    rest=rest.slice(end);
+    if(part.trim())batches.push(JSON.stringify({level,target,answers:[{id,question,answer:part}]}));
+   }
+   continue;
+  }
+  if(answers.length&&(size+answer.length+question.length>16000)){
+   batches.push(JSON.stringify({level,target,answers}));answers=[];size=0;
+  }
+  answers.push({id,question,answer});size+=answer.length+question.length;
+ }
+ if(answers.length)batches.push(JSON.stringify({level,target,answers}));
+ if(batches.some(t=>t.length>100000))return {tooLong:true};
+ return batches.length?{id:r.id,model:selectedModel('google'),batches}:null;
+}
+function preview37(q){
+ if(q.tooLong)return '<p>A question exceeds the model input limit. You can still send the regular review.</p>';
+ const warning=q.batches.length>2?'<p role="alert"><b>Long transcript</b> · Comparing all answers needs '+q.batches.length+' separate Google requests. Each may cost money. You can skip comparison.</p>':'';
+ return warning+'<details class="preview"><summary>Comparison · '+q.batches.length+' extra Gemini text request(s)</summary><b class="modelId">'+esc(q.model)+'</b><p>Google receives these questions and answers for corrections and upgrades. No audio. Charges and provider retention may apply.</p>'+
+ q.batches.map(t=>'<p class="transcript">'+esc(t)+'</p>').join('')+'</details>';
+}
+function askUpgrade37(){
+ if(busy||!item?.ai?.usable||!state.log.includes(item))return;
+ if(!hasKey('google'))return send('googleKey');
+ if(!selectedModel('google'))return openModels('google');
+ const q=plan37(item);
+ if(!q)return;
+ if(q.tooLong)return toast('Question exceeds the model input limit. No answers sent.');
+ upgradeJob37=q;
+ sheet('Compare answers',preview37(q),btn('sendUpgrade37',q.batches.length>2?'Send all '+q.batches.length+' requests':'Send to Google','btn')+btn('dismiss','Cancel','link'));
+}
+function current37(q){
+ if(!q||q.tooLong||!state.log.includes(item)||!item.ai?.usable||!hasKey('google'))return false;
+ const fresh=plan37(item),partial=fragments37.get(q);
+ if(partial){
+  if(!fresh?.batches||fresh.batches.slice(0,partial.sent.length).some((t,i)=>t!==partial.sent[i]))return false;
+  fresh.batches.splice(0,partial.sent.length);
+ }
+ return JSON.stringify(q)===JSON.stringify(fresh);
+}
+function sendUpgrade37(){
+ if(busy)return;
+ const q=upgradeJob37;
+ upgradeJob37=null;
+ if(!current37(q))return;
+ if(allowance8(false).left<q.batches.length)return toast('Not enough requests left for the full comparison. Your report is saved.');
+ upgradeJob37=q;requested='upgrade37';
+ showBusy('Comparing answers · '+q.batches.length+' remaining');
+ send('liveReview',{provider:'google',model:q.model,text:q.batches[0],upgrade37:true});
+}
+function receiveUpgrade37(v){
+ if(!busy||requested!=='upgrade37')return;
+ const q=upgradeJob37;
+ upgradeJob37=null;busy=requested='';hide();
+ if(!current37(q))return;
+ const {level,answers}=JSON.parse(q.batches[0]);
+ const rows=Array.isArray(v?.upgrades)?v.upgrades:[];
+ const original=answers.length===1&&exchanges37(item).find(a=>a.id===answers[0].id);
+ let results;
+ if(original&&original.answer.length>16000){
+  const part=validUpgrades37(item,rows.map(x=>({...x,level,source:original.answer,question:original.prompt})));
+  if(rows.length!==1||rows[0]?.id!==original.id||part.length!==1)return toast('Incomplete comparison. Try again from your report.');
+  const partial=fragments37.get(q)||{sent:[],parts:[]};
+  partial.parts.push(part[0]);
+  if(q.batches.length>1&&JSON.parse(q.batches[1]).answers[0].id===original.id){
+   partial.sent.push(q.batches.shift());
+   fragments37.set(q,partial);upgradeJob37=q;return sendUpgrade37();
+  }
+  fragments37.delete(q);
+  const join=k=>partial.parts.map(x=>x[k]).join(' ');
+  results=validUpgrades37(item,[{...part[0],corrected:join('corrected'),upgrade:join('upgrade'),why:join('why')}]);
+ }else results=validUpgrades37(item,rows.map(x=>{
+  const a=answers.find(a=>a.id===x?.id);
+  return {...x,level,source:a?.answer,question:a?.question};
+ }));
+ if(rows.length!==answers.length||results.length!==answers.length)return toast('Incomplete comparison. Try again from your report.');
+ if(!change20(item,{upgrades37:validUpgrades37(item).concat(results)}))return toast('Could not save the comparison.');
+ render(false);
+ q.batches.shift();
+ if(q.batches.length){upgradeJob37=q;sendUpgrade37()}
+}
+function compare37(r,rows){
+ const level=r.level,target=rewriteTarget22(level);
+ const changed=(before,after)=>before.length*after.length<=16000000?mistakeComparison32(before,after)[1]:esc(after);
+ const line=(label,html)=>'<div class="answerLine35"><small>'+esc(label)+'</small><p>'+html+'</p></div>';
+ return '<h2>Compare answers</h2><small>Highlights show edits from the line above. Check that the suggestions keep your meaning.</small>'+
+ exchanges37(r).map(row=>{
+  const v=rows.find(x=>x.id===row.id);
+  return '<article class="exchange35 compare37"><h3>Turn '+row.id+'</h3>'+
+   (row.prompt?line(r.mode==='live'?'Coach':'Prompt',esc(row.prompt)):'')+
+   line('Original',esc(row.answer||'No answer captured.'))+
+   (v?line('Corrected · '+level,changed(row.answer,v.corrected))+
+    line((level===target?'Refined':'Next level')+' · '+target,changed(v.corrected,v.upgrade))+
+    line('Why this works',esc(v.why)):'')+'</article>';
+ }).join('');
+}
+function detailedCoach35(r){
+ const a=r.ai,level=r.level||state.level,next=rewriteTarget22(level);
+ const line35=(label,text)=>text?'<div class="answerLine35"><small>'+esc(label)+'</small><p>'+esc(text)+'</p></div>':'';
+ const notes=[['What went well',a.strength],['What to improve',a.focus],['Coach’s observations',a.evidence],['Next exercise',a.drill]];
+ const seen=new Set();
+ const coach=notes.map(([label,text])=>{
+  if(typeof text!=='string'||!text.trim()||seen.has(text))return '';
+  seen.add(text);return line35(label,text);
+ }).join('');
+ const rows=discussionRows35(r),reviews=new Map((a.answerReviews||[]).map(v=>[v.id,v]));
+ const compare=(current,upgrade,why)=>line35('Corrected · '+level,current)+
+  (next===level?'':line35('Next level · '+next,upgrade))+line35('Coach’s feedback',why);
+ const transcript=r.mode==='live'?(r.turns||[]).map(t=>line35(t.who==='input'?'You':'Partner',t.text)).join(''):
+  line35('Your transcript',a.transcript||r.caption);
+ const audio=r.audioReview23&&a.transcript?more22('audioText35','Audio transcript',line35('From the recording',a.transcript)):'';
+ const skipped=deviceEsl31(r)?remaining31(r)?.questions||[]:[];
+ const unanswered=skipped.length?'<h3>Unanswered questions</h3>'+skipped.map((q,i)=>line35('Question '+(i+1),q)).join(''):'';
+ const upgrades=validUpgrades37(r);
+ if(upgrades.length)return '<section class="coachNotes35"><h2>Coach feedback</h2>'+coach+'</section>'+compare37(r,upgrades)+unanswered+audio;
+ const exchanges=rows.map(row=>{
+  const review=reviews.get(row.id);
+  const missing=row.answer&&(!review?.corrected||(next!==level&&!review?.upgrade));
+  return '<article class="exchange35"><h3>'+esc(row.prompt?'Question '+row.id:'Answer '+row.id)+'</h3>'+
+   line35('Partner',row.prompt)+line35('Your answer',row.answer||'No answer captured.')+
+   (review?compare(review.corrected,review.upgrade,review.coach):'')+
+   (missing?'<small>Not all versions were returned for this answer.</small>':'')+'</article>';
+ }).join('');
+ const example=compare(a[level.toLowerCase()],a[next.toLowerCase()],a.rewriteWhy);
+ return '<section class="coachNotes35"><h2>Coach feedback</h2>'+coach+'</section>'+
+  (rows.length?'<h2>Discussion transcript</h2>'+exchanges+unanswered:'<h2>Transcript</h2>'+transcript)+audio+
+  (example&&(!rows.length||!reviews.size)?'<section class="exchange35"><h3>Session example</h3>'+line35('Original excerpt',a.original)+example+'</section>':'');
+}
+function reportSections32(r,previous,details){
+ const a=r.ai,gram=a.grammarOnly;
+ if(reportView32.id!==r.id)reportView32={id:r.id,key:'overview'};
+ const names={overview:'Summary',mistakes:'Fixes',words:'Words',practice:'Practice'};
+ if(gram)delete names.words;
+ const active=Object.hasOwnProperty.call(names,reportView32.key)?reportView32.key:'overview';
+ const panel=(key,html)=>'<section id="review32-'+key+'" aria-label="'+names[key]+'"'+(key===active?'':' hidden')+'>'+html+'</section>';
+ const order=practiceOrder34(r),count=order.length;
+ const rankedReport={...r,ai:{...a,corrections:order.map(key=>a.corrections[Number(key.slice(7))])}};
+ const grammar=grammarPick(rankedReport);
+ const first=order[0];
+ const start=first?btn('choice32','Practise my mistakes','btn lime','tick',first):
+  !gram&&a.phrases.length?btn('wordQuiz33','Practise vocabulary','btn lime','book','report:0'):btn('drill','Try a new answer','btn lime','mic');
+ const unit=grammar.id?list(line(murphyTitle(grammar.id),'Recommended grammar · Unit '+grammar.id,'book','unit',grammar.id)):'';
+ const view=state.prefs.feedbackView||'Balanced';
+ const expand=html=>view==='Detailed'?html.replace(/<details class="card more22" id="(analysis22|grammar32)">/g,'<details class="card more22" id="$1" open>'):html;
+ const summary=view==='Quick'&&count?correctionPanel(r,'Quick'):quickReview22(r,true);
+ const canCompare=view!=='Quick'&&!gram&&a.usable&&state.log.includes(r);
+ const offer=canCompare&&plan37(r)?btn('askUpgrade37',r.upgrades37?.length?'Compare remaining answers':'Compare answers with Gemini','btn alt'):'';
+ const saved37=canCompare&&view==='Balanced'&&validUpgrades37(r).length?more22('compare37','Compare answers',compare37(r,validUpgrades37(r))):'';
+ const overview=voicePanel38(r)+offer+(view==='Detailed'&&!gram?partialNote31(a)+detailedCoach35(r):summary+saved37)+start+
+  expand(improve22(r,details+goalReport34(r),true))+compareAttempts34(r);
+ const task=clean20(a.drill||a.focus||'',4000);
+ const question=task.match(/(?:^|['“"‘]|[.:!]\s+)([^'“"‘.!?]{5,150}\?)/)?.[1];
+ const prompt=question||task.match(/^.{1,160}?[.!?](?=\s|$)/)?.[0]||(task.length<=160?task:'Record a new answer');
+ const plan='<article class="challenge32">'+eyebrow('Speaking challenge')+'<h2>'+esc(prompt)+'</h2>'+
+  (task!==prompt?more22('tips32','Full instructions','<p>'+esc(task)+'</p>'):'')+
+  btn('drill','Record a new answer','btn','mic')+'</article>'+
+  more22('plan32','More practice',start+practicePlan(r)+nextStep(r))+remainingPanel31(r);
+ return '<nav class="reportNav32" aria-label="Review sections">'+Object.keys(names).map(k=>{
+  const n=k==='mistakes'?count:k==='words'?a.phrases.length:0;
+  return '<button data-a="reportView32" data-v="'+k+'" aria-label="'+names[k]+(n?' ('+n+')':'')+'" aria-pressed="'+(k===active)+'">'+names[k]+'</button>';
+ }).join('')+'</nav>'+
+  panel('overview',overview)+panel('mistakes',correctionPanel(r,view==='Detailed'?view:'Balanced')+expand(more22('grammar32','Grammar practice',unit+grammarCard(rankedReport)+repeatedLanguage31(r))))+
+  (gram?'':panel('words',vocabulary22(r)||box('No expressions were available for this sample.')))+
+  panel('practice',plan);
+}
 function report22(r,previous){
  const a=r.ai,live=isLive20(r),can=canPlay(r),gram=!!a?.grammarOnly;
  const stats=live?null:C.stats(a,r.seconds);
- const source=promptDetails(r)+(live?'<small class="modelId">Google Live · '+esc(r.voiceModel||'Model not recorded')+'</small>':'')+
+ const device=deviceEsl31(r);
+ const source=promptDetails(r)+(device?'<small>Device practice · Typed or dictated answers</small>':live?'<small class="modelId">Google Live · '+esc(r.voiceModel||'Model not recorded')+'</small>':'')+
   '<small class="modelId">'+esc(validProvider(r.provider)||r.provider==='free'?providerName(r.provider):(live||r.textReview20?'Provider not recorded':'Legacy provider'))+' · '+esc(r.reportModel||'Model not recorded')+
-  (r.audioReview23?' · Audio + Q&amp;A review':(live||r.textReview20?' · Based on captions':' · Audio review'))+'</small>'+
+  (r.audioReview23?' · Audio + Q&amp;A review':(device?' · Text review':live||r.textReview20?' · Based on captions':' · Audio review'))+'</small>'+
   (r.reportedModel?'<small class="modelId">Provider returned · '+esc(r.reportedModel)+'</small>':'')+sourceNotes(r);
  const check=live?(r.mock?mockResult(r):checkResult(r)):r.mode==='monthly'?monthlyResult(r):attemptGrade(r);
  const sounds=(C.notes(r).length?soundSummary(r):'')+(r.sound20?box('<b>Voice practice</b><p>'+esc(r.sound20)+'</p>'):'')+compareSound(r);
  const context=live?'<p>'+esc(r.prompt)+'</p>'+transcriptPanel(r):
   '<p>'+esc(r.prompt)+'</p><small>'+esc(r.captionBy||'Transcript')+(r.incomplete?' · Partial':'')+'</small>'+
   transcriptContent22(r,a.transcript||r.caption||'')+videoLink21(r)+listenReview(r);
- const facts=live?'<small>'+clock(r.seconds)+' call · '+C.stats({transcript:learnerText(r)},r.seconds).words+' words from you</small>':
+ const facts=live?'<small>'+(device?'Device practice · ':clock(r.seconds)+' call · ')+C.stats({transcript:learnerText(r)},r.seconds).words+' words from you</small>':
   metrics([[clock(r.seconds),'Recorded'],[clock(r.voice),'Speech ≈'],[r.pauses,'Long pauses']])+
   metrics([[stats.words,'Words'],[stats.pace,'Words/min'],[stats.fillers,'Um / uh']])+
   '<small>Noise can affect speech and pause estimates.</small>';
  const before=r.parent&&state.log.find(q=>q.id===r.parent);
  const prior=before||state.log.find(q=>q.id!==r.id&&q.time<r.time&&q.mode===r.mode);
- const compare=prior?section(before?'Compare attempts':'Previous session in this mode')+
+ const compare=prior&&!device&&!deviceEsl31(prior)?section(before?'Compare attempts':'Previous session in this mode')+
   box(dataLine(live?'Call time':'Recorded time',clock(prior.seconds)+' → '+clock(r.seconds))+
    (!live?dataLine('Estimated speech',clock(prior.voice)+' → '+clock(r.voice))+dataLine('Long pauses',prior.pauses+' → '+r.pauses):'')+
    (prior.ai?.focus?'<small>Earlier focus</small><p>'+esc(prior.ai.focus)+'</p>':'')+
    (canPlay(prior)?playBtn(prior,'Play earlier take'):'')):'';
  const saving=live&&(isDraft()||unsavedReport===r);
  const actions=btn('day20','Review this day','link','chart',C.dayNo(r.time))+takeMenu20(r)+
-  (live?resumeButton(r)+btn('repeatLive','Practise this scene again','btn alt','refresh'):btn('retry','Try again','btn alt','refresh'))+
+  (live?repeatConversation31(r):btn('retry','Try again','btn alt','refresh'))+
   flagControl8(r)+btn('remove','Delete this session','link negative');
  if(r.mode==='shadow'&&a?.shadow)return shadowReport22(r,can,facts,compare,source,actions,saving);
  const allowAudio=can&&googleReady&&!r.check&&!r.mock&&(['topic','shadow'].includes(r.mode)||(live&&!gram&&r.esl23?.kind!=='grammar'));
  const reEval=!saving&&!r.flagged&&(speech20(r)||allowAudio);
- return header(live?(gram?'Grammar review':'Live review'):'Session report',saving?btn('saveCall','Save','link'):btn('done','Done','link'))+
+ return header(device?'ESL review':live?(gram?'Grammar review':'Live review'):'Session report',saving?btn('saveCall','Save','link'):btn('done','Done','link'))+
   (saving?'<p role="alert">This report could not be saved. Free up space and tap Save.</p>':'')+
   eyebrow(esc(title20(r))+' · '+fmt(r.time))+
   (can&&!r.keep?'<div class="row"><small>Leaving deletes this audio.</small>'+btn('retain','Keep audio','soft')+'</div>':'')+
   checkWarning(r)+((r.check||r.mock||['placement','check','monthly'].includes(r.mode))?check:'')+
-  repeatResult22(r)+quickReview22(r)+turnEvidence28(r)+
-  (gram?'':more22('pronounce22','Pronunciation',sounds))+
+  wordResult32(r)+Studio.selfCheck(r)+repeatResult22(r)+reportSections32(r,previous,
+   coachEvidence28(r)+progressSince22(r)+turnEvidence28(r)+studyPanel(r,previous)+
+   (!live&&!['placement','check','monthly'].includes(r.mode)?check:'')+episodeReport10(r))+
+  more22('session32','Session details and actions',
+  (gram||device?'':more22('pronounce22','Pronunciation',sounds))+
   more22('recording22',live?'Conversation transcript':'Transcript and playback',(can?playback20(r):'')+context+transcriptDrill28(r))+
-  more22('analysis22',gram?'Detailed grammar feedback':'Detailed feedback',coachingFeedback(r,previous,true)+
-   (!live&&!['placement','check','monthly'].includes(r.mode)?check:'')+episodeReport10(r)+nextStep(r))+
   (reEval?more22('reviewAgain','Re-evaluate session',
    (allowAudio?'<p>Re-check your recording audio'+(live?' with your Q&amp;A (all 6 skills)':' (all skills)')+' or compare a text-only second opinion.</p>'+btn('sendGoogleAudio',live?'Check all 6 skills with audio + Q&amp;A':'Re-check audio with Gemini','btn alt','sound'):'<p>Compare a second opinion against your saved report. Choose Keep original report or confirm Replace report.</p>')+
    (speech20(r)?reportControls():'')):'')+
-  more22('facts22','Progress and model details',facts+(gram?'':fluencyCard(r))+compare+source)+
-  (saving?'':more22('options22','More actions',actions));
+  more22('facts22','Progress and model details',facts+(gram||device?'':fluencyCard(r))+compare+source)+
+  (saving?'':more22('options22','More actions',actions)));
 }
 
-let bankView22='all',bankCount22=15,bankQuery22='';
+const bankViews22={words:'Words',phrases:'Phrases',due:'Due'};
+let bankView22='words',bankCount22=15,bankQuery22='';
 function bankRows22(){
- const deck=profile().deck,day=C.dayNo(Date.now()),query=normalPhrase(bankQuery22);
- const rows=deck.map((w,i)=>({w,i})).filter(({w})=>
-  (!query||normalPhrase(w.phrase+' '+w.example+' '+(w.meaning||'')).includes(query))&&
-  (bankView22==='all'||(bankView22==='due'?w.due<=day:bankView22==='active'?['Active','Retained','Mastered'].includes(w.usage):!['Active','Retained','Mastered'].includes(w.usage))));
- return (rows.length?list(rows.slice(0,bankCount22).map(({w,i})=>
-  line(w.phrase,(w.usage==='Recognised'?(w.lapses?'Learning':'New'):w.usage)+' · '+(w.due<=day?'Due now':'In '+(w.due-day)+' days'),'book','recall',i,pil(w.stage+'/7'))).join('')):'<p>No matching expressions.</p>')+
-  (rows.length>bankCount22?btn('bankMore22','Show more','link'):'');
+ const day=C.dayNo(Date.now()),query=normalPhrase(bankQuery22);
+ const rows=profile().deck.map((w,i)=>({w,i})).filter(({w})=>{
+  const type=/\s/.test(w.phrase)?'phrases':'words';
+  if(bankView22==='due'?w.due>day:bankView22!==type)return false;
+  return !query||normalPhrase([w.phrase,w.source,w.example,w.meaning].join(' ')).includes(query);
+ });
+ const count='<small class="bankCount22" role="status">'+rows.length+(rows.length===1?' result':' results')+'</small>';
+ return count+(rows.length?rows.slice(0,bankCount22).map(({w,i})=>{
+  const usage=w.usage==='Recognised'?(w.lapses?'Learning':'New'):w.usage;
+  const due=w.due<=day?'Due now':w.due===day+1?'Tomorrow':'In '+(w.due-day)+' days';
+  return '<button class="bankRow22" data-a="recall" data-v="'+i+'"><span><b class="bankPair22">'+(w.source&&normalPhrase(w.source)!==normalPhrase(w.phrase)?
+   '<span>'+esc(w.source)+'</span><span aria-hidden="true"> → </span>':'')+'<span>'+esc(w.phrase)+'</span></b><small>'+
+   esc(usage)+' · '+due+'</small></span><span class="bankStage22" aria-label="Review stage '+w.stage+' of 7">'+w.stage+'/7</span>'+ic('right',16)+'</button>';
+ }).join(''):'<p>No matches. Try another search or filter.</p>')+
+ (rows.length>bankCount22?btn('bankMore22','Show more','link'):'');
 }
 function bank22(){
- const filters=[['all','All'],['due','Due'],['learning','Learning'],['active','Active']];
- sheet('Vocabulary bank','<label>Find a word or phrase<input id="filterWords22" value="'+esc(bankQuery22)+'" maxlength="80" autocomplete="off"></label>'+
-  '<div class="practiceChoices">'+filters.map(([k,title])=>'<button data-a="bankFilter22" data-v="'+k+'" aria-pressed="'+(bankView22===k)+'">'+title+'</button>').join('')+'</div>'+
-  '<div id="bankRows22">'+bankRows22()+'</div>');
+ const tabs=Object.entries(bankViews22).map(([key,name])=>
+  '<button class="soft" data-a="bankTab22" data-v="'+key+'" aria-pressed="'+(key===bankView22)+'">'+name+'</button>').join('');
+ sheet('Vocabulary bank','<div class="bankControls22"><input type="search" id="filterWords22" aria-label="Find a word or phrase" placeholder="Find a word or phrase" value="'+esc(bankQuery22)+'" maxlength="80" autocomplete="off">'+
+  '<div class="bankTabs22" role="group" aria-label="Vocabulary filters">'+tabs+'</div>'+
+  '</div><div id="bankRows22">'+bankRows22()+'</div>');
+}
+function refreshBank22(){
+ bankCount22=15;
+ $('bankRows22').innerHTML=bankRows22();
 }
 document.addEventListener('input',e=>{
- if(e.target.id==='filterWords22'&&$('bankRows22')){
-  bankQuery22=e.target.value;bankCount22=15;$('bankRows22').innerHTML=bankRows22();
- }
+ if(e.target.id==='filterWords22'&&$('bankRows22')){bankQuery22=e.target.value;refreshBank22()}
 });
+let wordQuiz33=null;
+function practiceWord33(action,key,selected){
+ const [source,index]=String(key).split(':');
+ const report=source==='report',a=report?item?.ai:null;
+ const entry=source==='dict'?state.journal.learning31?.words?.[index]:null;
+ const w=entry?{...entry,phrase:entry.term}:report?{...a?.phraseDetails?.[index],phrase:a?.phrases?.[index],example:a?.examples?.[index]}:profile().deck[index];
+ if(!w?.phrase)return;
+ if(action==='wordLive33')return startMistakeLive28({practiceType:'word',tag:'Use this expression',better:w.phrase,why:w.meaning||''});
+ const live=btn('wordLive33','Try with Gemini Live','btn','mic',key);
+ if(action==='wordAnswer33'){
+  const quiz=wordQuiz33;
+  if(!quiz||quiz.key!==key||quiz.answered||!Number.isInteger(selected)||!quiz.options[selected])return;
+  quiz.answered=true;
+  const results=quiz.options.map((option,i)=>{
+   const correct=option===w.phrase,chosen=i===selected;
+   const label=[correct?'Correct answer':'',chosen?'Your answer':''].filter(Boolean).join(' · ');
+   return '<li class="choiceResult33'+(correct?' correct':'')+(chosen?' selected':'')+'">'+
+    esc(option)+(label?'<small>'+label+'</small>':'')+'</li>';
+  }).join('');
+  return sheet(quiz.options[selected]===w.phrase?'That’s right':'Compare with the saved example',
+   (quiz.question?'<p class="quote">'+esc(quiz.question)+'</p>':'')+'<ul class="choiceResults33">'+results+'</ul>'+
+   (w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+(w.improved||w.example?'<p>'+esc(w.improved||w.example)+'</p>':''),
+   live+btn('wordQuiz33','Try again','link','refresh',key));
+ }
+ const cue=practiceCue32(w);
+ const alternatives=[...new Set([...(a?.phrases||[]),...(state.journal.learning31?.words||[]).map(x=>x.term),...profile().deck.map(x=>x.phrase)])]
+  .filter(x=>x&&x.toLowerCase()!==w.phrase.toLowerCase()).slice(0,3);
+ const mask=recallMask32(w.phrase);
+ const clue=[w.meaning,w.source].find(text=>text&&(!mask||!text.match(mask)));
+ let question=cue.includes('____')?cue:clue||'';
+ let title='Which expression was in your review?';
+ if(!alternatives.length&&w.source&&normalPhrase(w.source)!==normalPhrase(w.phrase)){
+  alternatives.push(w.source);
+  if(!question)question='Choose the suggested wording for “'+w.source+'”.';
+ }
+ if(!question||!alternatives.length){
+  title='Which spelling matches the saved expression?';
+  question='';
+  const letters=Array.from(w.phrase);
+  const index=letters.findIndex(letter=>/\p{L}/u.test(letter));
+  const typo=index<0?w.phrase+w.phrase:letters.map((letter,i)=>i===index?letter+letter:letter).join('');
+  alternatives.splice(0,alternatives.length,typo);
+ }
+ alternatives.splice(Math.floor(Math.random()*(alternatives.length+1)),0,w.phrase);
+ wordQuiz33={key,question,options:alternatives,answered:false};
+ sheet(title,(question?'<p class="quote">'+esc(question)+'</p>':'')+
+  alternatives.map((option,i)=>btn('wordAnswer33',esc(option),'btn alt','',key+':'+i)).join(''));
+}
 function action22(a,v){
- if(a==='dismiss'||a==='back'||a==='cancel'){wordJob22=null;pendingReview22=null;}
+ if(a==='dismiss'||a==='back'||a==='cancel'){wordJob22=null;pendingReview22=null;upgradeJob37=null;}
  switch(a){
+  case 'voiceOnly38':if(voiceOnly38(item))askGoogleAudio(true);break;
+  case 'askUpgrade37':askUpgrade37();break;
+  case 'sendUpgrade37':sendUpgrade37();break;
+  case 'reportView32':{
+   if(!item||!['overview','mistakes','words','practice'].includes(v))break;
+   reportView32={id:item.id,key:v};
+   const nav=document.querySelector('.reportNav32');
+   if(nav){
+    for(const b of nav.querySelectorAll('button')){
+     const selected=b.dataset.v===v;
+     b.setAttribute('aria-pressed',String(selected));
+     $('review32-'+b.dataset.v).hidden=!selected;
+     if(selected)b.focus({preventScroll:true});
+    }
+    nav.scrollIntoView({block:'nearest'});
+   }
+   break;
+  }
+  case 'allFix32':{
+   const rows=C.errors(learningState()),start=+v||0;
+   sheet('Mistake notebook',list(rows.slice(start,start+12).map((e,i)=>mistakeRow32(e,start+i)).join('')),
+    (start?btn('allFix32','Previous','soft','',start-12):'')+(start+12<rows.length?btn('allFix32','Next','soft','',start+12):''));
+   break;
+  }
+  case 'fresh32':case 'liveFix33':case 'listenFix32':case 'listenOriginal32':case 'choice32':case 'right32':case 'wrong32':case 'nextQuiz36':fixAction32(a,v);break;
+  case 'wordQuiz33':case 'wordLive33':practiceWord33(a,v);break;
+  case 'wordAnswer33':{
+   const separator=v.lastIndexOf(':');
+   practiceWord33(a,v.slice(0,separator),Number(v.slice(separator+1)));
+   break;
+  }
+  case 'lessonLive33':
+   if(page==='setup'&&lesson)startMistakeLive28({practiceType:'drill',tag:[C.modes[lesson.mode]?.[0],lesson.heading].filter(Boolean).join(' · '),better:lesson.text,why:lesson.prompt});
+   break;
   case 'dismissUnhelpful22':dismissCorrection(+v,'unhelpful');break;
   case 'keepOriginalReview22':pendingReview22=null;hide();toast('Original report kept.');break;
   case 'replaceReportConfirm22':confirmReplaceReport22();break;
   case 'replaceReport22':replaceReport22();break;
-  case 'bank22':bankView22='all';bankQuery22='';bankCount22=15;bank22();break;
-  case 'bankFilter22':bankView22=v;bankCount22=15;bank22();break;
+  case 'bank22':
+   bankView22=Object.hasOwnProperty.call(bankViews22,v)?v:profile().deck.some(w=>!/\s/.test(w.phrase))?'words':'phrases';
+   bankQuery22='';bankCount22=15;bank22();break;
+  case 'bankTab22':
+   if(!Object.hasOwnProperty.call(bankViews22,v)||!$('bankRows22'))break;
+   bankView22=v;
+   for(const b of document.querySelectorAll('.bankTabs22 button'))b.setAttribute('aria-pressed',String(b.dataset.v===v));
+   refreshBank22();break;
   case 'bankMore22':bankCount22+=15;$('bankRows22').innerHTML=bankRows22();break;
   case 'findWords22':askWords22();break;
   case 'sendWords22':sendWords22();break;
   case 'speakShadowChunk':if(item?.ai?.chunk_drill)send('speak',{text:item.ai.chunk_drill});break;
   case 'speakShadowTarget':if(item?.ai?.targets?.[+v]){const t=item.ai.targets[+v];send('speak',{text:t.word||t.drill})}break;
-  case 'practiceBank22':case 'tryWord22':{
-   const bank=a==='practiceBank22',phrase=bank?profile().deck[+v]?.phrase:item?.ai?.phrases[+v];
-   if(phrase)begin('vocab',{override:{seconds:60,level:bank?state.level:item.level,text:phrase,heading:'Use it in context',prompt:'Use this expression in a new situation. Give a reason, then a second example.'}});
-   break}
+  case 'tryRewrite31':
+   if(C.rewriteKeys.includes(v)&&item?.ai?.[v]&&!isDraft()){
+    const text=item.ai[v];
+    begin('review',{override:{level:item.level,seconds:60,heading:'Practise a '+v.toUpperCase()+' example',text,parent:item.id,prompt:'Read the example, then express the idea in your own words.'}});
+   }
+   break;
   default:return false;
  }
  return true;

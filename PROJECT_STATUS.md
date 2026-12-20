@@ -1,5 +1,221 @@
 # Cadence project status
 
+- 2026-12-21 00:21 main Codex Oversized comparison integrated in coach22.js with existing review.js opt-in. Explicit count and cost warning above two batches, split long answers and reassemble, quota guard. PASS node tests/ui_test.js (162 fixtures including approval, dismissal, three parts), node tests/live_test.js and scoped git diff --check. No live requests or APK. Helium pending python -u tests/run_all.py and Android long transcript preview check.
+
+- 2026-12-21 00:20 main Codex Starting oversized comparison consent. Codex owns coach22.js, review.js and simulated tests.
+
+- 2026-12-21 00:16 main Codex Implemented max two comparison requests with oversized warning, audio-only recording feedback saved separately, blue and amber highlights, removed evidence panel. Changed app, coach22, review, release8, polish, mistake-ui, Coach.java and fixtures/tests. PASS node tests/ui_test.js 162 fixtures, node tests/live_test.js after replacing removed panel assertion, python -X utf8 -u tests/coach_test.py simulated WAV isolation, python -X utf8 -u - layout_test.py subset focus22 details22 report coachReport geminiConsent evidence8 42 layouts, scoped git diff --check. No live calls or APK. Helium pending python -u tests/run_all.py and Android audio, consent and colour checks.
+
+- 2026-12-21 00:13 main Codex Starting comparison cap, audio-only consent and feedback cleanup. Coordinator owns assets, Coach and tests.
+
+- 2026-12-21 00:00 main Codex Comparison source integrated. Additional PASS node tests/live_test.js opt-in, cancel, Google-only after fallback and backup restore. PASS python -X utf8 -u - using tests/layout_test.py subset focus22 details22 report coachReport geminiConsent feedbackPreview plus31Studio, 49 light/dark layouts 320–1280 after sheet fixes. Scoped diff check clean. Native simulated python -X utf8 -u tests/coach_test.py passed. Helium pending python -u tests/run_all.py and Android device verification of Detailed consent and Balanced retry. No live calls or new APK.
+
+- 2026-12-20 23:59 main Codex Simulated multi-batch/stale/invalid UI tests passed. Restored yesterday calendar filter per original request after rolling 24-hour mismatch. Node ui/live/feedback/memory/release30/progress31 tests and 28 focused Chromium layouts passed. Previous full layout run flagged small sheet targets at 320px. Next check consent and touch sizes.
+
+- 2026-12-20 23:56 main Codex Google upgrade job and comparison UI wired. Simulated Coach tests passed, node tests/ui_test.js failed at line 128, checking fixture. Next add consent and comparison tests.
+
+- 2026-12-20 23:53 main Codex Transcript comparison and separate Gemini upgrade request. Coordinator owns JS/CSS, consent and integration tests. Sol owns Coach.java and coach_test.py. No real requests or APK. Next validate save and cancel.
+
+- 2026-12-20 23:00 main Codex PASS build_apk.py isolated build/study-tools/Cadence-Live.apk, apksigner verify matches previous signer, packaged JS matches source, SHA256 AB2A2C6C3C1EB42985AA12C5BCCE6E9B8AFBA2912CB763D6C2104818789CA4D3. No device install. Helium device checks pending.
+
+- 2026-12-20 22:59 main Codex User requested signed APK with latest banks, quizzes and feedback. Coordinator building in build/study-tools then checking assets, hash and signer.
+
+- 2026-12-20 22:58 main Codex Complete source changes in app.js, coach22.js, review.js, journal20.js, grammar.js, memory.js, polish.css and tests. PASS node tests/{feedback,grammar,live,release30,memory,ui,progress31,learning31}_test.js including 162 screens. PASS python -X utf8 -u - in-memory tests/layout_test.py subset focus22 vocabBank22 progress repair7 coachReport map7 details22 words22, 56 layouts before final daily/ranking adjustment. Scoped git diff --check passed with CRLF warning. Helium next verify on phone yesterday timezone, bank recall, three-question score and full regression. No build requested.
+
+- 2026-12-20 22:58 main Codex Integrated source and tests including daily reports, grammar quiz, recent groups and controls. PASS 56 focused Chromium layouts. Previous tests expecting removed controls updated. Rerunning 8 JS suites after final ranking changes.
+
+- 2026-12-20 22:53 main Codex Recovered Progress from agent temporary copy. Integrated 3 MCQs, selected state, tabs, recall and top 3 logic. Node syntax passed. Next targeted suites and browser checks.
+
+- 2026-12-20 22:51 main Codex Yesterday and bankchanges stopped at quota. Coordinator taking over app.js from Progress section and final coach22.js integration. Tabs and vocabulary result UI saved, yesterday filtering pending. Next implement Progress and grammarQuiz36, then test.
+
+- 2026-12-20 19:16 main Codex Requested yesterday tabs, banks, quiz and top three recurring fixes. Agents own app.js, coach22.js, review.js individually. Coordinator owns memory.js, grammar.js, polish.css, integration and tests. No APK.
+
+- 2026-12-20 19:03 main Codex Vocabulary bank source complete. Type and Review filters, phrase-first results, searchable source text in coach22.js and polish.css. PASS node --check app/src/main/assets/coach22.js, node tests/ui_test.js (162), tests/layout_test.py via python -X utf8 -u - restricted to vocabBank22 and focus22 (14 layouts), scoped diff check. Preview build/bank-preview.png. Helium pending device dropdown, TalkBack, keyboard and full regression. No APK.
+
+- 2026-12-20 19:02 main Codex Vocabulary bank cleanup. Codex owns coach22.js, polish.css and tests/layout_test.py. Next verify independent filters and narrow screens.
+
+- 2026-12-20 18:56 main Codex Cleanup complete. Seven redundant Git worktrees removed after second SHA-256 verification. Recovery archive D:/My-Project/Cadence-worktrees-20261220.zip contains full snapshots with .git pointers renamed. WORKTREE.md assignments historical. Main, signing key, latest APK hash, stashes and existing RAR preserved. Four D:/d/My-Project worktrees outside scope untouched.
+
+- 2026-12-20 18:56 main Codex SHA-256 verified all 2189 files in D:/My-Project/Cadence-worktrees-20261220.zip. Worktree pointers stored as .git.original.txt. Next remove only seven verified worktrees and check main.
+
+- 2026-12-20 18:55 main Codex User requested cleanup of redundant Cadence directories directly in D:/My-Project. Coordinator checking seven linked worktrees for unique changes, preserving main and backups.
+
+- 2026-12-20 18:51 main Codex PASS build/esl-detail/Cadence-Live.apk verified prior signer, Java answerReviews, ESL JS assets and SHA256 878C9255E9D7D9F934130BF419BB0101AF5333343184A5586A4B052D3B87546C. No installation. Device/provider checks remain pending.
+
+- 2026-12-20 18:50 main Codex Requested APK for detailed ESL feedback. Luna packaging with build_apk.py in build/esl-detail. Coordinator next checks signature, hash and packaged code.
+
+- 2026-12-20 18:47 main Codex PASS node tests/ui_test.js including two B1 answers, C2, missing rewrites, round trip and incorrect quote. No APK built. Helium next verify real provider coverage and device rendering with consent. Audio requests retain recent context limit.
+
+- 2026-12-20 18:47 main Codex Detailed ESL comparisons integrated in Coach.java, review.js, app.js, coach22.js, polish.css. PASS coach_test.py with build/sdk22, live, feedback, release30, memory after aligning separate Vocabulary expectation, and 28 Chromium layouts using in-memory test fixture. Next final UI tests.
+
+- 2026-12-20 18:43 main Codex Detailed ESL transcript, per-answer current and next-level feedback. Coordinator owns Coach.java, review.js, app.js, coach22.js and tests. Next validate question mapping, saved review compatibility, C2 and layouts.
+
+- 2026-12-20 18:27 main Codex PASS isolated build_apk.py using build/sdk22. build/feedback-ui/Cadence-Live.apk signed with prior certificate. Asset, alignment and SHA256 checks passed. No installation. Physical device checks pending.
+
+- 2026-12-20 18:27 main Codex User requested signed APK of updated UI. Building isolated output with build_apk.py, then checking hash, assets and signer.
+
+- 2026-12-20 18:17 main Codex Source cleanup complete. PASS final 77 layouts (tests/layout_test.py restricted in memory to 11 fixtures at 7 widths). No APK requested or built. Helium next verify physical device playback, sticky actions, text scaling, dictionary save and provider consent. Full non-UI regression pending.
+
+- 2026-12-20 18:17 main Codex PASS 718 Chromium fixture layouts after touch sizing fix. Added Quick/Detailed/default and dictionary checks, aligned Live test with mark tags. PASS node tests/{ui,feedback,grammar,release30,progress31,learning31,live}_test.js. Next retest final secondary report changes.
+
+- 2026-12-20 18:14 main Codex Integrated mistake-ui.css, home, practice, journal, progress, feedback modes, dictionary save and grammar preview. Luna stopped without edits so coordinator completed polish.css and grammar.js. Notebook assertions passed. Old category assertion being updated. Next Chromium layout_test.py and JS checks.
+
+- 2026-12-20 18:12 main Codex UI cleanup source only. Codex owns feedback modes/settings, vocabulary and integration. Sol agents own mistake sheet and main screens, Luna owns polish.css and grammar.js. Next focused tests. No APK.
+
+- 2026-12-20 17:57 main Codex Integrated compact Today, Progress, Review tabs, fixes and words. PASS 77 focused layouts (tests/layout_test.py in memory, 11 fixtures at all 7 sizes), node tests/live_test.js and scoped git diff --check. Signed and verified isolated build via python build_apk.py in memory using build/clean-ui and build/sdk22. Outputs in Downloads/Cadence-clean-UI. Helium next run python -u tests/run_all.py per 04:33 and device check live corrections, practice, journal, resume, session actions and enlarged text. No device attached.
+
+- 2026-12-20 17:56 main Codex Progress integrated in app.js and progress31.js/css. Restored Detailed feedback label, tested conditional Recent and added review interactions. PASS node tests/ui_test.js (162), feedback_test.js, release30_test.js, progress31_test.js, focused tests/layout_test.py (77). Next flatten nested cards, repeat Chromium, package separate build.
+
+- 2026-12-20 17:54 main Codex Today and corrections integrated. Review summary, compact nav, challenge and session details edited in coach22.js app.js style.css. Agents passed learning31, feedback, release30, grammar JS tests. Next check integrated UI and Chromium.
+
+- 2026-12-20 17:52 main Codex Decluttering Cadence. Coordinator owns review shell, summary, practice and styles in coach22.js, app.js and style.css. Review agent owns correction and vocab renderers, progress agent progress31.js/css, Today agent home and companion. Next integrate and run focused checks. Helium regression pending.
+
+- 2026-12-20 09:46 main Codex Practice and Feedback UI in app.js coach22.js style.css. PASS 49 Chromium layouts via python -X utf8 -u - running tests/layout_test.py in memory restricted to practice report details22 coachReport coachRewrites feedbackSaved setup at all seven widths 320-1280 light/dark. Helium next run node tests/ui_test.js and node tests/feedback_test.js then python -u tests/run_all.py per 04:33. Check coach navigation, studio, recent activities, grammar in Mistakes and expandable current-level rewrite. Device and full regression pending. No APK.
+
+- 2026-12-20 09:46 main Codex Practice compact rows and Feedback comparison hierarchy integrated in app.js coach22.js style.css. node --check on both scripts and scoped git diff --check passed. Next focused Chromium layouts, Helium full regression pending.
+
+- 2026-12-20 09:45 main Codex simplifying Practice and Feedback in app.js, coach22.js and style.css. Helium regression pending.
+
+- 2026-12-20 04:41 main Codex app.js setup and coach22.js review integrated. PASS node --check app/src/main/assets/app.js and node --check app/src/main/assets/coach22.js and git diff --check -- app/src/main/assets/app.js app/src/main/assets/coach22.js (line ending warnings). Helium pending. Run node tests/live_test.js and node tests/feedback_test.js then full suite per 04:33. Verify Surprise Me recording, assessments retained, other practice Gemini preview without auto-call, shadow targets, merged comparison next level first, C2 and missing examples, responsive layouts. No APK.
+
+- 2026-12-20 04:40 main Codex integrating Gemini practice except Surprise Me and merged CEFR comparison in app.js and coach22.js. Helium regression pending for new changes.
+
+- 2026-12-20 04:33 Codex main resumed 04:30 handoff. git status -sb and git diff reviewed, git diff --check passed with line-ending warning. Default SDK only has platform-tools. Verified build/sdk22 has platforms and build-tools. Helium full suite and device checks pending. Only checkpoint files edited.
+
+- 2026-12-20 04:27 Codex main. Integrated 12 learning-flow areas in app.js coach22.js coaches28.js coach6.js live.js review.js course.js learning31.js progress31.js studio.js style.css and Coach.java. PASS python -u tests/coach_test.py, node tests/{feedback,live,memory,grammar,ui,learning31,progress31,exercises31,release30}_test.js individually and python -u tests/layout_test.py 718 layouts 320–1280 light/dark after updating tests/feedback_test.js and layout fixture. git diff --check clean. Helium next run python -u tests/run_all.py with local SDK and test real device consent, goal evidence, Live check_attempt timing, replay and phoneme reliability. Audio contrasts are Gemini estimates linked to offline drills, no calibrated phoneme scoring. Live checks ephemeral. No jobs, APK, commits or live tests.
+
+- 2026-12-20 04:26 Codex main. Nine focused suites passed after fixes. Chromium initial focus22 failure used retired tryWord22. Updated tests/layout_test.py to navigate vocabulary quiz to Live preview and assert no call. Rerun 320 dark passed 162 layouts. Session 8523 running remaining widths. Next collect results.
+
+- 2026-12-20 04:25 Codex main. Goal grounding moved to normal AI report path after new test exposed missing field. Verified Live quote matching, stale-turn rejection and audio bounds in feedback_test.js. Fixed missing corrections in progress fixtures. Next Chromium layouts and final checks.
+
+- 2026-12-20 04:21 Codex main. Integrated practice order, daily MCQs, dictionary, Live check_attempt and temporary comparison. Next add role goals and audio evidence fields before simulated checks.
+
+- 2026-12-20 04:19 Codex main. Active main Codex owns 12 learning flow improvements across learning31, app, coach22, coaches28, studio, progress31, live, review, course, Coach.java and tests. Next trace Live completion and review evidence.
+
+- 2026-12-20 04:12 Codex main. Integrated prompt and practice update on main in Coach.java live.js partner.js feedback.js coaches28.js coach22.js memory.js review.js app.js. MCQ and Live preview checks in feedback_test.js and live_test.js. Aligned release30_test.js with current report heading and practice action. PASS python -u tests/coach_test.py with JDK21 and local SDK, node tests/{live,memory,ui,feedback,exercises31,learning31,release30}_test.js individually after restoring prompt constraints and updating stale heading assertion. Helium next set ANDROID_HOME to local build/sdk22 and run python -u tests/run_all.py, verify layout, microphone, no-history Live consent and offline alternatives on device. Full suite and real provider behavior pending. No jobs, live calls or APK.
+
+- 2026-12-20 04:09 Codex main. Shortened prompt families and added Live practice and word choices. Integrated edits in Coach.java live.js coaches28.js coach22.js app.js review.js memory.js. Next run simulated regressions.
+
+- 2026-12-20 04:07 Codex main. Active on main. Codex owns prompt efficiency and MCQ to Gemini Live flow in Coach.java live.js coach22.js memory.js review.js and related routing/tests. Next inspect consent and practice paths.
+
+- 2026-12-20 04:04 Codex main. Top three recurring grammar errors integrated in review.js and Coach.java. Added distinct-answer ranking coverage to tests/feedback_test.js. PASS node tests/feedback_test.js and python -u tests/coach_test.py with JDK21 and local SDK. Helium next verify expandable evidence in Mistakes and run python -u tests/run_all.py. Live provider and device pending. No jobs or APK.
+
+- 2026-12-20 04:04 Codex main. Active on main. Codex owns review.js Coach.java and feedback_test.js for top three recurring grammar errors. Next verify ranking with simulated answers.
+
+- 2026-12-20 04:02 Codex main. Integrated ESL through practice on main. Changed Coach.java, live.js, course.js, review.js, feedback.js, coach22.js, grammar.js and memory.js. All agents finished. PASS python -u tests/coach_test.py with JDK 21 and ANDROID_HOME under build/sdk22, node tests/live_test.js, node tests/grammar_test.js, node tests/memory_test.js, node tests/ui_test.js, node tests/feedback_test.js after correcting outdated fixtures, mock JSONArray and empty response guard. Feedback worktree python -u tests/layout_test.py passed 718 layouts. Helium next on main with local SDK run python -u tests/run_all.py and verify device ESL and Live question coverage, consent, chapter links, words and phrases, choice to microphone to next review. Full integrated regression, real provider quality and device checks pending. No jobs, APK or live API calls.
+
+- 2026-12-20 03:59 Codex main. Integrated Coach.java required feedback fields, Live ESL routing, grammar and memory. Simulated Live passed in worktree. Pending report agent integration including recallMask32, then targeted tests. No APK.
+
+- 2026-12-20 03:56 Codex main. Active ESL flow repair. Codex owns Coach.java in ai-review and main integration. Agents assigned feedback-ui and practice-flow per guide, review-qa reassigned to live.js esl31.js partner.js and live_test.js. Next inspect schemas and validate integration.
+
+- 2026-12-20 03:41 +0530 Codex on main: worktree isolation complete. Four codex branches/workspaces (ai-review, feedback-ui, practice-flow, review-qa), each seeded with 307 current paths and verified SHA-256 hashes. WORKTREE.md now has correct paths, exclusive ownership and integration rules; each workspace has AGENT_TASK.md and .worktree-baseline.json. Agents Ready, not launched. Existing worktrees/stashes preserved. No application edits, tests, APK, commits or pushes. Next: open the assigned workspace and run its AGENT_TASK.md; Helium owns regression after integration. Snapshot: build/worktree-snapshots/20261220-034023.
+
+- 2026-12-20 03:41 +05:30 Helium on main. Simplified Cadence to one learner profile (slot `0`, all existing paths/data/encryption/backups intact; no files on disk deleted). Set `LearnerSpace.COUNT = 1`, locked `MainActivity.java` `learnerSlot = 0` / `profile31()` returns `0` / ignores `profile31` switch messages, removed **Switch local profiles** row from `app.js` Settings, removed `learners()` / `learners31` / `switch31` / `slot` from `companion31.js`, and updated `tests/automatic_test.py`, `tests/screens.js`, `tests/ui_test.js`, `tests/layout_test.py`, `tests/render.py`. Verified PASS: `automatic_test.py`, `learning31_test.js`, Settings single-profile probe. Personal `My profile` preferences (`learning31.js`) kept intact. No APK rebuilt yet.
+
+- 2026-12-20 03:39 +05:30 Codex on main. Active: prepare four isolated review worktrees from current uncommitted files. Owner Codex; assigned WORKTREE.md and checkpoint documentation. Preserve existing worktrees/stashes and application files. Next: snapshot, verify hashes, write bounded agent assignments.
+
+- 2026-12-20 03:25 +05:30 Helium on main. Applied `stash@{2}` + `stash@{1}` (kept all 3 stashes as backup), skipped `stash@{0}`'s conflicting `app.js` hunk (which would have replaced offline `Start recording` with `Start Live`), and re-applied `#nav` scoping in `style.css` (fixes overlapping `reportNav32`) plus Step 3 MCQ `loopFixPick` in `grammar.js`. Verified 37 JS scripts parse (0 errors), 10/10 invariants present, 96 listening MP3s (`3,713,760` bytes). Built and signed `Cadence-Live.apk` via `build_apk.py` (SDK 36): v2+v3 verified, signer SHA-256 `08f96528d6f5d112d9330b8514aba1a9aca195aace88ab0d9aa5c527f6a8f143`, APK SHA-256 `5477914854532bf1cb826c6de4922a62a7924c7b6b81815ec414f311fdeb3066`. Source zip (`307` files): SHA-256 `50018868fa3677c634ea0b91a5bf74bd6f8434d513f6c6b4f918fb9fa539279c`. Both copied to `C:\Users\panda\Downloads`. Not installed via `adb`, not committed/pushed.
+
+- 2026-12-20 02:47 +05:30 Helium on main. Updated `Coach.java` so full-audio reviews (`AUDIO_REVIEW_INSTRUCTION` + `audioReviewSchema()`) and multi-part audio (`AUDIO_PART_PREFIX` + `audioPartSchema()`) use Gemini `responseSchema` like `REVIEW_INSTRUCTION`. Fixed mock-safe `result.put("properties", properties)` / `schema.put("properties", props)` in `audioReviewSchema()` and `DEVICE_ESL_INSTRUCTION`. Removed forced `<=18 words` / `"concise"` / `"brief reason"` caps across `REVIEW_INSTRUCTION`, `AUDIO_REVIEW_INSTRUCTION`, `LEARNING_RULES`, and `DEVICE_ESL_INSTRUCTION` to request full 2–3 sentence plain-English analysis for `strength`, `focus`, `evidence`, `corrections[].why`, `phrases[].usage`, and `rewriteWhy`. Added shared `MURPHY_TOPICS` guidance (standard Murphy *English Grammar in Use* topic names; no chapter numbers guessed and no `murphy.js` sent). Raised `course.js` limits (`strength`/`focus`/`follow`/`drill`/`evidence` → `1500`, `rewriteWhy` → `800`) and `coach22.js` `quickReview22` clean limit (`1500`). Fixed `grammar.js` stopword regex, canonical `skillKey` → unit fallback (`past:5, agreement:2, articles:72, perfect:7, duration:12, hypothetical:39, passive:42, gerund:53`), and lowered `grammarPick()` topic fallback from `100` to `70`. Verified PASS: `coach_test.py` (incl. `audioReviewSchema` & Murphy-topic assertions) and 12/12 real-world Murphy topic probe. Pre-existing Codex `01:44–01:47` mismatches observed (left untouched): `memory_test.js:100` (`speakGap32` reveals phrase inside Recall in context before Reveal), `grammar_test.js:56`, `ui_test.js:54`, `feedback_test.js:180`. `release30_test.js`, `live_test.js`, `exercises31_test.js` were not reached due to `memory_test.js` exiting first. No APK built yet.
+
+- 2026-12-20 02:09 +05:30 Helium on main. Rebuilt and signed `Cadence-Live.apk` via `build_apk.py` (SDK 36, includes Codex's 02:08 compact Gemini text review prompt): `4,868,044` bytes (~4.64 MiB), v2+v3 verified, signer SHA-256 `08f96528d6f5d112d9330b8514aba1a9aca195aace88ab0d9aa5c527f6a8f143`, APK SHA-256 `cf5c60df58ce34b4388bc127664e48431ae5efde3f66ae748db948711f1aec15`. Source zip (`306` files): `5,806,766` bytes, SHA-256 `72eb73b0913b51d246b47ad33d2dcaff6bcdb79984af7328981b4031892f334a`. Both copied to `C:\Users\panda\Downloads`. Codex's 02:08 regression checklist remains pending. Not installed via `adb`, not committed/pushed.
+
+- 2026-12-20 02:08 +05:30 Codex on main. JDK 21 javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 with Android 36 and core-lambda-stubs passed (existing deprecation note). Node vm.Script parsed 37 linked scripts, git diff --check passed. No APK, runtime tests or live calls.
+
+- 2026-12-20 02:07 +05:30 Codex on main. Coach.java uses Gemini responseSchema without repeating JSON in the main text prompt. Other text provider has schema example. MainActivity.java and review.js preview the selected instructions.
+
+- 2026-12-20 02:07 +05:30 Codex on main. Reviewed latest Helium handoff and git status. Gemini already receives responseSchema.
+
+- 2026-12-20 01:50 +05:30 Helium on main. Rebuilt and signed `Cadence-Live.apk` via `build_apk.py` (SDK 36, includes Codex's 01:47 eight-phase feedback changes): `4,868,044` bytes (~4.64 MiB), v2+v3 verified, signer SHA-256 `08f96528d6f5d112d9330b8514aba1a9aca195aace88ab0d9aa5c527f6a8f143`, APK SHA-256 `81a806c1fceee3a7a16a9bd201e23aca2979b10bbc9e936bbf10cc9dee6145fd`. Source zip (`306` files): `5,805,762` bytes, SHA-256 `39e37ef72b6c70d0613e4b6ae16d513d5038dbd9bec1690b363e101ba3758510`. Both copied to `C:\Users\panda\Downloads`. Codex's 01:47 regression test run (`tests/run_all.py`) is still pending. Not installed via `adb`, not committed/pushed.
+
+- 2026-12-20 01:47 +05:30 Codex on main. Source implementation complete. Added original question lookup and direct correction reasons. Repeated Node vm.Script syntax compilation (37 assets) and git diff --check passed. Java compile result above. Runtime, provider quality and device checks pending Helium. Current APK predates changes.
+
+- 2026-12-20 01:47 +05:30 Codex on main. Default javac launcher stalled and was stopped. Direct JDK 21 javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 with Android 36 and core-lambda-stubs passed, existing deprecation note. Node vm.Script parsed 37 linked JS files and git diff --check passed.
+
+- 2026-12-20 01:45 +05:30 Codex on main. learning31.js chooses due grammar and expression targets using past attempts. AGENTS.md assigns unfinished work to another available authorized agent on rate limits.
+
+- 2026-12-20 01:44 +05:30 Codex on main. Integrated report sections, CSS, grammar choice prompts, mistake drill and spaced vocabulary ratings in coach22.js, style.css, brain10.js, app.js and tutor7.js. Source checks pending.
+
+- 2026-12-20 01:38 +05:30 Codex on main. Edited grammar.js, memory.js, coach6.js, app.js, coach22.js for concept matching, saved usage notes, choice and spoken practice. Integration pending.
+
+- 2026-12-20 01:36 +05:30 Codex on main. Coach.java and course.js now accept contextual replacement, usage and practice details. No new provider calls.
+
+- 2026-12-20 01:35 +05:30 Codex on main. Reviewed git status and latest checkpoints. Preserve Helium changes and current/next level rewrites.
+
+- 2026-12-20 01:14 +05:30 Helium on main. Built and signed `Cadence-Live.apk` via `build_apk.py` (SDK 36): `4,863,948` bytes (down ~3.7 MB after listening MP3 compression), v2+v3 verified, signer SHA-256 `08f96528d6f5d112d9330b8514aba1a9aca195aace88ab0d9aa5c527f6a8f143`, APK SHA-256 `1ecae9cf8ad89cc6ba5a6b81382a56939ef891d1b11c9ae4d978ccda7afc5e2e`. Source zip (`306` files): `5,801,274` bytes, SHA-256 `e0ef26a3d925dccfb7b8e32753f55182d671cda633c7778cc918639214b69c26`. Both copied to `C:\Users\panda\Downloads`. Not installed via `adb`, not committed/pushed.
+
+- 2026-12-20 01:15 +05:30 Helium on main. Added ephemeral Gemini Live mistake coach (`role: 'mistake'`, `noHistory: true`) in `coaches28.js`, `live.js`, `release8.js`, and `app.js`. Launches from Progress → Mistake notebook (`mistakeLivePick`) and mistake-repair setup screens (`mistakeLive`). Gives instant spoken feedback after each sentence, wraps target data in `[UNTRUSTED DATA]`, disables audio recording (`voiceId`), skips `pronunciation_note` end-of-call recap, skips `checkpointCall()`, never calls `state.log.unshift` or `D.save()`, and displays an ephemeral caption summary (`mistakeDone28`) with Practise again / Done. Verified PASS: end-to-end no-history/instant-feedback probe, UI button wiring probe, `live_test.js`, `exercises31_test.js`, `memory_test.js`, `release30_test.js`. No APK built, committed, or pushed.
+
+- 2026-12-20 01:08 +05:30 Helium on main. Added Gemini Live Pronunciation Coach entry points (via existing `startVoice28()` consent screen, never auto-starting a call) across Speaking Studio (`studio.js`, `exercises31.js`), Sound pairs (`practice21.js`), Shadowing setup (`app.js`, `coaches28.js`), and Pronunciation studio report (`tutor7.js` `coachSound7`). Added assertions in `tests/exercises31_test.js`. PASS: `exercises31_test.js`, `live_test.js`, `learning31_test.js`, `release30_test.js`, `layout_test.py` (all 7 viewports 320–1280px light/dark). Observed 2 unrelated mismatches from Codex's concurrent `00:59–01:00` edits in `review.js`/`coach22.js` (`ui_test.js:54` `coachReport missing More corrections · 2` and `feedback_test.js:180` `10 !== 3`). Left Codex's edits untouched. No APK built, committed, or pushed.
+
+- 2026-12-20 01:00 +05:30 Codex on main. Removed unintended Flash-Lite routing from app.js and review.js. AGENTS.md directs lower-cost model selection for authorized development agents. Node vm.Script parsed 37 scripts, rg found no routing remnants and git diff --check passed.
+
+- 2026-12-20 01:00 +05:30 Codex on main. User clarified model economy applies to development agents. Reverting only unsolicited model routing.
+
+- 2026-12-20 00:59 +05:30 Codex on main. javac -source 8 -target 8 against Android 36 and core-lambda-stubs passed with existing deprecation note. Node vm.Script compiled 37 linked scripts and git diff --check passed. Runtime and model quality checks pending.
+
+- 2026-12-20 00:59 +05:30 Codex on main. Changed app.js, review.js and coach22.js. Eligible imported Google Flash-Lite text model shown at consent with configured option, audio opt-in only. No automatic new network requests.
+
+- 2026-12-20 00:57 +05:30 Codex on main. Coach.java, course.js and review.js now retain quoted examples and count matches in distinct learner answers or sentences. Pending verification.
+
+- 2026-12-20 00:56 +05:30 Codex on main. Reviewed main workspace and Helium changes. Preserve current and next rewrite levels.
+
+- 2026-12-20 00:52 +05:30 Helium on main. Compressed all 96 bundled `app/src/main/assets/listening/*.mp3` files from 64k to 32k mono (`7,404,864` → `3,713,760` bytes, saved `3,691,104` bytes / 49.8%); updated `prepare_listening.py` and audio SHA-256 values in `tests/listening_checksums.json`. Switched rewrites in `coach22.js` (`rewriteLevels31`, `improve22`), `feedback.js` (`feedbackPrompt` + fixed level-line filter), and `Coach.java` (`LEARNING_RULES`, `DEVICE_ESL_INSTRUCTION`) to clean current level + next level only (`B1: b1,b2; B2: b2,c1; C2: c2`), preserving `a1`–`c2` schema keys and all other prompt rules. Updated `tests/feedback_test.js` and `tests/coach_test.py` for the 2-level rewrite contract. `python -u tests/run_all.py` (SDK 36): 17 passed, 1 failed (`coach_test.py` old phrasing assertion), 1 skipped (`phone_check.py`). Re-ran `python tests/coach_test.py`: passed. `python tests/listening_test.py`: passed (96 clips, 917s). No APK built, committed, or pushed.
+
+- 2026-12-20 00:12 +05:30 Codex on main. javac -source 8 -target 8 with Android 36 and core-lambda-stubs passed (existing deprecation note), Node vm.Script syntax compilation of 37 linked scripts and git diff --check passed. Provider quality and actual usage unverified. No APK.
+
+- 2026-12-20 00:12 +05:30 Codex on main. Shortened Coach.java, live.js and review.js. Static prompt lengths before and after in characters: review 6499 to 4717, device ESL 1591 to 1162, vocabulary rules 782 to 430.
+
+- 2026-12-20 00:11 +05:30 Codex on main. Reviewing ESL prompts. Helium retains pending regression assignment.
+
+- 2026-12-20 00:08 +05:30 Codex on main. Added token guidance to AGENTS.md and preserved the Helium assignment in HANDOFF.md. Reviewed git status -sb and current instructions. Documentation only, ESL tests pending.
+
+- 2026-12-20 00:06 +05:30 Codex on main. Updated AGENTS.md to assign post-integration testing to Helium and HANDOFF.md with the ESL checklist. No tests launched. Earlier results predate these ESL changes.
+
+- 2026-12-20 00:06 +05:30 Codex on main. Documentation task started. Reviewed git status -sb and current guide and checkpoints.
+
+- 2026-12-20 00:04 +05:30 Codex on main. Integrated all three agents. Preserved remaining question indices in device draft and restore, and guarded dismissal on failed saves. Repeated javac for all main and SDK Java sources with prior flags, exit 0 (deprecation note). Node vm.Script compiled 37 linked JS files without execution excluding murphy.js, git diff --check passed. No automated suites, phone or provider runs for these changes. No APK.
+
+- 2026-12-20 00:03 +05:30 Codex on main. Wired text-only ESL prompt in Coach.java, MainActivity.java and review.js. Excluded scoring fields and audio claims from device ESL schema. Initial script parse and git diff --check succeeded.
+
+- 2026-12-20 00:02 +05:30 Codex on main. Integrated course.js, coach22.js, review.js, feedback.js and rewrite layout in style.css. Java compiled using javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 with Android 36 android.jar and 35.0.0 core-lambda-stubs.jar, temporary output, all main and SDK Java sources. Exit 0, MainActivity deprecation note. No APK.
+
+- 2026-12-19 23:59 +05:30 Codex on main. Added Live length choice and caption-based matching in live.js and app.js, offline continuation and saved device draft in memory.js and index.html. Coach.java now keeps recoverable structured notes and reports provider finish reasons. Device behavior unverified.
+
+- 2026-12-19 23:58 +05:30 Codex on main. Added EslInput.java and MainActivity.java controls for Android 12+ on-device recognition, offline-only reader selection, cancellation, permissions and timeout. Unverified.
+
+- 2026-12-19 23:56 +05:30 Codex on main. Started ESL and feedback work after git status -sb and checkpoint review. No build.
+
+- 2026-12-19 23:08 +05:30 Codex on main. Final host run with $env:ANDROID_HOME="$PWD\build\sdk22" and python -u tests/run_all.py exited 0. 18 passed including layouts 320–1280 px in light and dark, 0 failed, 1 skipped (phone_check.py requires Redmi Note 7 Pro via adb with pinned APK). Rechecked the UI, progress and exercise tests after removing unused code during the suite. javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 -bootclasspath "$PWD\build\sdk22\platforms\android-36\android.jar;$PWD\build\sdk22\build-tools\35.0.0\core-lambda-stubs.jar" -d $dest.FullName $src.FullName passed for app/src/main/java and app/src/sdk/java with a MainActivity deprecation note. No APK built. Physical device and live AI behavior unverified.
+
+- 2026-12-19 23:07 +05:30 Codex on main. node tests/ui_test.js (163 fixtures), node tests/progress31_test.js, node tests/exercises31_test.js and git diff --check passed after removing the duplicate progress UI.
+
+- 2026-12-19 23:07 +05:30 Codex on main. Removed unused chart and duplicate badge logic from studio.js. Updated tests/ui_test.js to assert text-only behavior in the live Progress31 view. Reviewed local Chrome pictures for Studio, Picture, Memory and Stats. git diff --check passed before cleanup.
+
+- 2026-12-19 23:05 +05:30 Codex on main. Extended tests/automatic_test.py with the real LearnerSpace class, legacy paths, all four learner stores, database opens, URI collision checks and isolated backup queues. python tests/automatic_test.py passed. Starting $env:ANDROID_HOME="$PWD\build\sdk22" then python -u tests/run_all.py.
+
+- 2026-12-19 23:05 +05:30 Codex on main. Updated companion31.js to save the full report before deleting audio and restore the original row on write failure. Added word and example playback in learning31.js. node tests/learning31_test.js passed including new failure and success cases.
+
+- 2026-12-19 23:02 +05:30 Codex on main. Collected previous python tests/run_all.py exit 0, 18 passed, 0 failed, phone skipped. No active jobs. Working tree includes integrated agent changes.
+
+- 2026-12-19 22:48 +05:30 Codex on main. Integrated learning31.js, progress31.js/css, exercises31.js/css, companion31.js, studio.js, app/partner/material/memory/brain/training and tests. Agent suites + existing UI, Live and general JS passed. New extra tests caught fixture variable collision, renamed. No APK.
+
+- 2026-12-19 22:44 +05:30 Codex on main. Updated MainActivity.java, VoiceArchive.java, LearnerSpace.java, PracticeReminder.java, AutoBackup.java, BackupJob.java, AndroidManifest.xml. javac -source 8 -target 8 against android-36 and core-lambda-stubs with sdk host passed. No APK. Device behavior unverified.
+
+- 2026-12-19 22:40 +05:30 Codex on main. Preserving existing Studio edits. Starting multi-agent development and verification on main. No build or install.
+
+- 2026-12-19 22:26 +05:30 Codex on main. Completed app.js, studio.js, index.html, coach22.js, course.js, memory.js, review.js, style.css, Coach.java and related tests. ANDROID_HOME=build/sdk22 python tests/run_all.py exit 0 (15 passed, 0 failed, phone_check.py skipped). node tests/ui_test.js passed additional backup assertions. Chromium layouts 320–1280 passed. No build, install, commit or live requests.
+
+- 2026-12-19 22:25 +05:30 Codex on main. node tests/ui_test.js passed 152 fixtures including evidence backup and isolated retries. Temporary Chromium 375px, 200% type, reduced motion, light/dark 16-view overflow check passed. Full suite through draft_test passed. Device and actual provider responses unverified.
+
+- 2026-12-19 22:24 +05:30 Codex on main. First python tests/run_all.py 13 pass, 2 failed due to omitted studio.js in test harnesses, 1 phone skip. Both node tests/live_test.js and node tests/test.js now pass. node tests/ui_test.js passed 152 fixtures. Edge preview failed to save, Chrome captured working screens. Refined consent and individual retries.
+
+- 2026-12-19 22:20 +05:30 Codex on main. style.css, tests/screens.js, render.py, layout_test.py, ui_test.js and coach_test.py updated. Initial node tests/ui_test.js passed 146 existing fixtures. New checks pending.
+
+- 2026-12-19 22:19 +05:30 Codex on main. Updated Coach.java shadow schema, course.js normalization, memory.js compact rows, studio.js, index.html, app.js and coach22.js. Uses existing approved audio flow. Tests pending.
+
+- 2026-12-19 22:14 +05:30 Codex on main. Clean tree at start. Reviewing integration paths, no checks run.
+
 - **2026-12-19 21:16 +05:30 Applied verified `/ui-ux-pro-max` + `/improve-ui` fixes.** No APK built, installed, committed, or pushed.
   - Changed: [style.css](file:///d:/My-Project/Cadence/app/src/main/assets/style.css), [material.js](file:///d:/My-Project/Cadence/app/src/main/assets/material.js), [memory.js](file:///d:/My-Project/Cadence/app/src/main/assets/memory.js), [journal20.js](file:///d:/My-Project/Cadence/app/src/main/assets/journal20.js), [practice21.js](file:///d:/My-Project/Cadence/app/src/main/assets/practice21.js), [grammar.js](file:///d:/My-Project/Cadence/app/src/main/assets/grammar.js), [training.js](file:///d:/My-Project/Cadence/app/src/main/assets/training.js), [app.js](file:///d:/My-Project/Cadence/app/src/main/assets/app.js), [layout_test.py](file:///d:/My-Project/Cadence/tests/layout_test.py).
   - Fixes: `--state-muted-ink` (`#liveIcon.muted` dark contrast `1.53:1` → `7.19:1`, light `9.14:1`); dynamic `--hero-bg`/`--hero-border` synced with `colours.dark` when `deviceAccent` is enabled; `prefers-reduced-motion: reduce` restored to `animation:none!important;transition:none!important` per `MASTER.md:10`; visible `<label for="captionEdit">` in `editAim()`; removed `.liveHelp button:disabled{opacity:.6}` override (inherits `0.5`); raised `.playback` and `.fallbackActions` gaps to `var(--s8)` (keeping compact `320px` override); replaced structural `✓` glyphs with `ic('tick')` (plain status text in `training.js` toast); snapped core icon helper sizes (`ic` default `20`, `btn` `20`, `fold`/`line` chevrons `16`).

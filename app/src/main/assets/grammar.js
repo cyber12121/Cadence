@@ -7,7 +7,7 @@ const grammarRules=[
  [13,'present perfect.*past|past.*present perfect'],[7,'present perfect'],[5,'past simple|simple past|past tenses?|past form|irregular verbs?|past verb'],
  [3,'present (continuous|progressive).*simple|simple present.*continuous'],[4,'stative verb'],
  [1,'present (continuous|progressive)'],[2,'subject verb|verb agreement|third person|present simple|simple present|present tense'],
- [17,'have got'],[61,'(be|get|getting) used to'],[18,'used to'],[20,'going to'],[24,'future (continuous|perfect|progressive)'],[21,'will and shall|future tense|simple future'],
+ [17,'have got'],[61,'(be|get|getting) used to'],[18,'used to|past habits?|former habits?|habitual past'],[20,'going to'],[24,'future (continuous|perfect|progressive)'],[21,'will and shall|future tense|simple future'],
  [27,'could have|modal perfect'],[26,'ability|can and could|modal verb|modals'],[29,'may or might|may and might|possibility'],
  [32,'prohibition|needn.t'],[31,'obligation|have to|must'],[33,'should|advice modal'],[35,'had better'],[37,'polite request'],[36,'would'],
  [40,'third conditional|conditional (3|three)|past unreal|if i had|past regret'],[39,'second conditional|conditional (2|two)|if i were|hypothetical'],
@@ -233,7 +233,7 @@ function chapterScores(tag,better='',why='',said=''){
  const canonical=typeof C!=='undefined'&&typeof C.skillTag==='function'?C.skillTag(tag):'';
  const topic=grammarText(tag),canonTopic=canonical&&canonical!==tag?grammarText(canonical):'';
  const reason=grammarText(why),words=topicText(better),before=topicText(said);
- const scores=new Map(),boost=(id,n)=>{if(id)scores.set(id,Math.max(n,scores.get(id)||0))};
+ const scores=new Map(),boost=(id,n)=>{if(id>=1&&id<=murphyCount())scores.set(id,Math.max(n,scores.get(id)||0))};
  for(const [text,weight] of [[topic,100],[canonTopic,96],[reason,81]]){
   if(!text)continue;
   for(const [id,rule] of grammarRules){
@@ -246,8 +246,7 @@ function chapterScores(tag,better='',why='',said=''){
   if(/missing subject|dummy subject/.test(text))boost(84,115);
   if(/negative sentence|negation/.test(text))boost(51,110);
   if(/adverb of frequency/.test(text))boost(110,125);
-  if(/preposition/.test(text))boost(123,70);
-  const keys=[...new Set(text.split(' ').filter(w=>w.length>3&&!/^(with|from|error|word|choice|wrong|correct|usage|mistake|form|simple|sentence|incorrect|missing|that|this|need|have|should|using|after|tense)$/.test(w)))];
+  const keys=[...new Set(text.split(' ').filter(w=>w.length>3&&!/^(with|from|errors?|words?|choice|wrong|correct|usage|mistakes?|forms?|simple|sentences?|incorrect|missing|that|this|need|have|should|using|after|tenses?|verbs?|clauses?|patterns?|rules?|problems?|issues?|common|english|murphy|chapter|unit|grammar)$/.test(w)))];
   for(const u of grammarIndex){
    if(u.term===text||u.title===text&&text.length>3)boost(u.id,weight+70);
    else if(u.term.length>=5&&(' '+text+' ').includes(' '+u.term+' '))boost(u.id,weight+32+Math.min(u.term.length,35));
@@ -306,7 +305,12 @@ function chapterScores(tag,better='',why='',said=''){
   else if(before+'s'===words||words+'s'===before)boost(79,160);
   if(/\b(depend|depends|depended|insist|insists) on\b/.test(words))boost(135,185);
  }
- return [...scores].filter(([,score])=>score>=70).sort((a,b)=>b[1]-a[1]).map(([id,score])=>({id,score}));
+ if(!scores.size&&typeof C!=='undefined'&&typeof C.skillKey==='function'){
+  const keyUnits={past:5,agreement:2,articles:72,perfect:7,duration:12,hypothetical:39,passive:42,gerund:53};
+  const key=C.skillKey(tag||'');
+  if(key&&keyUnits[key])boost(keyUnits[key],85);
+ }
+ return [...scores].filter(([,score])=>score>=70).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(([id,score])=>({id,score}));
 }
 function topicUnit(label,example=''){return chapterScores(label,example)[0]?.id||0}
 function dismissalKey(c,id){
@@ -373,7 +377,17 @@ function sessionChapters(corrections,excludeId=''){
 function grammarPick(r){
  if(r.ai?.usable){
   const [first,second]=sessionChapters(r.ai.corrections,r.id||'');
-  return first?{...first,second}:{id:0};
+  if(first)return {...first,second};
+  // A topic can suggest a lesson without attributing an error to the learner.
+  const topic=r.ai.grammar?.trim();
+  if(topic&&!r.ai.corrections.some(c=>chapterForCorrection(c,r.id||''))){
+   const [best]=chapterScores(topic);
+   if(best&&best.score>=70){
+    const key=dismissalKey({said:topic,better:''},best.id);
+    if(!state.grammar.dismissed?.includes(key))return {id:best.id,key,reason:'Related to your review topic · '+topic};
+   }
+  }
+  return {id:0};
  }
  const words=topicText(r.mode==='live'?learnerText(r):r.ai?.transcript||r.caption);
  const signals=[
@@ -392,7 +406,7 @@ function grammarPick(r){
 }
 function grammarCard(r){
  const g=grammarPick(r);
- if(!g.id)return list(line('No matching chapter. Browse the book','','book','book'));
+ if(!g.id)return list(line(r.ai?.grammar||'Browse grammar chapters','No confident chapter match · Open the book','book','book'));
  const meta=p=>[
   p.prevCount?('Seen in '+p.prevCount+(p.prevCount===1?' earlier session':' earlier sessions')):'',
   p.reopened?'Reopened after new evidence':''
@@ -485,11 +499,16 @@ function showBook(n=0,part=0){
   const prev=pos>=0?ids[pos-1]:n-1,next=pos>=0?ids[pos+1]:n<units.length?n+1:0;
   const old=state.grammar.last;
   if(old!==n){state.grammar.last=n;if(!persist())state.grammar.last=old}
+  const lesson=part===0?loopData(n):null;
+  const brief=lesson?.hasBank?'<div class="grammarBrief"><p>'+esc(lesson.rule)+'</p>'+
+   (lesson.fix?.better?'<p class="quote">'+esc(lesson.fix.better)+'</p>':'')+
+   btn('unitLoop','Try a short exercise','btn','tick',n)+'</div>':'';
   const tabs=partLabels.map((label,i)=>btn('unitPart',label,'choice '+(part===i?'selected':''),'',i)).join('');
   book.innerHTML=header('Unit '+n,btn('book','All units','link'),'bookBack')+
    eyebrow('Suggested study band · '+bandOfUnit.get(n))+'<h1 class="unitTitle">'+esc(unit.title)+'</h1><div class="unitTabs">'+tabs+'</div>'+
    (part===1?'<small>Answers stay here until you close the book. Mark the unit complete to save your progress.</small>':'')+
-   '<div class="unitBody">'+unit.parts[part]+'</div>'+
+   brief+(brief?'<details><summary>Full lesson and examples</summary>':'')+
+   '<div class="unitBody">'+unit.parts[part]+'</div>'+(brief?'</details>':'')+
    (part<3?btn('unitPart','Next · '+partLabels[part+1],'btn','arrow',part+1):'')+
    btn('unitDone',state.grammar.done.includes(n)?'Completed · Undo':'Mark unit complete','btn alt','tick')+
    '<div class="row">'+(prev?btn('unit','← Unit '+prev,'link','',prev):'<span></span>')+(next?btn('unit','Unit '+next+' →','link','',next):'')+'</div>';
@@ -671,14 +690,17 @@ function showUnitLoop(unitId,seedCorrection=null,step=null){
   body=eyebrow('Step 2 of 5 · 3 short questions')+qs;
  }else if(s===2){
   const hasFix=!!(data.fix.said&&data.fix.better);
-  const match=hasFix&&answerMatches(stateLoop.fixInput,data.fix.better);
-  const feedback=stateLoop.fixChecked&&hasFix?(match?'Great — your sentence matches the corrected target.':'Compare your wording with the model answer.'):(stateLoop.fixShown&&hasFix?'Model answer shown.':'');
-  body='<section class="card">'+eyebrow('Step 3 of 5 · Correct a sentence')+
+  const options=hasFix?((unitId+data.fix.better.length)%2===0?[data.fix.better,data.fix.said]:[data.fix.said,data.fix.better]):[];
+  const picked=stateLoop.fixPick;
+  const match=hasFix&&picked===data.fix.better;
+  const feedback=picked&&hasFix?(match?'Correct — well spotted.':'Not quite — try the other option or check the rule.'):(stateLoop.fixShown&&hasFix?'Model answer shown.':'');
+  body='<section class="card">'+eyebrow('Step 3 of 5 · Choose the better sentence')+
    (hasFix?
-    '<p class="said">'+esc(data.fix.said)+'</p>'+
-    '<label for="loopFixInput">Your corrected sentence</label>'+
-    '<input type="text" id="loopFixInput" value="'+esc(stateLoop.fixInput)+'" placeholder="Type the corrected sentence">'+
-    '<div class="tools">'+btn('loopCheckFix','Check sentence','soft','tick')+btn('loopShowFix','Show model','soft','book')+'</div>'+
+    '<p>Which sentence is correct?</p>'+
+    '<div class="choices">'+options.map((opt,oi)=>
+     '<button class="choice'+(picked===opt?' selected':'')+'" data-a="loopFixPick" data-v="'+oi+'" aria-pressed="'+(picked===opt)+'">'+esc(opt)+'</button>'
+    ).join('')+'</div>'+
+    '<div class="tools">'+btn('loopShowFix','Show model','soft','book')+'</div>'+
     (stateLoop.fixShown||match?'<div class="quote">'+esc(data.fix.better)+'</div><small>'+esc(data.fix.why)+'</small>':'')+
     '<p class="unitFeedback" role="status">'+esc(feedback)+'</p>':
     '<p>Write or say one sentence using <b>'+esc(data.label)+'</b>, then check the verb form and word order.</p>'+
@@ -785,6 +807,18 @@ function bookAction(action,v){
    if(q&&opt===q.answer&&typeof feel==='function')feel('correct');
    showUnitLoop(reading.loop.unitId,reading.loop.seed,reading.loop.step);break;
   }
+  case 'loopFixPick':{
+   if(!reading?.loop)break;
+   const data=loopData(reading.loop.unitId,reading.loop.seed);
+   if(!(data.fix.said&&data.fix.better))break;
+   const options=(reading.loop.unitId+data.fix.better.length)%2===0?[data.fix.better,data.fix.said]:[data.fix.said,data.fix.better];
+   const opt=options[+v];
+   if(!opt)break;
+   reading.loop.fixPick=opt;
+   reading.loop.fixChecked=true;
+   if(opt===data.fix.better&&typeof feel==='function')feel('correct');
+   showUnitLoop(reading.loop.unitId,reading.loop.seed,2);break;
+  }
   case 'loopCheckFix':{
    if(!reading?.loop)break;
    reading.loop.fixChecked=true;
@@ -829,3 +863,55 @@ document.addEventListener('input',e=>{
   el.closest('.mu-exercise').querySelector('.unitFeedback').textContent='';
  }
 });
+
+// Build the three questions from the saved correction without sending learner text.
+let grammarRound36=null;
+function grammarQuestions36(e){
+ const before=e.said.trim().split(/\s+/),after=e.better.trim().split(/\s+/);
+ let start=0,end=0;
+ while(start<Math.min(before.length,after.length)&&before[start]===after[start])start++;
+ while(end<Math.min(before.length,after.length)-start&&before[before.length-1-end]===after[after.length-1-end])end++;
+ const segment=words=>words.slice(start,words.length-end).join(' ');
+ const from=segment(before),to=segment(after);
+ const prompt=[...after.slice(0,start),'____',...after.slice(after.length-end)].join(' ');
+ const edit=(a,b)=>!a?'Add “'+b+'”':!b?'Remove “'+a+'”':'Change “'+a+'” to “'+b+'”';
+ const correct=edit(from,to),reverse=edit(to,from);
+ const questions=[
+  ['Which version fixes the mistake?',e.tag,e.better,e.said],
+  ['Complete the corrected wording',prompt,to||'Leave the gap empty',from||'Leave the gap empty'],
+  ['Which edit did the coach suggest?',e.said,correct,reverse]
+ ];
+ return questions.map(([title,cue,answer,other])=>({title,cue,answer,options:Math.random()<.5?[answer,other]:[other,answer]}));
+}
+function grammarQuiz36(action,key,e,report){
+ if(action==='choice32')grammarRound36={key,session:e.sessionId,questions:grammarQuestions36(e),index:0,score:0,selected:null};
+ const round=grammarRound36;
+ if(!round||round.key!==key||round.session!==e.sessionId)return;
+ if(action==='nextQuiz36'){
+  if(round.selected===null||round.index>=2)return;
+  round.index++;round.selected=null;
+ }
+ const q=round.questions[round.index];
+ const heading='Question '+(round.index+1)+' of 3';
+ const prompt='<h3>'+esc(q.title)+'</h3><p class="quote">'+esc(q.cue)+'</p>';
+ if(action==='choice32'||action==='nextQuiz36'){
+  return sheet(heading,prompt+q.options.map(v=>btn(v===q.answer?'right32':'wrong32',esc(v),'btn alt','',key)).join(''));
+ }
+ if(round.selected!==null)return;
+ const right=action==='right32';
+ round.selected=q.options.find(v=>(v===q.answer)===right);
+ if(right)round.score++;
+ if(!report||state.log.includes(report))Learning31.record({kind:'repairquiz',key:'choice',correct:right,hinted:false,time:Date.now()});
+ const results=q.options.map(v=>{
+  const correct=v===q.answer,selected=v===round.selected;
+  return '<li class="choiceResult33'+(correct?' correct':'')+(selected?' selected':'')+'">'+esc(v)+
+   '<small>'+[selected?'Your answer':'',correct?'Correct answer':''].filter(Boolean).join(' · ')+'</small></li>';
+ }).join('');
+ const order=report?practiceOrder34(report):[],pos=order.indexOf(key);
+ const next=pos>=0?order[pos+1]:null;
+ const finish=(next?btn('choice32','Next mistake','btn','arrow',next):btn('dismiss','Done','btn','tick'))+
+  btn('liveFix33','Try with Gemini Live','link','mic',key);
+ sheet(right?'Correct':'Review your answer',eyebrow(heading)+prompt+'<ul class="choiceResults33">'+results+'</ul>'+
+  (e.why?'<p>'+esc(e.why)+'</p>':'')+(round.index===2?'<b>'+round.score+' of 3 correct</b>':''),
+  round.index<2?btn('nextQuiz36','Next question','btn','arrow',key):finish);
+}

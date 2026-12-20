@@ -29,6 +29,18 @@ try{
  };
  check(!document.body.dataset.problem,document.body.dataset.problem);
  check(document.getElementById('app').children.length,'blank page');
+ if(fixture==='geminiConsent'){
+  state.prefs.feedbackView='Detailed';reviewConsent('google');
+  check(find('#include37')?.checked===false,'comparison must be opt-in');
+ }
+ if(fixture==='details22'){
+  state.prefs.feedbackView='Detailed';
+  item.level='B1';
+  item.upgrades37=exchanges37(item).filter(a=>a.answer).map(a=>({
+   id:a.id,question:a.prompt,source:a.answer,level:item.level,corrected:'I went home yesterday.',upgrade:'Yesterday I headed home.',why:'Headed home is conversational.'}));
+  render(false);
+  check(!!find('.compare37 mark'),'compare missing');
+ }
  checkSize();
  const area=find('.sessionBody'),cta=find('.sessionActions');
  if(area&&innerHeight>460){
@@ -249,25 +261,60 @@ try{
   check(!find('#liveGoal')&&!find('[data-a=shareCall]')&&!!find('[data-a=startLive]'),'check controls');
  }
  if(fixture==='words22'){
-  find('[data-a=repeatFix22]').click();
-  check(page==='setup'&&lesson.usedHint&&lesson.text==='I missed the bus','guided correction setup');checkSize();
-  act('start');nativeEvent('started',{id:'b'.repeat(32),seconds:0,voice:0});clearInterval(timer);
-  check(find('.recording').textContent.includes('I missed the bus'),'missing guided sentence');checkSize();
-  nativeEvent('stopped',{id:'b'.repeat(32),seconds:5,voice:3,pauses:0,caption:'I missed the bus.'});
-  check(find('#app').textContent.includes('transcript matches the target'),'missing repeat feedback');checkSize();
-  find('[data-a=independent22]').click();checkSize();
-  check(!lesson.text&&!lesson.usedHint&&!lesson.parent,'independent retry shows answer');
+  check(!find('[data-a=repeatFix22]'),'offline correction still visible');
+  act('choice32','report:0');
+  for(let n=1;n<=3;n++){
+   checkSize();find('[data-a=right32]').click();
+   check(!!find('.choiceResult33.correct.selected'),'correct grammar choice');checkSize();
+   if(n<3)find('[data-a=nextQuiz36]').click();
+  }
+  check(find('#layer').textContent.includes('3 of 3 correct'),'quiz score');
  }
  if(fixture==='focus22'){
   check(document.querySelectorAll('.word22').length===3,'three visible suggestions');
+  const switchReview=key=>find('[data-a=reportView32][data-v='+key+']').click();
+  check(!find('#session32').open&&!find('#examples32').open,'summary should start compact');
+  check(new Set([...document.querySelectorAll('.reportNav32 button')].map(b=>b.offsetTop)).size===1,'review tabs wrapped');
+  switchReview('mistakes');
+  const fix=find('.reviewFix');
+  check(fix?!fix.open:find('#review32-mistakes').textContent.includes('No recurring mistakes'),'compact correction');
+  if(fix){fix.querySelector('summary').click();checkSize();}
+  switchReview('practice');
+  check(find('#review32-practice [data-a=drill]').offsetHeight>0,'record action missing');
+  checkSize();
+  switchReview('overview');
   check(!find('#analysis22').open&&!find('#facts22').open,'details collapsed');
   check(!find('.word22').closest('details:not(.word22)'),'vocabulary is buried');
-  find('.word22 summary').click();find('[data-a=tryWord22]').click();
-  check(lesson.mode==='vocab'&&lesson.text==='miss a connection','targeted vocabulary practice');
+  find('[data-a=reportView32][data-v=words]').click();
+  find('.word22 summary').click();find('.word22 [data-a=wordQuiz33]').click();
+  checkSize();
+  [...document.querySelectorAll('#layer [data-a=wordAnswer33]')].find(b=>b.textContent==='miss a connection').click();
+  check(!!find('.choiceResult33.correct.selected'),'correct choice marked');
+  checkSize();
+  find('#layer [data-a=wordLive33]').click();
+  check(page==='live'&&!call&&liveTask.noHistory&&liveTask.mistake28.better==='miss a connection','targeted Live preview');
+  checkSize();
+ }
+ if(fixture==='progress'){
+  find('[data-a=progressSeg][data-v=mistakes]').click();
+  check(!find('[data-a=bank22]'),'bank in mistakes');
+  for(const tab of ['grammar','vocabulary','phrases','pronunciation']){
+   find('[data-a=progressMistake36][data-v='+tab+']').click();
+   checkSize();
+  }
+  find('[data-a=progressSeg][data-v=overview]').click();
+  find('[data-a=grammarBank36]').click();checkSize();
  }
  if(fixture==='vocabBank22'){
   const field=find('#filterWords22');field.value='connection';field.dispatchEvent(new Event('input',{bubbles:true}));
   check(document.querySelectorAll('#bankRows22 [data-a=recall]').length===1,'vocabulary search');
+  const pick=v=>find('[data-a=bankTab22][data-v='+v+']').click();
+  check(document.querySelectorAll('.bankTabs22 button').length===3,'three bank filters');
+  pick('words');
+  check(!find('#bankRows22 [data-a=recall]'),'words exclude phrases');
+  pick('due');pick('phrases');
+  check(field.value==='connection'&&find('#bankRows22 b').textContent.includes('miss a connection'),'phrase search retained');
+  checkSize();
  }
  if(fixture==='coachPreview'){
   check($('chatFocus').value.startsWith('Keep your story'),'lost practice focus');
@@ -340,6 +387,8 @@ template = (out / 'index.html').read_text(encoding='utf8')
 with tempfile.TemporaryDirectory(dir=root/'build',ignore_cleanup_errors=True) as profile:
     for width,height,dark in [(320,568,True),(392,800,False),(412,866,True),(600,800,False),(740,360,True),(900,720,False),(1280,800,True)]:
         subset=states if width<600 else [f for f in states if f in {
+            'plus31Studio','plus31Picture','plus31Sounds','plus31Dictate','plus31Memory','plus31Profile','plus31Stats','plus31Library','plus31Size','plus31Reminder',
+            'pipIntro','pipGame','pipStress','pipGap','pipChart','pipWords',
             'home','practice','progress','settings','providers','returning','levels','setup','call','live','record',
             'focus22','words22','empty22','details22','vocabBank22','retry22','captionPicker','savedPicker','captionSetup','captionConsent','savedConsent','lab21','choose21','sound21','video21','shadow21','bundle21','journal20','daily20','consent20','caption20','take20','report','brain10','examHub','book','examPaper','voiceSetup','models','weekly','feedbackForm'}]
         js = 'window.Device.isNight=()=>'+json.dumps(dark)+';window.Surface21={update(raw){window.ui21=JSON.parse(raw)}};'

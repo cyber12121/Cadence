@@ -138,6 +138,7 @@ function normalizePhrase(value){
 }
 // Keep explicit style preferences visible without adding them to mistake history.
 function optionalWording(c){
+ if(c.kind==='grammar')return false;
  return /^(?:optional(?: wording| improvement| alternative)?|style|stylistic(?: preference| improvement)?|naturalness|more natural(?: phrasing)?|word choice \(optional\))$/i.test((c.tag||'').trim())||
   /^(?:optional\b|both (?:are|versions are) correct\b|your (?:original|sentence|wording) (?:is|was) (?:also )?(?:correct|natural)\b)/i.test((c.why||'').trim());
 }
@@ -170,7 +171,7 @@ function errors(state){
  // separate practice dates since the latest correction or unsuccessful try.
  const result=[],seen=new Set(),attempts=new Map();
  for(const r of state.log){
-  if(r.ai?.usable)for(const x of r.ai.corrections){
+  if(r.ai?.usable&&Array.isArray(r.ai.corrections))for(const x of r.ai.corrections){
    if(optionalWording(x))continue;
    const tag=skillTag(x.tag||x.better);
    if(seen.has(tag))continue;
@@ -182,7 +183,7 @@ function errors(state){
    const lastGoodAt=p?.lastGoodAt||0,lastFailAt=p?.lastFailAt||0;
    const strictMastered=wins>=3&&contexts>=2&&(!lastFailAt||lastGoodAt>lastFailAt);
    const stage=classifySkillStage({count:1,dates,contexts,wins,guided:p?.guided||0,repaired:p?.repaired||0,fails:p?.fails||0,spanDays,lastGoodAt,lastFailAt,lastCorrAt:r.time||0,strictMastered});
-   result.push({...x,tag,attempts:p?.count||0,wins,dates,contexts,guidedCount:p?.guided||0,repairedCount:p?.repaired||0,failCount:p?.fails||0,lastSeen:Math.max(r.time||0,p?.lastAt||0),lastGoodAt,lastFailAt,spanDays,strictMastered,stage,mastered:wins===3,
+   result.push({...x,sessionId:r.id,tag,attempts:p?.count||0,wins,dates,contexts,guidedCount:p?.guided||0,repairedCount:p?.repaired||0,failCount:p?.fails||0,lastSeen:Math.max(r.time||0,p?.lastAt||0),lastGoodAt,lastFailAt,spanDays,strictMastered,stage,mastered:wins===3,
      due:dayNo(p?.ratedAt||r.time)+wait,drill:r.ai.drill});
   }
   if(r.repair){
@@ -322,9 +323,14 @@ function normalise(v){
  let r={levels:{},corrections:[],phrases:[],usable:v.usable===true,confidence:['medium','high'].includes(v.confidence)?v.confidence:'low'};
  if(shadow&&r.confidence==='high')r.confidence='medium';
  if(grammarOnly){r.grammarOnly=true;if(typeof v.target_used==='boolean')r.target_used=v.target_used;}
- for(let k of ['transcript','strength','focus','follow','drill','evidence'])r[k]=clean(v[k],k==='transcript'?70000:1100);
+ for(let k of ['transcript','strength','focus','follow','drill','evidence'])r[k]=clean(v[k],k==='transcript'?70000:1500);
  if(shadow){
   r.shadow=true;
+  if(Array.isArray(v.word_notes))r.word_notes=v.word_notes.slice(0,48).map(n=>({
+   index:clean(n?.index,3),word:clean(n?.word,90),heard:clean(n?.heard,160),
+   status:['clear','retry'].includes(n?.status)?n.status:'uncertain',
+   expectedIPA:clean(n?.expectedIPA,12),heardIPA:clean(n?.heardIPA,12),cue:clean(n?.cue,180),start_ms:clean(n?.start_ms,8),end_ms:clean(n?.end_ms,8)
+  }));
   if(!r.transcript&&typeof v.heard_transcript==='string')r.transcript=clean(v.heard_transcript,70000);
   r.heard_transcript=r.transcript;
   r.chunk_drill=clean(v.chunk_drill||v.drill,400);
@@ -338,12 +344,24 @@ function normalise(v){
   })).filter(t=>t.word||t.observed||t.target_sound_or_stress||t.drill);
   r.focus=r.focus||r.chunk_drill;
  }
+ if(!shadow&&typeof v._partial==='string'){
+  const missing=v._partial.split(/,\s*/).filter(k=>['usable','strength','focus','drill'].includes(k));
+  if(missing.length){
+   r._partial=missing.join(', ');
+   if(missing.includes('usable')){r.confidence='low';v={...v,levels:{}}}
+  }
+ }
+ if(r._partial&&r.usable){
+  if(!r.focus)r.focus='Review the available feedback, then try the same idea again.';
+  if(!r.drill)r.drill='Repeat your answer in your own words and add one specific example.';
+ }
  if(!r.transcript||r.transcript.length<3)r.usable=false;
  if(!r.usable){
   r.focus=r.focus||(shadow?'Record again, closer to the microphone, saying the full sentence.':'Try again in a quiet room. Give an example in a few full sentences.');
   return r;
  }
  for(let k in skills)r.levels[k]=!shadow&&(!grammarOnly||k==='accuracy')&&v.levels&&levels.includes(v.levels[k])?v.levels[k]:null;
+ if(Array.isArray(v.taskGoals))r.taskGoals=v.taskGoals.slice(0,3).map(x=>({id:clean(x?.id,4),quote:clean(x?.quote,240)})).filter(x=>/^[123]$/.test(x.id)&&x.quote);
  collectPractice(r,v);
  if(grammarOnly){
   r.phrases=[];r.examples=[];r.phraseDetails=[];r.conversation='';r.original='';
@@ -378,34 +396,49 @@ function normalise(v){
  if(!r.focus)r.focus='Try a fresh example and explain one reason.';
  return r;
 }
-const rewriteKeys=['a2','b1','b2','c1','c2'];
+const rewriteKeys=['a1','a2','b1','b2','c1','c2'];
 function collectPractice(r,v){
  r.grammar=clean(v.grammar,100);
  r.conversation=clean(v.conversation,180);
  r.original=clean(v.original,600);
+ if(v.rewriteWhy)r.rewriteWhy=clean(v.rewriteWhy,800);
  for(const k of rewriteKeys)r[k]=clean(v[k]||v[k.toUpperCase()]||v.rewrites?.[k]||v.rewrites?.[k.toUpperCase()],1100);
  const seen=new Set();
  for(const x of Array.isArray(v.corrections)?v.corrections:[]){
   const said=clean(x?.said),better=clean(x?.better);
-  if(!said||!better||tagKey(said)===tagKey(better)||seen.has(tagKey(said)))continue;
-  seen.add(tagKey(said));
-  r.corrections.push({said,better,why:clean(x.why),tag:clean(x.tag,60)||'Expression'});
+  const key=JSON.stringify([tagKey(said),tagKey(better)]);
+  if(!said||!better||tagKey(said)===tagKey(better)||seen.has(key))continue;
+  seen.add(key);
+  const correction={said,better,why:clean(x.why),tag:clean(x.tag,60)||'Expression'};
+  if(['grammar','usage'].includes(x.kind))correction.kind=x.kind;
+  if(x.practice)correction.practice=clean(x.practice,220);
+  if(x.impact==='high')correction.impact='high';
+  if(typeof x.repeats==='string'&&x.repeats.trim())correction.repeats=x.repeats.split('|').slice(0,4).map(s=>clean(s,160)).filter(Boolean).join('|');
+  r.corrections.push(correction);
   if(r.corrections.length===10)break;
  }
  r.examples=[];r.phraseDetails=[];
- const entries=Array.isArray(v.phrases)&&v.phrases.length?v.phrases:Array.isArray(v.vocabulary)?v.vocabulary:[];
- for(const [i,entry] of entries.slice(0,40).entries()){
+ const primary=Array.isArray(v.phrases)?v.phrases:Array.isArray(v.vocabulary)?v.vocabulary:v.words;
+ const entries=[v.words,v.vocabulary,v.phrases].filter(Array.isArray).flatMap(xs=>
+  xs.slice(0,16).map((entry,i)=>({entry,index:xs===primary?i:-1})));
+ for(const {entry,index:i} of entries){
   const phrase=clean(typeof entry==='string'?entry:entry?.phrase||entry?.word,220);
   if(!phrase||r.phrases.some(x=>tagKey(x)===tagKey(phrase)))continue;
   const meta=typeof entry==='string'?v.phraseDetails?.[i]:entry;
   const example=clean(entry?.example||v.examples?.[i],300);
   if(!/[a-z]/i.test(phrase)||/^(none|n\/a|null|undefined|phrase|new expression)$/i.test(phrase))continue;
-  if(meta?.source&&tagKey(clean(meta.source,160))===tagKey(phrase))continue;
+  const source=clean(meta?.source,160);
   r.phrases.push(phrase);
   r.examples.push(example);
-  r.phraseDetails.push({local:typeof entry==='string'&&meta?.local===true,source:clean(meta?.source,160),meaning:clean(meta?.meaning,160),usage:clean(meta?.usage,180)});
-  if(r.phrases.length===8)break;
+  r.phraseDetails.push({local:typeof entry==='string'&&meta?.local===true,source:tagKey(source)===tagKey(phrase)?'':source,meaning:clean(meta?.meaning,160),usage:clean(meta?.usage||meta?.why,240),improved:clean(meta?.improved,360),practice:clean(meta?.practice,220)});
  }
+ // Keep the first three of each type before filling any remaining slots.
+ const word=i=>!/\s/.test(r.phrases[i]);
+ const indices=r.phrases.map((_,i)=>i);
+ const required=new Set([true,false].flatMap(type=>indices.filter(i=>word(i)===type).slice(0,3)));
+ for(const i of indices)if(required.size<8)required.add(i);
+ const kept=indices.filter(i=>required.has(i));
+ for(const field of ['phrases','examples','phraseDetails'])r[field]=kept.map(i=>r[field][i]);
 }
 // Text reports can only quote learner turns. Preserve legacy B2/C1 examples without an original.
 function groundQuotes(r,turns){
@@ -423,13 +456,21 @@ function groundQuotes(r,turns){
    return false;
   });
  };
+ if(r.taskGoals)r.taskGoals=r.taskGoals.filter(x=>genuine(x.quote));
  for(const d of r.phraseDetails||[])if(d.source&&!genuine(d.source))d.source='';
  for(const [k,q] of Object.entries(r.proof||{}))if(!genuine(q))delete r.proof[k];
  if(r.grammarUse)r.grammarUse=r.grammarUse.filter(u=>genuine(u.quote));
  if(r.wordUse)r.wordUse=r.wordUse.filter(u=>genuine(u.quote)&&genuine(u.phrase)&&
   (' '+tidy(u.quote).replace(/[^a-z0-9']+/g,' ')+' ').includes(' '+tidy(u.phrase).replace(/[^a-z0-9']+/g,' ').trim()+' '));
  if(r.nextPractice&&!genuine(r.nextPractice.quote))delete r.nextPractice;
- r.corrections=r.corrections.filter(c=>genuine(c.said));
+ r.corrections=r.corrections.filter(c=>{
+  // Sentence-ending punctuation is often supplied by the review rather than the caption.
+  const said=c.said.replace(/[.!?]+$/,'');
+  if(genuine(c.said))return true;
+  if(said===c.said||!genuine(said))return false;
+  c.said=said;
+  return true;
+ });
  for(const k of Object.keys(r.usage||{}))if(!genuine(r.usage[k].quote))delete r.usage[k];
  if(r.original&&!genuine(r.original)){
   r.original='';

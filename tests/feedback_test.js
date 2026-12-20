@@ -157,6 +157,41 @@ run=launch();
 assert.equal(run("profile().deck.find(w=>w.phrase==='phrase 6').stage"),1);
 run("go('progress');act('history',"+JSON.stringify(richId)+")");
 assert.equal(run('item.ai.c2'),'Yesterday, I just missed my train.');
+run(`
+{
+ const originalReport=item;
+ const sample={mode:'live',turns:[1,2,3,4,5].flatMap(n=>[
+  {who:'output',text:'Partner only'},{who:'input',text:'Answer number '+n}])};
+ const patterns=['Articles','Past simple','Word order','Plurals','Articles','Word choice'].map((tag,i)=>({
+  tag,kind:i===5?'usage':'grammar',said:'Answer number 1',
+  repeats:['Answer number 2','Answer number 2|Answer number 3|Answer number 4','Answer number 2|Answer number 3','Answer number 2','Answer number 5','Answer number 2|Answer number 3|Answer number 4|Answer number 5'][i]+'|Partner only'
+ }));
+ const evidence=patternEvidence31(sample,patterns);
+ item={...sample,id:'test',ai:{usable:true,corrections:patterns.slice(0,5).map(c=>({...c,better:'Correct form'}))}};
+ const panel=correctionPanel(item);
+ assert.deepEqual(practiceOrder34(item),['report:1','report:0','report:2']);
+ assert.equal(panel.split('class="fix"').length-1,3);
+ assert.doesNotMatch(panel,/Plurals|More corrections/);
+ const selection=panel.match(/data-a="choice32" data-v="(report:([0-9]+))"/);
+ assert.ok(selection);
+ const chosen=item.ai.corrections[+selection[2]];
+ act('choice32',selection[1]);
+ assert.ok($('layer').innerHTML.includes(esc(chosen.said)));
+ assert.ok($('layer').innerHTML.includes(esc(chosen.better)));
+ act('wrong32',selection[1]);
+ const answered=state.journal.learning31.events.length;
+ act('right32',selection[1]);
+ assert.equal(state.journal.learning31.events.length,answered);
+ assert.match($('layer').innerHTML,/Review your answer/);
+ assert.ok($('layer').innerHTML.includes(esc(chosen.better)));
+ assert.doesNotMatch($('layer').innerHTML,/fixVoice32/);item=originalReport;
+ act('back');
+ const rows=C.normalise({usable:true,transcript:'I have time today.',strength:'Clear',focus:'Add detail',drill:'Try again',
+  words:['busy','free','available','open','ready','early','late','soon'],
+  phrases:['make time','fit in','take a break']});
+ assert.deepEqual(rows.phrases.filter(x=>x.includes(' ')),['make time','fit in','take a break']);
+}
+`);
 assert.equal(run('C.notes(item)[1].target'),'late');
 assert.equal(run('C.notes(validateBackup(JSON.stringify({...state,log:[item]})).log[0]).length'),3);
 run("act('read','b1')");
@@ -169,11 +204,14 @@ console.log('PASS: expanded feedback limits, examples, rewrites, quote verificat
 run(`
 assert.equal(rewriteTarget22('C2'),'C2');
 assert.equal(rewriteTarget22('B1'),'B2');
-assert.equal(feedbackPrompt().match(/^[ABC][12]:/gm).length,1);
+assert.deepEqual(rewriteLevels31('B1'),['b1','b2']);
+assert.deepEqual(rewriteLevels31('C2'),['c2']);
+assert.deepEqual(feedbackPrompt().match(/^([ABC][12]):/gm),rewriteLevels31(state.level).map(k=>k.toUpperCase()+':'));
 const legacy22={...item,level:'B1'};
-assert.match(improve22(legacy22),/B2 example/);
-assert.doesNotMatch(improve22(legacy22),/C2 example/);
-assert.equal(correctionPanel(legacy22).split('class="fix"').length-1,3);
+assert.match(improve22(legacy22),/B1 example · Clean B1/);
+assert.match(improve22(legacy22),/B2 example · Next level/);
+assert.doesNotMatch(improve22(legacy22),/A2 example|C2 example/);
+assert.ok(topMistakes36(legacy22).length<=3);
 assert.equal(vocabulary22(legacy22).split('class="word22"').length-1,3);
 `);
 
@@ -248,3 +286,33 @@ run(`
  state.log=origLog;
 `);
 console.log('PASS: review consent preview includes compact structured memory and preserves dismissedTags on restore');
+run(`
+ item={ai:{phrases:['call ahead','run late'],examples:['Please call ahead before visiting.','I often run late.']}};
+ act('wordQuiz33','report:0');
+ const quiz=$('layer').innerHTML;
+ assert.match(quiz,/Please ____ before visiting/);
+ assert.match(quiz,/wordAnswer33/);
+ act('wordAnswer33','report:0:'+wordQuiz33.options.indexOf('call ahead'));assert.match($('layer').innerHTML,/Correct answer · Your answer/);
+ assert.match($('layer').innerHTML,/Please call ahead/);
+ act('wordLive33','report:0');
+ assert.ok(!call&&liveTask.noHistory&&!shareCall);
+ assert.equal(liveTask.mistake28.better,'call ahead');
+ assert.match(mistakeInstructions28({...liveTask,level:'B1'}),/check meaning/);
+ const attempt={lesson:liveTask,turns:[{who:'input',text:'I will call ahead tomorrow.'}],send(){}};
+ const check34=quote=>GeminiLive.prototype.handleTool.call(attempt,[{name:'check_attempt',id:'one',args:{quote,reason:'Correct expression',fits:true}}]);
+ check34('Something I never said');assert.ok(!attempt.attempt34);
+ check34('call ahead');assert.equal(attempt.attempt34.fits,true);
+ mistakeDone28(attempt);assert.match($('layer').innerHTML,/Target met/);
+ attempt.turns.push({who:'input',text:'And another try'});
+ mistakeDone28(attempt);assert.doesNotMatch($('layer').innerHTML,/Target met/);
+ const sample34='I reduced costs by ten percent.';
+ const goals=C.groundQuotes(C.normalise({usable:true,transcript:sample34,strength:'Specific',focus:'Add context',drill:'Explain how',
+  taskGoals:[{id:'2',quote:sample34},{id:'1',quote:'I led the team.'}]}),[sample34]);
+ assert.equal(goals.taskGoals.length,1);
+ assert.match(goalReport34({role:'interview',ai:goals}),/reduced costs/);
+ const audio34={mode:'shadow',seconds:3,text:'ship',ai:C.normalise({usable:true,shadow:true,heard_transcript:'sheep',
+  word_notes:[{index:'1',word:'ship',heard:'Long vowel',status:'retry',expectedIPA:'ɪ',heardIPA:'iː',cue:'Relax your tongue',start_ms:'150',end_ms:'850'}]})};
+ assert.equal(Studio.words(audio34)[0].sound.expected,'ɪ');
+ audio34.ai.word_notes[0].end_ms='5000';
+ assert.ok(!Studio.words(audio34)[0].sound);
+`);

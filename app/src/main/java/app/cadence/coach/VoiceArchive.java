@@ -97,7 +97,7 @@ final class VoiceArchive implements Closeable {
     // Keep short sound loops entirely in memory, including a little context.
     // Mono 16 kHz signed 16-bit WAV has exactly 32 bytes per millisecond.
     byte[] soundLoop(int startMs,int endMs)throws IOException{
-        if(startMs<0||endMs<=startMs||endMs>16000||endMs-startMs>1600||44L+endMs*32>length)
+        if(startMs<0||endMs<=startMs||endMs>180000||endMs-startMs>1600||44L+endMs*32>length)
             throw new IOException("Invalid sound window");
         int from=44+32*Math.max(0,startMs-70);
         int count=(int)Math.min(length,44+32*(endMs+70))-from;

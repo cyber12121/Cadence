@@ -15,7 +15,7 @@ const sandbox={document:{getElementById:k=>elements[k]??=dom(),body:dom(),addEve
  atob,crypto:require("node:crypto").webcrypto,WebSocket:Socket,TextDecoder,assert,sockets,expire:()=>timeout()};
 sandbox.window=sandbox;
 const ctx=vm.createContext(sandbox);
-for(const name of [path.join(__dirname,'device.js'),...['course','topics23','live','review','memory','training','models','murphy','grammar','feedback','partner','path','papers','exams','curriculum','coach6','papers7','papers8','tutor7','release8','brain10','bench10','platform10','material','dictation20','journal20','phonemes21','practice21','coach22','coaches28','app'].map(x=>path.join(assets,x+'.js'))]){
+for(const name of [path.join(__dirname,'device.js'),...['course','topics23','live','review','memory','training','models','murphy','grammar','feedback','partner','path','papers','exams','curriculum','coach6','papers7','papers8','tutor7','release8','brain10','bench10','platform10','material','dictation20','journal20','phonemes21','practice21','coach22','coaches28','learning31','exercises31','studio','progress31','esl31','companion31','app'].map(x=>path.join(assets,x+'.js'))]){
  vm.runInContext(fs.readFileSync(name,'utf8'),ctx,{filename:name});
 }
 vm.runInContext('('+function(){
@@ -288,7 +288,15 @@ vm.runInContext('('+function(){
  fbCall.frame({serverContent:{inputTranscription:{text:'I would like to practise talking about my work.'}}});
  act('finishCall');fire(28000);
  state.sharing.geminiText=true;state.sharing.nvidia=false;
+ const priorView37=state.prefs.feedbackView;
+ state.prefs.feedbackView='Detailed';
  act('reviewWith','google');
+ assert.match($('layer').innerHTML,/include37/);
+ act('confirmReview','google');
+ assert.equal(upgradeJob37,null);
+ act('cancel');
+ act('reviewWith','google');
+ $('include37').checked=true;
  assert.equal(shareReport,false);
  assert.match($('layer').innerHTML,/Fallbacks if primary fails/);
  assert.match($('layer').innerHTML,/moonshotai\/kimi-k2-instruct/);
@@ -299,6 +307,26 @@ vm.runInContext('('+function(){
  nativeEvent('liveReport',{...liveResult,_provider:'nvidia',_model:'moonshotai/kimi-k2-instruct'});
  assert.equal(item.provider,'nvidia');
  assert.equal(item.reportModel,'moonshotai/kimi-k2-instruct');
+ assert.equal(requested,'upgrade37');
+ assert.equal(last()[1].upgrade37,true);
+ assert.equal(last()[1].provider,'google');
+ assert.ok(!last()[1].fallbacks);
+ const answer37=JSON.parse(last()[1].text).answers[0];
+ nativeEvent('liveReport',{upgrades:[{id:answer37.id,corrected:answer37.answer,upgrade:'I would like to practise discussing my work.',why:'Discussing is more concise.'}]});
+ assert.equal(item.upgrades37[0].source,answer37.answer);
+ assert.equal(validateBackup(JSON.stringify(state)).log.find(r=>r.id===item.id).upgrades37[0].why,'Discussing is more concise.');
+ const exists38=D.exists,oldAudio38=item.audio,report38=item.ai;
+ D.exists=()=>true;item.audio=true;
+ act('voiceOnly38');
+ assert.match($('layer').innerHTML,/Audio-only feedback/);
+ act('analyseGoogle');
+ assert.equal(last()[0],'analyse');
+ assert.equal(JSON.stringify(last()[1].context),JSON.stringify({mode:'voiceOnly38'}));
+ nativeEvent('result',{voiceNotes38:['Pause after the first clause.']});
+ assert.equal(item.ai,report38);
+ assert.equal(item.voiceNotes38[0],'Pause after the first clause.');
+ D.exists=exists38;item.audio=oldAudio38;
+ state.prefs.feedbackView=priorView37;
  act('remove');act('removeNow');
  console.log('PASS: all coaching modes, closing notes, full transcripts, privacy, retry, backup, report grounding and progress');
  go('practice');assert.doesNotMatch($('app').innerHTML,/Quick response/);
@@ -664,8 +692,25 @@ vm.runInContext('('+function(){
  act('clearTopic');assert.ok(!liveTask.text&&!liveTask.resume);
  go('progress');
  original.ai={usable:true,corrections:[{tag:'Past tense',said:'I go',better:'I went',why:'Use the past form.'}],phrases:['by the way'],confidence:'medium',levels:{accuracy:'B1'}};
- act('notebook',0);assert.equal(lesson.text,'');assert.equal(lesson.usedHint,false);
- act('peekRepair');assert.equal(lesson.usedHint,true);assert.match(setup(),/I went/);
+ const mistakeIndex=C.errors(learningState()).findIndex(e=>e.sessionId===original.id&&e.said==='I go');
+ assert.ok(mistakeIndex>=0);
+ act('notebook',mistakeIndex);
+ assert.match($('layer').innerHTML.replace(/<[^>]*>/g,''),/I went/);
+ assert.match($('layer').innerHTML,/<mark> went<\/mark>|<mark>went<\/mark>/);
+ assert.doesNotMatch($('layer').innerHTML,/fixVoice32/);
+ act('choice32',mistakeIndex);
+ for(let n=1;n<=3;n++){
+  assert.ok($('layer').innerHTML.includes('Question '+n+' of 3'));
+  act('right32',mistakeIndex);
+  assert.match($('layer').innerHTML,/Your answer · Correct answer/);
+  if(n<3)act('nextQuiz36',mistakeIndex);
+ }
+ assert.match($('layer').innerHTML,/3 of 3 correct/);
+ act('liveFix33',mistakeIndex);
+ assert.equal(page,'live');assert.ok(!call&&liveTask.noHistory&&!shareCall);
+ assert.match(mistakeSetup28(),/I go/);
+ go('progress');act('liveFix33',mistakeIndex);
+ assert.equal(liveTask.mistake28.better,'I went');assert.ok(!call&&!shareCall);
  go('progress');assert.equal(skillSamples(profile()).accuracy.value,'B1');
  assert.doesNotMatch(JSON.stringify(weeklyData(profile())),/London|train|I went|by the way/i);
  const sentence='A quiet walk around our village helps me decide which of my plans should come first. Yesterday I noticed a family of ducks swimming towards a floating branch near the old bridge where we used to play every summer.';
@@ -752,7 +797,7 @@ vm.runInContext('('+function(){
   {phrase:'raining',quote:'to clear our heads',verdict:'fits',why:'Not heard.'}]};
  const checked=C.normalise(original);C.groundQuotes(checked,[original.transcript]);
  assert.equal(checked.wordUse.length,1);assert.equal(checked.proof.accuracy,undefined);
- assert.ok(checked.proof.range);assert.ok(evidencePanel({ai:checked}).includes('Fits here'));
+ assert.ok(checked.proof.range);assert.equal(checked.wordUse[0].verdict,'fits');
  const check={mode:'check',voice:80,seconds:100,responded:true,responseAt:50,time:Date.now(),prompt:'New task',level:'B2',ai:{...checked,confidence:'medium',levels:Object.fromEntries(Object.keys(C.skills).map(k=>[k,'C1']))}};
  assert.equal(C.assess(check).complete,false);
  check.ai.proof={range:'a short break',accuracy:'We took a short',interaction:'clear our heads',coherence:'break to clear'};
@@ -899,4 +944,47 @@ vm.runInContext('('+function(){
  assert.match($('layer').innerHTML,/Second opinion/);
  assert.equal(evalItem.ai.focus,'Original saved focus');
  console.log('PASS: 10.0 packs, input validation, 48 benchmark questions, repeat detection, story continuity, offline drills, free routing, daily caps, prompt privacy and grammar grounding');
+}.toString()+')()',ctx);
+
+vm.runInContext('('+function(){
+ go('home');state=defaults();saveLevel('C1');googleReady=true;
+ startConversation({kind:'grammar',level:'C1'});
+ act('pickQ23','2');
+ const topic=activeEslTopic23(),questions=topic.questions;
+ assert.equal(questions[0],eslTopicById(topic.id).questions[2]);
+ act('startLive');
+ const ev=(type,data)=>nativeEvent('live',{id:call.id,type,data});
+ ev('token','auth_tokens/esl');
+ const socket=sockets.at(-1);socket.onopen();
+ const instruction=socket.sent[0].setup.systemInstruction.parts[0].text;
+ const data=JSON.parse(instruction.split(untrustedTag)[1]);
+ assert.equal(data.grammar_topic,topic.title);
+ assert.equal(data.level,liveLevel);
+ assert.deepEqual(data.questions,questions);
+ socket.frame({setupComplete:{}});ev('ready',true);
+ assert.match(socket.sent.at(-1).realtimeInput.text,/first question/);
+ const output=text=>socket.frame({serverContent:{outputTranscription:{text},turnComplete:true}});
+ output(questions[0]);
+ call.clarify('next');
+ assert.match(socket.sent.at(-1).realtimeInput.text,/ask question 2 /);
+ output(questions[1]);call.helpAfter=0;call.clarify('next');
+ assert.match(socket.sent.at(-1).realtimeInput.text,/ask question 3 /);
+ output(questions[2]);
+ const answer='I have already finished my homework.';
+ call.finish();
+ socket.frame({serverContent:{outputTranscription:{text:questions[3]},turnComplete:true}});
+ socket.frame({serverContent:{inputTranscription:{text:answer,finished:true}}});
+ fire(650);
+ assert.equal(page,'report');
+ assert.equal(learnerText(item),answer);
+ assert.deepEqual(item.turns.map(t=>t.who),['output','output','output','output','input']);
+ const example={questions:['Will they come tomorrow?','Can we meet on Friday?']};
+ const progress=eslProgress31(example,[
+  {who:'output',text:example.questions[0]},
+  {who:'output',text:'Can we meet'},
+  {who:'input',text:'I hope so.'}
+ ]);
+ assert.equal(progress.answered.size,0);
+ assert.ok(progress.asked.has(0));
+ console.log('PASS: ESL starting question, ordered skips, late learner captions and speaker labels');
 }.toString()+')()',ctx);

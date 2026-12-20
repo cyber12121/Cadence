@@ -47,7 +47,7 @@ function persist(action='change'){
  const oldDays=state.journal.days20;
  if(oldDays?.length)state.journal.days20=currentDays20();
  if(!saveJournal(action)){state.journal.days20=oldDays;feel('warn');toast('Unable to save changes. Check device storage.');return false}return true}
-function hide(){feedbackDraft=null;shareReport=false;consent=null; $('layer').innerHTML='';document.body.classList.remove('modal');if(returnFocus||$('app').inert)setModalFocus(false) }
+function hide(){if(typeof Esl31!=='undefined'&&!Esl31.leave())return;feedbackDraft=null;shareReport=false;consent=null; $('layer').innerHTML='';document.body.classList.remove('modal');if(returnFocus||$('app').inert)setModalFocus(false) }
 function sheet(title,body,actions=''){
  if(!$('layer').innerHTML)returnFocus=document.activeElement;
  $('layer').innerHTML=`<div class="veil"><section class="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="row sheetHead"><h2>${esc(title)}</h2>${circle('dismiss','Close','close')}</div>${body}${actions}</section></div>`;
@@ -81,23 +81,22 @@ function home(){
  const action=first?btn('mode','Start assessment','btn lime','mic','placement'):step?
   btn('slot',step.reviewId?'Finish review':step.partial?'Retry activity':done?'Continue lesson':'Start lesson','btn lime','play',slot):btn('go','Explore practice','btn lime','arrow','practice');
  const stepRow=i=>{const x=plan[i];return line(C.modes[x.mode][0],x.title+' · '+(x.partial?'Partial · '+x.partial:short(x.seconds)),x.done?'tick':C.modes[x.mode][2],'slot',i,x.done?pil('Done'):ic('right',17))};
- const shown=order.slice(0,3).map(stepRow).join('');
- const extra=order.length>3?'<details id="moreSteps" class="block8"><summary>More steps · '+(order.length-3)+'</summary>'+list(order.slice(3).map(stepRow).join(''))+'</details>':'';
+ const lesson=fold('moreSteps','Your '+state.prefs.minutes+'-minute lesson',order.length+' activities',list(order.map(stepRow).join('')),'clock');
  const road=roadmap(memory),activePlan=!!state.journal.program;
  const recovery=recoveredDraft?group('<div id="recoverToday" class="foldBody"><b>Interrupted conversation</b><small>Review your saved draft</small>'+recoveryCard()+'</div>'):'';
+ const resumeConversation=resumeButton(state.log.find(r=>resumeButton(r)));
  const moreBody=shortcuts()+lessonLength()+
   (first?'':extraReview(memory.route,plan)+'<details class="block8"><summary>Why these activities?</summary>'+order.map(i=>dataLine(plan[i].title,plan[i].reason)).join('')+'</details>')+
   list(line('30-day plan',activePlan?'Day '+(road.index+1)+' · '+road.title:'Build a daily routine','clock','openPlan8')+
    (state.log.length?historyRow(state.log[0])+line('All sessions','View full session history','clock','allSessions'):'')+
-   line('Tutor memory',memory.due.length?memory.due.length+' due for review':'Goals, phrases and pronunciation','target','tutor')+bookRow())+
-  (state.log.length?resumeButton(state.log[0]):'');
+   line('Tutor memory',memory.due.length?memory.due.length+' due for review':'Goals, phrases and pronunciation','target','tutor')+bookRow());
  return `<header class="brand"><span class="wordmark"><span class="mark">${ic('sound',23)}</span>Cadence</span><span class="rowHead">${circle('openFind','Find','search')}${btn('chooseLevel',(first?'Set level':state.level)+ic('right',16),'levelchip')}</span></header>
  <div class="panes"><div class="pane">${recovery}<article class="hero welcome">${wave()}<div class="heroTop">${eyebrow(esc(date))}<span>${first?'A1 – C2':done+' of '+plan.length+' done'}</span></div>
  <h1>${esc(title)}</h1><p>${esc(detail)}</p>${first?'':'<div class="progress8" aria-hidden="true">'+order.map(i=>'<i class="'+(plan[i].done?'full8':plan[i].partial?'some8':'')+'"></i>').join('')+'</div>'}${action}</article>
+ ${Studio.resume()}${resumeConversation}${first?Studio.strip(true):''}${Companion31.quota()}
  </div><div class="pane">
- <div class="card" id="daily">${eyebrow('Your '+state.prefs.minutes+'-minute lesson')}${list(shown)}${extra}</div>
  ${first?startGuide8():''}
- ${group(fold('moreToday','More from today','Shortcuts, 30-day plan and memory',moreBody,'book'))}</div></div>`;
+ <div class="group" id="daily">${lesson}${first?'':Learning31.today(memory)}${fold('moreToday','More from today','Shortcuts, 30-day plan and memory',moreBody,'book')}</div></div></div>`;
 }
 function shortcuts(){
  return `<div class="shortcuts">
@@ -105,11 +104,13 @@ function shortcuts(){
  <button data-a="surprise">${ic('shuffle')}<b>Surprise me</b></button></div>`;
 }
 function practiceHomeBody(){
- const cards=practiceCategories.map(([id,title,sub,icon])=>{
+ const cards=practiceCategories.filter(([id])=>id!=='exams').map(([id,title,sub,icon])=>{
   return '<button class="catCard" data-a="openCat" data-v="'+id+'"><span class="bubble">'+ic(icon)+'</span><div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div></button>';
  }).join('');
- return practiceLaunchers()+section('Your coaches')+'<div class="catGrid">'+cards+'</div>'+
-  (state.log.length?section('Recent')+recentActivities():recentActivities())+btn('type28','Type or paste an answer','link','book');
+ return practiceLaunchers()+section('Practice by skill')+'<div class="catGrid">'+cards+'</div>'+
+  '<div class="practiceExtras">'+line('Assessments & custom practice','','target','openCat','exams')+line('Speaking journal','','clock','day20')+line('Speaking studio','','sound','studioOpen')+
+  line('Offline collections','','book','library31')+line('Type or paste an answer','','book','type28')+'</div>'+
+  (state.log.length?more22('recentPractice','Recent activities',recentActivities()):'');
 }
 function practiceCategoryView(cat){
  const def=practiceCategories.find(([id])=>id===cat);
@@ -131,16 +132,13 @@ function practiceCategoryView(cat){
      section('Real-world simulations')+roles+section('Story practice')+stories+section('Advanced · C1–C2')+advanced,'chat')+
     fold('soloDrills24','Solo drills & debates','Debate, switch audiences and spontaneous prompts',soloRows,'mic'));
  }else if(cat==='listen'){
-  const top=categoryItems('listen').slice(0,4).map(row).join('');
-  const mediaDrills=
-   line('Listen to my audio','Choose a clip, then retell it','ear','clip8')+
-   line('Video immersion','Loop, shadow and summarise a clip','play','video21')+
-   soundLessons.map(([label,pair],i)=>line(label,pair,'sound','soundLesson7',i)).join('');
+  const items=categoryItems('listen');
+  const top=items.slice(0,4).map(row).join('');
+  const mediaDrills=items.slice(4).map(row).join('');
   body=voiceIntro28()+section('Independent practice')+list(top)+group(fold('sounds7','More listening and drills','Audio, video and sound drills',mediaDrills,'sound'));
  }else if(cat==='grammar'){
   const items=categoryItems('grammar');
-  body=list(items.slice(0,3).map(row).join('')+line('Text practice','Type or paste an answer','book','type28'))+
-   group(fold('wordDrills24','Word & mistake drills','Active vocabulary, upgrades and mistake repair',items.slice(3).map(row).join(''),'refresh'));
+  body=list(items.map(row).join('')+line('Text practice','Type or paste an answer','book','type28'));
  }else if(cat==='exams'){
   const items=categoryItems('exams');
   body=tutorOverview28(profile())+section('Assessment')+list(items.slice(0,3).map(row).join(''))+
@@ -313,14 +311,27 @@ function liveRolesSheet24(){
   section('Advanced · C1–C2')+list(adv.map(([id,[t,d]])=>line(t,d,'chat','roleLab',id)).join('')),
   btn('dismiss','Back to scenes','btn alt'));
 }
+function eslModes31(esl){
+ const n=esl.questions.length,limit=liveTask.limit31||0;
+ const sizes=[5,10,20,30].filter(i=>i<n);
+ return box(eyebrow('On this device')+
+  '<p>Listen to each question and dictate or type your answer. Pause and resume without using AI requests.</p>'+
+  btn('deviceStart31','Choose voice and start','btn alt','sound')+
+  (state.journal.esl31?btn('eslResume31','Resume saved questions','link','arrow'):''))
+  +section('Gemini Live')+
+  (esl.kind==='grammar'?'':'<button class="switchline" role="switch" aria-checked="'+(!liveTask.skipRecap31)+'" data-a="recap31">Pronunciation recap from live audio<span class="switch '+(!liveTask.skipRecap31?'yes':'')+'"></span></button>')+
+  (sizes.length?'<div class="tools">'+[...sizes,0].map(i=>btn('liveCount31',i?String(i):'All '+n,'choice '+((sizes.includes(limit)?limit:0)===i?'selected':''),'',i)).join('')+'</div>':'')+
+  '<small>Questions per call · '+(sizes.includes(limit)?limit:n)+' · Live uses your Google quota.</small>';
+}
 function liveScreen(){
  if(call){
   if(!call.active)return header(liveTask.adaptive?'Conversation':'Live speaking')+'<div class="center liveWaiting"><div class="spin"></div><h2>Connecting to Gemini</h2><p>Allow microphone access if prompted.</p></div>'+btn('hangup','Cancel','btn alt');
   const closing=call.closing;
-  return '<header>'+circle('hangup','End call now','close')+'<b>'+(liveTask.role==='sound'?'Pronunciation coach':call.lesson?.eslTopic?'Guided questions':'Live speaking')+'</b><span class="pill" id="callTime">00:00</span></header>'+
-   '<div class="sessionBody"><article class="liveStatus center"><div class="eyebrow">'+(closing?'Pronunciation recap':(liveTask.role==='sound'?esc(voiceTasks28[liveTask.focus28||0][0]):liveTask.mock?'Speaking mock':liveTask.check?'Live check':call.lesson?.eslTopic?(call.lesson.eslTopic.kind==='grammar'?'Grammar practice':'ESL conversation'):coaching[call.lesson.mode].tab)+' · '+esc(liveLevel))+'</div>'+
-   '<div id="liveIcon">'+ic('sound',38)+'</div><h2 id="callState" role="status"></h2><small id="micState"></small><small id="paceHint" hidden></small>'+
+  return '<header>'+circle('hangup','End call now','close')+'<b>'+(liveTask.role==='mistake'?(liveTask.mistake28?.practiceType?'Speaking practice':'Mistake coach'):liveTask.role==='sound'?'Pronunciation coach':call.lesson?.eslTopic?'Guided questions':'Live speaking')+'</b><span class="pill" id="callTime">00:00</span></header>'+
+   '<div class="sessionBody"><article class="liveStatus center"><div class="eyebrow">'+(closing?(call.lesson?.eslTopic?'Finishing discussion':liveTask.role==='mistake'?'Wrapping up':'Pronunciation recap'):(liveTask.role==='mistake'?'Instant feedback · Not saved':liveTask.role==='sound'?esc(voiceTasks28[liveTask.focus28||0][0]):liveTask.mock?'Speaking mock':liveTask.check?'Live check':call.lesson?.eslTopic?(call.lesson.eslTopic.kind==='grammar'?'Grammar practice':'ESL conversation'):coaching[call.lesson.mode].tab)+' · '+esc(liveLevel))+'</div>'+
+   '<div id="liveIcon">'+Studio.bird()+'</div><h2 id="callState" role="status"></h2><small id="micState"></small><small id="paceHint" hidden></small>'+
    (closing?'':'<div id="liveMeter" aria-hidden="true">'+'<i></i>'.repeat(26)+'</div>')+'</article>'+
+   (call.lesson?.eslTopic&&!closing?'<div class="card"><b id="eslCountLive31"></b><p id="eslPromptLive31"></p></div>':'')+
    (liveTask.mock&&!closing?mockCard():'')+
    (!liveTask.mock&&!closing&&liveTask.seconds?'<small id="liveAim" class="liveAim"></small>':'')+
    '<div class="row liveHeading">'+eyebrow('Live captions')+'<small>'+esc(call.lesson?.eslTopic?.category||state.goal)+'</small></div>'+
@@ -331,8 +342,9 @@ function liveScreen(){
      btn('clarify','Repeat slowly','soft','','slower')+
      (call.lesson?.eslTopic?btn('clarify','Next question','soft','arrow','next'):liveTask.role==='sound'?btn('clarify','Model again','soft','sound','model'):btn('clarify','Rephrase','soft','','rephrase'))+'</div>':'')+'</div>'+
    '<div class="sessionActions controls liveControls">'+(closing?btn('hangup','Skip to review','btn alt','arrow'):
-    '<button class="btn alt" data-a="mute" id="mute"></button>'+btn('finishCall','Finish &amp; review','btn','tick'))+'</div>';
+    '<button class="btn alt" data-a="mute" id="mute"></button>'+btn('finishCall',liveTask.noHistory?'Finish':'Finish &amp; review','btn','tick'))+'</div>';
  }
+ if(liveTask.role==='mistake')return mistakeSetup28();
  if(liveTask.role==='sound')return voiceSetup28();
  const own=liveTask.own,esl=own?null:activeEslTopic23();
  return header(liveTask.adaptive?'Conversation':'Live speaking')+
@@ -346,7 +358,7 @@ function liveScreen(){
   (esl?'<small>'+(esl.kind==='grammar'?'Grammar-only feedback at the end':'Review your answers at the end')+' · '+esl.questions.length+' questions</small><p class="quote">'+esc(esl.questions[0])+'</p>':'')+'</article>'+
   (liveTask.mock?mockSetup():liveTask.check?checklist():liveTask.role?roleSetup():liveTask.episode?episodeSetup10():
    topicTools(liveTask,esl?btn('browseLive23',liveCat23?esc(liveCat23):'Choose category','soft','book')+btn('nextScene','Shuffle','soft','shuffle'):btn('liveRoles24','Role-plays & stories','soft','chat')+btn('nextScene','Shuffle','soft','shuffle'))+
-   (esl?'<details class="card" id="liveQs23"><summary>Questions ('+esl.questions.length+') · Start #'+(esl.startQ+1)+'</summary><small>Tap any question to ask it first. Gemini asks one at a time.</small>'+
+   (esl?eslModes31(esl)+'<details class="card" id="liveQs23"><summary>Questions ('+esl.questions.length+') · Start #'+(esl.startQ+1)+'</summary><small>Tap any question to ask it first. Gemini asks one at a time.</small>'+
     ensureLiveItem23().questions.map((q,qi)=>'<button type="button" class="liveQItem" data-a="pickQ23" data-v="'+qi+'" aria-pressed="'+(qi===esl.startQ)+'"><span>'+(qi+1)+'. '+esc(q)+'</span></button>').join('')+'</details>':'')+
    sourceNotes(liveTask)+
   (liveTask.adaptive?'<div class="adaptive"><p>'+(esl?'Gemini asks your topic questions one at a time in order and waits for your answer before moving on.':'Gemini adapts to what you say. Ask questions or take the lead.')+'</p>'+(liveTask.seconds?pil('Aim for '+short(liveTask.seconds)):'')+(esl?'':btn('solo','Record solo offline','link','mic'))+'</div>':'')+
@@ -357,12 +369,18 @@ function liveScreen(){
   '<small>Check your free quota before calling.</small></div>'+
   '<div class="sessionActions">'+(googleReady?
    '<small>Google receives your voice, '+(esl?'topic and question list':'topic, notes')+', goal and level. A temporary encrypted caption draft stays on this phone.'+(state.prefs.liveTape20?' Saving your microphone audio locally.':'')+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+'</small>'+
-   btn('startLive',liveTask.mock?'Start speaking mock':liveTask.check?'Start live check':liveTask.adaptive?'Start conversation':'Start live call','btn','mic')+
+   btn('startLive',liveTask.mock?'Start speaking mock':liveTask.check?'Start live check':esl?'Start Gemini Live':liveTask.adaptive?'Start conversation':'Start live call','btn','mic')+
    '<small>'+(own?.first?'You speak first. Gemini will listen.':'Gemini speaks first.')+'</small>':btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons())+'</div>';
 }
 function updateCall(connected=false){
  if(!call?.active)return;
  if(connected)render();
+ if(call.lesson?.eslTopic&&!call.closing&&$('eslCountLive31')&&(connected||call.lastCount31!==call.chars)){
+  call.lastCount31=call.chars;
+  const t=call.lesson.eslTopic,p=eslProgress31(t,call.turns);
+  $('eslCountLive31').textContent=p.answered.size+' of '+t.questions.length+' answers matched to captions';
+  $('eslPromptLive31').textContent=t.questions[p.current]|| (p.remaining.length?'Next in list · '+p.remaining[0]:'All questions matched. Finish when ready.');
+ }
  if(call.lesson?.mock&&!call.closing){
   const remaining=mockTimes[call.part||0]-Math.floor((Date.now()-(call.partSince||call.since))/1000);
   $('partTime').textContent=remaining>0?clock(remaining)+' suggested time left':'Wrap up when ready';
@@ -399,24 +417,29 @@ function updateCall(connected=false){
 }
 function updateMicLevel(level,reset=false){
  const meter=$('liveMeter');
- if(!meter||!meter.children.length)return;
+ if(!meter||!meter.children.length||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
  if(reset){
-  for(const bar of meter.children)bar.style.height='3px';
+  for(const bar of meter.children)bar.style.transform='scaleY(.12)';
   return;
  }
  const bar=meter.firstElementChild;
- bar.style.height=(3+Math.round(22*Math.sqrt(level)))+'px';
+ bar.style.transform='scaleY('+(.12+.88*Math.sqrt(level))+')';
  meter.appendChild(bar);
 }
 function startLive(test,model=state.liveModel,prompt='',sample=''){
  if(!googleReady||call||(!test&&page!=='live'))return;
- if(!test&&!requestAllowed8(true))return;
+ if(!test&&!requestAllowed8(true)){
+  const t=activeEslTopic23();
+  if(t)sheet('Live limit reached','<p>Continue with device speech and save your answers for a later review.</p>',btn('deviceStart31','Choose device voice','btn','sound')+btn('dismiss','Back','link'));
+  return;
+ }
  if(!test&&recoveredDraft){showRecovery();return}
  if(!test&&liveTask.mock)liveTask.repeat=seePaper('speaking',liveLevel,liveTask.form);
  clearSound();
  const esl=test||liveTask.own||liveTask.check||liveTask.mock||liveTask.role||liveTask.episode?null:activeEslTopic23();
+ if(esl&&liveTask.limit31)esl.questions=esl.questions.slice(0,liveTask.limit31);
  call=new GeminiLive({test,model,command:send,
-  lesson:test?null:{coaching10:liveTask.check||!state.studio.enabled?'':state.studio.prompt,prefs:state.prefs,word:liveWord,memory:!esl&&!liveTask.check&&shareCall&&shareable()?conciseMemory(profile(),false):'',mode:liveTask.role==='sound'?'instant':esl||liveTask.check||liveTask.role||state.prefs.style==='examiner'?'end':state.coaching,level:liveLevel,goal:state.goal,...liveTask,eslTopic:esl,scene:liveTask.own?.title||esl?.title||C.scenes[state.goal][liveScene]},
+  lesson:test?null:{coaching10:liveTask.check||liveTask.noHistory||!state.studio.enabled?'':state.studio.prompt,prefs:state.prefs,word:liveWord,memory:!esl&&!liveTask.check&&!liveTask.noHistory&&shareCall&&shareable()?conciseMemory(profile(),false):'',mode:['sound','mistake'].includes(liveTask.role)?'instant':esl||liveTask.check||liveTask.role||state.prefs.style==='examiner'?'end':state.coaching,level:liveLevel,goal:state.goal,...liveTask,eslTopic:esl,scene:liveTask.own?.title||esl?.title||C.scenes[state.goal][liveScene]},
   update:updateCall,onLevel:updateMicLevel,ended:(message,session)=>{
    call=null;shareCall=false;shareReport=false;
    if(test&&(prompt||sample)){
@@ -425,16 +448,27 @@ function startLive(test,model=state.liveModel,prompt='',sample=''){
      return;
     }
    if(test){hide();if(message?.includes('Live connected')){testedLive=model;if(!state.prefs.testedGoogle)savePreferences({testedGoogle:true});render(false)}}
+   else if(session.lesson?.noHistory){
+    render();
+    mistakeDone28(session,message);
+    return;
+   }
    else{
     let captured=closeConversation(session);
     if(!captured)captured=recoverTape20(session);
+    if(captured&&!message&&session.active&&page==='report'&&!item?.ai&&!item?.flagged&&!item?.check&&!item?.mock&&
+       transcriptReady20(item)&&hasKey(state.reportProvider)&&selectedModel(state.reportProvider)&&allowance8(false).left>0){
+     render();
+     reviewConsent(state.reportProvider);
+     return;
+    }
     if(!captured&&session.draftId&&session.lesson?.prefs?.liveTape20)send('delete',{id:session.draftId});
     if(!captured&&session.active&&!message)message='No learner captions to review.';
     render();
    }
    if(message&&connectionAdvice22(message)){
     feel('warn');
-    sheet(session.active?'Call ended':'Couldn’t connect',issue22(message),btn('dismiss',page==='report'?'Review session':'Back','btn')+(page==='live'?btn('type28','Type instead','link'):''));
+    sheet(session.active?'Call ended':'Couldn’t connect',issue22(message),btn('dismiss',page==='report'?'Review session':'Back','btn')+(page==='live'?(esl?btn('deviceStart31','Continue on device','link','sound'):btn('type28','Type instead','link')):''));
    }else if(message&&!test&&page==='live')recordingFailure28(message);
    else if(message)toast(message);
   }});
@@ -447,26 +481,28 @@ function startLive(test,model=state.liveModel,prompt='',sample=''){
 function setup(){
  if(target21(lesson.phone21))return soundSetup21(lesson);
  const l=lesson,m=C.modes[l.mode],assessment=['placement','check','monthly'].includes(l.mode);
+ const surprise=l.mode==='topic'&&!l.own&&!l.video21&&!l.localClip&&!l.esl23;
+ const livePractice=!surprise&&!assessment;
  const times=[...new Set([1,3,5,10,l.seconds/60])].sort((a,b)=>a-b);
  return header(l.video21?l.heading:m[0])+`<div class="sessionBody"><div class="intro">${eyebrow(esc(l.heading)+' &nbsp; / &nbsp; '+(l.mode==='placement'?'A1 – C2':l.mode==='check'?'No hints':l.level))}
- <h1 class="prompt">${esc(l.prompt)}</h1>
- ${l.text&&!l.own?`<div class="quote">${l.mode==='retell'&&!showText?'Listen before you look at the story.':esc(l.text)}</div>`:''}
+ <h1 class="prompt">${esc(l.prompt)}</h1>${Studio.visual(l)}
+ ${l.text&&!l.own?`<div class="quote">${l.mode==='retell'&&!showText?'Listen before you look at the story.':Studio.emphasis(l.text)}</div>`:''}
  <div class="tools">${btn('hear',l.text&&['retell','shadow'].includes(l.mode)?'Listen':'Read aloud','soft','sound')}
  ${l.mode==='topic'&&!l.own&&!l.video21?btn('reroll','Shuffle','soft','shuffle'):l.mode==='retell'?btn('reveal',showText?'Hide story':'Show story','soft','book'):''}</div></div>`+
  (['topic','debate'].includes(l.mode)&&!l.video21?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
  videoLink21(l)+(l.localClip?clipControls8(l):'')+
  (l.unit>=1&&l.unit<=murphyCount()?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(murphyTitle(l.unit))+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
- (!l.video21&&(l.mode==='topic'||l.mode==='debate')?`<div class="option" ${l.mode==='topic'&&!l.own?'':'hidden'}><label for="theme">Topic</label><select id="theme">${['',...C.themes].map(t=>`<option ${theme===t?'selected':''} value="${esc(t)}">${t||'All topics'}</option>`).join('')}</select></div>
+ (surprise?`<div class="option" ${l.mode==='topic'&&!l.own?'':'hidden'}><label for="theme">Topic</label><select id="theme">${['',...C.themes].map(t=>`<option ${theme===t?'selected':''} value="${esc(t)}">${t||'All topics'}</option>`).join('')}</select></div>
  ${section('Speaking time')}<div class="choices">${times.map(n=>btn('duration',n+' min','choice '+(n*60===l.seconds?'selected':''),'',n)).join('')}</div>
  <button class="switchline" role="switch" aria-checked="${!!l.prep}" data-a="prep">30 seconds to prepare<span class="switch ${l.prep?'yes':''}"></span></button>`:
- `<div class="note">${ic('clock')}<div><b>Up to ${short(l.seconds)}</b><p>${l.mode==='monthly'?'Use the same story each month. Tap Follow-up question after one minute.':assessment?'Answer in your own words, then tap Follow-up question.':l.mode==='conversation'?'Record your side of the exchange and listen back.':guidedFix22(l)?'Use captions to compare the wording, or listen back.':esc(C.suggest(learningState()).tip)}</p></div></div>`)+
- captionChoice20(l)+(assessment||target21(l.phone21)?'':btn('type28','Type instead','link','book'))+`</div><div class="sessionActions">${btn('start',l.prep?'Start preparation':'Start recording','btn','mic')}<small>${cloudChoice20?.lesson===l?'Gemini Live captions · This take only':device20()?'On-device captions · Check after recording':'Listen back or add a transcript afterwards'}</small></div>`
+ `<div class="note">${ic('clock')}<div><b>Up to ${short(livePractice?180:l.seconds)}</b><p>${l.mode==='monthly'?'Use the same story each month. Tap Follow-up question after one minute.':assessment?'Answer in your own words, then tap Follow-up question.':livePractice?'Practise with Gemini Live for immediate feedback.':l.mode==='conversation'?'Record your side of the exchange and listen back.':guidedFix22(l)?'Use captions to compare the wording, or listen back.':esc(C.suggest(learningState()).tip)}</p></div></div>`)+
+ (livePractice?'':captionChoice20(l))+(surprise?btn('lessonLive33','Practise with Gemini Live','link','mic'):'')+(assessment||target21(l.phone21)?'':btn('type28','Type instead','link','book'))+`</div><div class="sessionActions">${livePractice?btn(l.mode==='shadow'?'shadowLive':'lessonLive33','Practise with Gemini Live','btn','mic'):btn('start',l.prep?'Start preparation':assessment?'Start recorded assessment':'Start recording','btn','mic')}<small>${livePractice?'Preview what Google receives before starting.'+(l.mode==='shadow'?'':' Live drills are not saved.'):cloudChoice20?.lesson===l?'Gemini Live captions · This take only':device20()?'On-device captions · Check after recording':'Listen back or add a transcript afterwards'}</small></div>`
 }
 function recordScreen(){
  let l=lesson;
  return `<header>${circle('abort','End session','close')}${pil(preparing?'Get ready':paused?'Paused':'Recording')}<span class="stub"></span></header><div class="sessionBody"><div class="center recording">
  ${eyebrow(esc(C.modes[l.mode][0])+' &nbsp; / &nbsp; '+short(l.seconds))}
- <h2>${esc(l.responded?l.question:l.prompt)}</h2>${preparing&&l.own&&l.text?'<p class="prepNotes">'+esc(l.text)+'</p>':''}${l.text&&!l.own&&(!['retell','review'].includes(l.mode)||guidedFix22(l))?`<p>${esc(l.text)}</p>`:''}
+ <h2>${esc(l.responded?l.question:l.prompt)}</h2>${Studio.visual(l)}${preparing&&l.own&&l.text?'<p class="prepNotes">'+esc(l.text)+'</p>':''}${l.text&&!l.own&&(!['retell','review'].includes(l.mode)||guidedFix22(l))?`<p>${Studio.emphasis(l.text)}</p>`:''}
  <div id="time">${clock(preparing?prepLeft:l.seconds-(met?.seconds||0))}</div>
  <small>${preparing?'Preparation time':paused?'Tap resume when ready':'Time remaining'}</small>
  <div id="waveform">${Array.from({length:36},()=>'<i></i>').join('')}</div>
@@ -498,19 +534,35 @@ function coachingFeedback(r,prev,detailsOnly=false){
    else{
     let sameGoal=state.level===est&&state.setup;
     const intro=detailsOnly?'':quickReview22(r);
-    feedback=improve22(r)+evidencePanel(r)+practicePlan(r);
+    feedback=practicePlan(r);
     if(isFeedback(r)&&r.note)feedback+=soundSummary(r);
     if(est&&r.mode==='placement')feedback+=box(`<b>Estimated starting point · ${est}</b><p>${esc(C.aims[C.levels.indexOf(est)])}</p>${sameGoal?pil('Current level'):btn('useLevel','Set my level to '+est,'btn alt')}`);
     if(r.mode==='check')feedback+=box(`<b>Level check</b><p>${C.assess(r).passed?'This sample meets the next-level targets.':esc(C.assess(r).issues.join(' '))}</p>${btn('progress','See level progress','link')}`);
     if(r.mode!=='live'&&a.follow)feedback+=box(`<b>Your coach asks</b><p>${esc(a.follow)}</p><div class="tools">${btn('read','Listen','soft','sound','follow')}${btn('reply','Reply','soft','mic')}</div>`);
     feedback+=studyPanel(r,prev);
-    if(!detailsOnly)feedback=intro+more22('analysis22','Detailed feedback',feedback);
+    feedback=detailsOnly?improve22(r)+feedback:intro+improve22(r,feedback,state.prefs.feedbackView!=='Detailed');
    }
    if(!a.usable&&r.mode!=='live'&&a.transcript)feedback+=`<details><summary>Full transcript</summary><p class="transcript">${esc(a.transcript)}</p></details>`;
  }
  return feedback;
 }
+function remaining31(r){
+ if(r?.mode!=='live'||!r.esl23?.id||!r.turns?.length)return null;
+ const t=eslTopicById(r.esl23.id);
+ if(!t)return null;
+ if(deviceEsl31(r)&&Array.isArray(r.remaining31))return {...t,questions:r.remaining31.map(i=>t.questions[i]).filter(Boolean)};
+ return {...t,questions:eslProgress31(t,r.turns).remaining};
+}
 function report(){
+ const view=reportBody31();
+ return view.includes('id="review32-practice"')?view:view+remainingPanel31(item);
+}
+function remainingPanel31(r){
+ const left=remaining31(r);
+ if(!left?.questions.length||previousAudio22())return '';
+ return more22('remaining32',left.questions.length+' more topic questions','<p>These questions had no matching answer in this transcript. Caption gaps can affect the count.</p>'+btn('deviceRemaining31',isDraft()||unsavedReport===item?'Save and continue on device':'Continue on device','btn alt','sound'));
+}
+function reportBody31(){
  const saved=previousAudio22();
  if(saved)return retryNotice22(saved);
  if(typed28(item))return typedReport28(item);
@@ -546,7 +598,7 @@ function report(){
  metrics([[clock(r.seconds),'Recorded'],[clock(r.voice),'Speech ≈'],[r.pauses,'Long pauses']])+
  (stat?metrics([[stat.words,'Words'],[stat.pace,'Words/min'],[stat.fillers,'Um / uh']]):'')+
  '<small>Noise can affect speech and pause estimates.</small>'+sourceNotes(r)+
- repeatResult22(r)+(alive?playback20(r):guidedFix22(r)?'':btn('retry','Try again','soft','refresh'))+recordingReview20(r)+audioFallback28(r)+
+ wordResult32(r)+Studio.selfCheck(r)+repeatResult22(r)+(alive?playback20(r):guidedFix22(r)?'':btn('retry','Try again','soft','refresh'))+recordingReview20(r)+audioFallback28(r)+
   videoLink21(r)+episodeReport10(r)+checkWarning(r)+fluencyCard(r)+compareSound(r)+listenReview(r)+(r.mode==='monthly'?monthlyResult(r):attemptGrade(r)+nextStep(r))+(a?.usable?'':grammarCard(r))+feedback+(a&&!a.usable&&speech20(r)&&!r.flagged?more22('reviewAgain','Re-evaluate session','<p>Compare a temporary second opinion. Your saved report and grades stay unchanged.</p>'+reportControls()):'')+comparison+
  takeMenu20(r)+btn('done','Finish review','btn')+(a?flagControl8(r):'')+btn('remove','Delete this session','link negative');
 }
@@ -554,6 +606,7 @@ function historyRow(r){
  if(typed28(r))return line('Text practice',fmt(r.time)+' · '+(r.ai?.usable?'Feedback ready':'Saved answer'),'book','history',r.id);
  if(isFeedback(r))return line(r.prompt,fmt(r.time)+' · Gemini · '+(r.ai?'Imported feedback':'Imported note'),'chat','history',r.id);
  if(r.mode==='live'&&(r.role==='sound'||r.esl23))return line(r.prompt,fmt(r.time)+' · '+(r.role==='sound'?'Pronunciation coach':r.esl23.kind==='grammar'?'Grammar coach':'ESL discussion'),r.role==='sound'?'sound':'chat','history',r.id);
+ if(r.voiceModel==='device-esl31')return line(r.prompt,fmt(r.time)+' · Device practice · '+(r.ai?'Report ready':'Saved answers'),'book','history',r.id,ic('right',17));
  if(r.mode==='live')return line((r.mock?'Speaking mock · ':r.adaptive?'Conversation · ':'Live · ')+(r.own?.title||r.goal),fmt(r.time)+' · '+clock(r.seconds)+' · '+(r.ai?'Report ready':'Saved captions'),'sound','history',r.id,ic('right',17));
  return line(C.modes[r.mode][0],fmt(r.time)+' · '+clock(r.seconds)+' · '+r.prompt,C.modes[r.mode][2],'history',r.id,ic('right',17))}
 function levelActions(passed){
@@ -564,12 +617,80 @@ function levelActions(passed){
  return choose+
   btn('stretch','Try a speaking challenge',choose?'link':'btn alt','mic');
 }
+const progressMistakeTabs=[['grammar','Grammar'],['vocabulary','Vocabulary'],['phrases','Phrases'],['pronunciation','Pronunciation']];
+let progressMistakeTab='grammar';
+function grammarMistakes36(r){
+ return r.ai?.usable?(r.ai.corrections||[]).map((fix,index)=>({fix,index})).filter(({fix})=>
+  fix.kind!=='usage'&&!C.optionalWording(fix)&&fix.said&&fix.better&&fix.said!==fix.better):[];
+}
+function historicalFix36(key){
+ const match=/^history:(\d+):(.+)$/.exec(String(key));
+ if(!match)return null;
+ const r=learningState().log.find(row=>row.id===match[2]);
+ if(!r)return null;
+ const entry=grammarMistakes36(r).find(x=>x.index===Number(match[1]));
+ if(!entry)return null;
+ const fix=entry.fix,tag=C.skillTag(fix.tag||fix.better);
+ const review=C.errors(learningState()).find(x=>x.tag===tag);
+ return {...review,...fix,tag,sessionId:r.id,drill:r.ai.drill,wins:review?.wins||0,
+  due:review?.due??(C.dayNo(r.time)+1),mastered:!!review?.mastered};
+}
+function grammarMistakeRows36(rows){
+ return rows.flatMap(r=>grammarMistakes36(r).map(({fix,index})=>
+  line(fix.better,fmt(r.time)+' · '+fix.said,'book','historicalMistake36','history:'+index+':'+r.id)));
+}
+function grammarBank36(offset=0){
+ const rows=grammarMistakeRows36(learningState().log);
+ sheet('Grammar bank',rows.length?list(rows.slice(offset,offset+15).join('')):box('No grammar corrections saved yet.'),
+  (offset>0?btn('grammarBank36','Previous','soft','',Math.max(0,offset-15)):'')+
+  (offset+15<rows.length?btn('grammarBank36','Next','soft','',offset+15):''));
+}
+function historicalMistake36(key){
+ const fix=historicalFix36(key);
+ if(!fix)return;
+ const [original,corrected]=mistakeComparison32(fix.said,fix.better);
+ sheet('Grammar correction',box('<b>Your wording</b><p>'+original+'</p><b>Corrected wording</b><p>'+corrected+'</p>'+
+  (fix.why?'<small>'+esc(fix.why)+'</small>':''))+
+  list(line('Open source report','','right','history',fix.sessionId)+
+   line('Listen to the correction','','sound','listenFix32',key)+
+   line('Practise with Gemini Live','','mic','liveFix33',key)),
+  btn('choice32','Practise this mistake','btn','tick',key));
+}
+function yesterdayMistakes36(now){
+ const today=new Date(now);
+ today.setHours(0,0,0,0);
+ const start=new Date(today);
+ start.setDate(start.getDate()-1);
+ const recent=learningState().log.filter(r=>Number.isFinite(r.time)&&r.time>=start&&r.time<today);
+ const tabs=progressMistakeTabs.map(([key,label])=>'<button data-a="progressMistake36" data-v="'+key+
+  '" aria-pressed="'+(progressMistakeTab===key)+'">'+label+'</button>').join('');
+ const empty={grammar:'No grammar corrections yesterday.',vocabulary:'No vocabulary suggestions yesterday.',
+  phrases:'No phrase suggestions yesterday.',pronunciation:'No pronunciation notes yesterday.'};
+ let rows;
+ if(progressMistakeTab==='grammar')rows=grammarMistakeRows36(recent);
+ else if(progressMistakeTab==='pronunciation')rows=recent.flatMap(r=>(!deviceEsl31(r)&&(r.mode==='live'||r.audioReview23||r.includeVoice||r.audio)?C.notes(r):[]).map(note=>
+  line(note.target||'Pronunciation note',note.observation||note.practice,'sound','history',r.id)));
+ else rows=recent.flatMap(r=>r.ai?.usable&&Array.isArray(r.ai.phrases)?wordRows22(r)
+  .filter(w=>/\s/.test(w.phrase.trim())===(progressMistakeTab==='phrases')).map(w=>
+   line(w.phrase,w.source||w.meaning||w.example||fmt(r.time),'book','history',r.id)):[]);
+ return section('Yesterday')+'<div class="segControl yesterdayMistakeTabs" role="group" aria-label="Mistake categories">'+tabs+'</div>'+
+  (rows.length?list(rows.join('')):'<div class="emptyState"><b>'+empty[progressMistakeTab]+'</b><small>Older items stay in their respective banks.</small></div>');
+}
+function progressStudyTools36(p){
+ return section('Study tools')+group(line('Grammar bank','Review grammar corrections across sessions','book','grammarBank36')+
+  line('Vocabulary bank',p.due.length?p.due.length+' due for review':'Recall words from your reports','book','bank22')+
+  fold('savedWords','Saved vocabulary',p.deck.length+' saved',line('Words',p.deck.filter(w=>!w.phrase.includes(' ')).length+' saved words','book','bank22','words')+
+   line('Due',p.due.length+' ready for review','tick','bank22','due')+
+   line('Phrases',p.deck.filter(w=>/\s/.test(w.phrase)).length+' saved expressions','chat','bank22','phrases'),'book')+
+  bookRow()+fold('progressPlan','Learning plan','',line('Tutor memory','Goals, history and sharing','target','tutor')+
+   learningRoute(p)+learnerCard(p),'target'));
+}
 function progress(){
  const now=Date.now(),log=state.log.filter(r=>!filter||C.dayNo(now)-C.dayNo(r.time)<filter);
- const sessions=log.filter(r=>!isFeedback(r)&&!typed28(r));
+ const sessions=log.filter(r=>!r.flagged&&!isFeedback(r)&&!typed28(r));
  const duration=r=>r.mode==='live'?r.seconds:r.voice;
  const total=sessions.reduce((n,r)=>n+duration(r),0),days=new Set(sessions.map(x=>C.dateKey(x.time))).size;
- const errors=C.errors(learningState()),learnerProfile=profile();
+ const learnerProfile=profile();
  learnerProfile.route=curriculum(learnerProfile);
  const last=sessions.find(x=>x.ai?.usable),past=sessions.filter(x=>x.ai?.usable)[1],pass=C.passes(learningState()),focus=C.suggest(learningState());
  const count=filter===7?7:filter===30?6:Math.min(8,Math.max(1,Math.ceil((1+C.dayNo(now)-C.dayNo(sessions[sessions.length-1]?.time||now))/7)));
@@ -579,38 +700,35 @@ function progress(){
  const graph=`<div class="graph">${bins.map((v,i)=>`<div><small>${v?Math.round(v/6)/10:'·'}</small><div class="bar"><i style="height:${100*v/peak}%"></i></div><small>${new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})}</small></div>`).join('')}</div>`;
  const learner=state.setup?state.level:'Choose a level';
  const checks=state.level!=='C2'&&(googleReady||pass.length>0);
- const segs=[['overview','Overview'],['mistakes','Mistakes and words'],['history','History']].map(([k,label])=>
-  '<button data-a="progressSeg" data-v="'+k+'" aria-pressed="'+(progressTab===k)+'">'+label+'</button>').join('');
+ const segs=[['overview','Overview'],['mistakes','Mistakes'],['history','History']].map(([k,label])=>
+  '<button data-a="progressSeg" data-v="'+k+'"'+' aria-pressed="'+(progressTab===k)+'">'+label+'</button>').join('');
  const top='<div class="row"><h1>Progress</h1>'+circle('openFind','Find','search')+'</div>'+
   '<div class="segControl" role="group" aria-label="Progress sections">'+segs+'</div>';
  if(progressTab==='mistakes'){
-  const dueRows=errors.slice(0,5).map((x,i)=>line(x.tag,(x.mastered?'Mastered':x.wins+' / 3')+' · '+(x.due<=C.dayNo(now)?'Due now':'Review in '+(x.due-C.dayNo(now))+'d')+' · '+x.better,'refresh','notebook',i)).join('');
-  return top+'<div class="panes"><div class="pane">'+
-   (errors.length?section('Mistake notebook',pil(errors.filter(x=>x.mastered).length+'/'+errors.length))+list(dueRows)+(errors.length>5?btn('tutor','See all in Tutor memory','link','target'):''):
-    '<div class="emptyState"><span class="bubble">'+ic('refresh')+'</span><b>No saved mistakes yet</b><small>Complete a speaking review to track grammar fixes here.</small></div>')+
-   repetitionCard22(state.log)+'</div><div class="pane">'+section('Words and grammar')+
-   group(line('Vocabulary bank',learnerProfile.due.length?learnerProfile.due.length+' due for review':'Recall words from your reports','book','bank22')+
-    bookRow()+line('Tutor memory','Goals, history and sharing','target','tutor')+learningRoute(learnerProfile)+learnerCard(learnerProfile))+'</div></div>';
+  return top+'<div class="panes progressPanes"><div class="pane">'+yesterdayMistakes36(now)+'</div></div>';
  }
  if(progressTab==='history'){
-  return top+'<div class="panes"><div class="pane">'+accessDay20()+
-   group(line('Practice exams','Take a mock or review results','flag','exams')+feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile))+'</div><div class="pane">'+
-   '<div id="sessionHistory">'+section('Session history',pil(log.length))+
-   (log.length?list(log.slice(0,historySize).map(historyRow).join(''))+(log.length>historySize?btn('moreHistory','Show more sessions','btn alt'):''):box('No sessions in this period.'))+'</div></div></div>';
+  const historyModes=new Set(['live','topic','conversation','debate','retell','switch','shadow']);
+  const mainLog=log.filter(r=>historyModes.has(r.mode)||r.audioReview23);
+  return top+'<div class="panes progressPanes"><div class="pane">'+
+   '<div id="sessionHistory">'+section('Session history',pil(mainLog.length))+
+   (mainLog.length?list(mainLog.slice(0,historySize).map(historyRow).join(''))+(mainLog.length>historySize?btn('moreHistory','Show more sessions','btn alt'):''):box('No speaking or shadowing sessions in this period.'))+'</div></div><div class="pane">'+
+   accessDay20()+group(fold('historyTools','Exams and reports','',line('Practice exams','Take a mock or review results','flag','exams')+
+    feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile),'flag'))+'</div></div>';
  }
- return top+'<div class="panes"><div class="pane"><div class="filters" role="group" aria-label="Progress period">'+
+ return top+'<div class="panes progressPanes"><div class="pane"><div class="filters" role="group" aria-label="Progress period">'+
   [7,30,0].map(n=>btn('filter',n?n+' days':'All time','choice '+(filter===n?'selected':''),'',n)).join('')+'</div>'+
-  metrics([[sessions.length,'Sessions'],[short(total),'Practice'],[days,'Active days']])+
-  weeklyGrammar()+box(`<b>Practice minutes</b>${graph}<small>${size===1?'Live call time and estimated recorded speech.':'Each bar covers '+size+' days ending on the date shown.'}</small>`)+
+  Progress31.view(sessions,learnerProfile)+
+  metrics([[sessions.length,'Sessions'],[short(total),'Practice'],[days,'Active days']])+weeklyGrammar()+group(fold('practiceTime','Practice minutes','',box(`${graph}<small>${size===1?'Live call time and estimated recorded speech.':'Each bar covers '+size+' days ending on the date shown.'}</small>`),'chart'))+
   '</div><div class="pane">'+section('Learning')+
-  group(weekCard(learnerProfile)+fold('nextLevel','Your next level',state.setup?state.level==='C2'?'C2 · Refine your speaking':state.level+' → '+next():'Choose a starting point',
+  group(fold('nextLevel','Your next level',state.setup?state.level==='C2'?'C2 · Refine your speaking':state.level+' → '+next():'Choose a starting point',
    btn('chooseLevel','Change practice level','link')+
    box(`<div class="row"><h2>${learner} ${state.setup&&state.level!=='C2'?'→ '+next():''}</h2>${pil(checks?pass.length+' / '+C.required+' checks':state.level==='C2'?'Refine':'Self-review')}</div><p>${esc(state.setup?C.aims[C.levels.indexOf(next())]:'Pick the description that fits your speaking today.')}</p>
    <small>${state.level==='C2'?'Practise nuance in unfamiliar situations.':!checks?'Listen back to a challenge. When you can do it comfortably, tap Change to update your practice level. No AI report needed.':'Meet all six targets in the latest three complete independent checks on different tasks and days. Choose a live check or an assessed recording. AI levels are practice estimates.'}</small>
    ${levelActions(pass.length)}`)+
    box(`<b>${C.skills[focus.weak]}</b><p>${esc(focus.tip)}</p>${btn('mode','Start a drill','link','arrow',focus.mode)}`),'flag')+
-   monthlyCard()+levelPath(learnerProfile)+
-   (sessions.length?fold('reviewStats','Practice review',last?'Feedback and skill estimates':'Activity and reports',periodSummary(sessions)+(last?section('Latest skill estimates')+skills(last,past):''),'chart'):''))+'</div></div>';
+   weekCard(learnerProfile)+monthlyCard()+levelPath(learnerProfile)+
+   (sessions.length?fold('reviewStats','Practice review',last?'Feedback and skill estimates':'Activity and reports',periodSummary(sessions)+(last?section('Latest skill estimates')+skills(last,past):''),'chart'):''))+progressStudyTools36(learnerProfile)+'</div></div>';
 }
 function settings(){
  const adv=!!state.prefs.advanced;
@@ -618,11 +736,14 @@ function settings(){
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={
-   learning:['Learning',group(fold('dailyTime','Daily lesson',state.prefs.minutes+' minutes',lessonLength(),'clock')+
+   learning:['Learning',group((D.reminder31?line('Daily reminder',D.reminder31()<0?'Off':Companion31.time(D.reminder31()),'clock','remind31'):'')+fold('dailyTime','Daily lesson',state.prefs.minutes+' minutes',lessonLength(),'clock')+
     fold('preferences','Level and goal',(state.setup?state.level:'Set level')+' · '+state.goal,
      box('<div class="row"><b>Current level</b>'+btn('chooseLevel',state.setup?state.level:'Set level','link','right')+'</div><div class="choices goals">'+options+'</div>'),'flag')+
     options10()+line('Tutor memory','Goals, history and sharing','target','tutor'))],
    voice:['Voice and feedback',group(line('Voice and pace',styleNames[styleKey(state.prefs.style)]+' · '+partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
+    fold('feedbackView','Feedback detail',state.prefs.feedbackView||'Balanced',
+     [['Quick','Up to three corrections'],['Balanced','Corrections, short explanations and vocabulary'],['Detailed','Full feedback, grammar and level comparisons']].map(([name,info])=>
+      line(name,info,(state.prefs.feedbackView||'Balanced')===name?'tick':'book','feedbackView',name)).join(''),'chat')+
     fold('pronunciation','Pronunciation coach',coaching[state.coaching].name,modePicker(),'sound'))],
    connections:['Connections',group(fold('googleSettings','Google AI Studio',(googleReady?'Key added':'No key')+' · Voice and reports',
     '<p>Check billing and quota before testing.</p>'+
@@ -632,15 +753,16 @@ function settings(){
     '<p>Text feedback after your approval. '+(state.nvidiaModel===NV_MODEL?'Nemotron 3 Ultra is selected.':'')+'</p>'+
     btn('nvidiaKey',nvidiaReady?'Replace NVIDIA key':'Add NVIDIA key','btn','lock')+
     (nvidiaReady?btn('forgetNvidia','Remove key','link'):btn('nvidiaKeys','Get an NVIDIA developer key ↗','link'))+modelPanel('nvidia'),'chat'))],
-   sound:['Sound and look',group(themeControl()+cueSettings()+appearanceControl())],
+   sound:['Sound and look',group(themeControl()+Companion31.size()+cueSettings()+appearanceControl())],
    data:['Data and backup',group(line('Privacy and data','Storage, recovery and deletion','lock','data8')+
+    line('Saved recordings','Compare takes or remove audio','sound','files31')+
     fold('audioOptions','Keep recordings',state.saveAudio&&state.prefs.liveTape20?'Recorded practice and Live':state.saveAudio?'Recorded practice':state.prefs.liveTape20?'Live voice only':'Off',audioOptions20(),'mic')+
     automaticCard()+
     fold('manualBackup','Back up and restore','Encrypted files or JSON',
      '<p>Save your progress locally or to a cloud drive. Only the audio backup includes your kept recordings. API keys and original videos stay out of all backups.</p>'+
      btn('withVoices21','Back up with audio','btn','lock')+btn('protectedExport','Encrypted text backup','btn alt','lock')+btn('import','Restore from backup','btn alt')+btn('verify10','Verify a backup','link','tick')+
      '<small>Keep the passphrase separately. Restore accepts protected files and older JSON exports.</small>'+btn('plainWarning','Export plain JSON instead','link'),'lock')+
-    fold('resetOptions','Reset Cadence','Clear data from this phone',btn('reset','Clear all local data','link negative'),'refresh'))],
+    fold('resetOptions','Reset this profile','Remove this learner’s data',btn('reset','Clear this learner’s data','link negative'),'refresh'))],
    'advanced-reports':['Text reports and fallbacks',group(fold('reportDefaults','Text reports',providerName(state.reportProvider)+' · Default provider',reportControls(true),'book',true))],
    'advanced-usage':['AI usage limits',group(usagePanel())],
    'advanced-checks':['Connection and device checks',group(diagnostics10())]
@@ -671,6 +793,7 @@ function loadChapterSuggestions(){
 }
 function render(top=true,restoreTab=false){
  loadChapterSuggestions();
+ if(document.documentElement?.dataset)document.documentElement.dataset.reading=String(state.prefs.font31||100);
  const app=$('app'),same=app.dataset.page===page;
  if(!same)rememberTab(app);
  const expanded=same?Array.from(app.querySelectorAll?.('details[id]')||[],d=>[d.id,d.open]):[];
@@ -724,15 +847,17 @@ function showBusy(s){
  busy=s;sheet('AI coach',`<div class="pending"><span class="spin"></span><b id="status">${esc(s)}</b></div><p>Keep this screen open while you wait.</p>`,btn('cancel','Cancel request','btn alt'));
 }
 let googleAudioConsent=null;
+const validVoice38=a=>Array.isArray(a)&&a.length>0&&a.length<=9&&a.every(t=>typeof t==='string'&&t.trim()&&t.length<=3000);
 function audioContext(r){
  let fields=['mode','level','prompt','question','responded','responseAt','text','context','usedHint','seconds','voice','pauses'];
  let context={goal:state.goal,taskFocus:taskFocus22(r)};
  fields.forEach(k=>context[k]=r[k]);
  if(!r.responded)delete context.question;
  if(r.mode==='live'){
-  const recent=[];let used=0;
+  const recent=[],answerIds=discussionIds35(r);let used=0;
   for(const t of (r.turns||[]).slice().reverse()){
    const piece={speaker:t.who==='input'?'Learner':'Partner',text:String(t.text||'').slice(0,400)};
+   if(answerIds.has(t))piece.answerId=answerIds.get(t);
    const cost=piece.text.length+32;
    if(used+cost>5500&&recent.length)break;
    used+=cost;recent.unshift(piece);
@@ -744,7 +869,17 @@ function audioContext(r){
  if(r.match21?.score!=null)context.engine_scores={overall_score:r.match21.score,votes:r.match21.votes};
  return context;
 }
-function askGoogleAudio(){
+function askGoogleAudio(only=false){
+ if(only){
+  if(!voiceOnly38(item))return;
+  if(!googleReady)return send('googleKey');
+  const model=audioCoachModel(),parts=Math.max(1,Math.ceil(item.seconds/210));
+  if(!model)return openModels('transcription',false);
+  if(allowance8(false).left<parts)return toast('Not enough requests left for this recording.');
+  googleAudioConsent={only:true,id:item.id,model,seconds:item.seconds};
+  return sheet('Audio-only feedback','<b class="modelId">Google · '+esc(model)+'</b><p>Send '+clock(item.seconds)+' of recorded audio for feedback on pace, pauses, pronunciation and stress. No saved transcript, questions or history will be attached. Your text review stays intact.</p><p>'+parts+' audio request(s). Charges and provider retention may apply.</p>',
+   btn('analyseGoogle','Send audio only','btn','mic')+btn('dismiss','Cancel','link'));
+ }
  const liveAudio=item?.mode==='live'&&!item.check&&!item.mock&&item.esl23?.kind!=='grammar';
  if(!item||!canPlay(item)||(!['topic','shadow'].includes(item.mode)&&!liveAudio)||target21(item.phone21))return;
  if(!googleReady)return send('googleKey');
@@ -756,7 +891,7 @@ function askGoogleAudio(){
  googleAudioConsent={id:item.id,model,mode:item.mode,context};
  sheet(shadow?'Check pronunciation with Gemini?':liveAudio?'Check all 6 skills with Gemini?':'Send audio for full review?',
   '<b class="modelId">Google · '+esc(model)+'</b>'+
-  (shadow?'<p>Send '+clock(item.seconds)+' of your recording, your level and the target sentence to Google to hear every word and coach your pronunciation, stress and rhythm. No tutor history is sent.</p>':
+  (shadow?'<p>Send '+clock(item.seconds)+' of your recording, your level and the target sentence to Google for sound, stress and rhythm feedback. Gemini can return notes and approximate clip times for up to 48 words. No tutor history is sent.</p>':
    liveAudio?'<p>Send '+clock(item.seconds)+' of your saved voice recording, topic and recent Q&amp;A excerpts (up to 400 characters per turn) to Google to assess all 6 skills (accuracy, range, coherence, interaction, fluency and clarity), grammar, vocabulary and pronunciation. No tutor history is sent.</p><p>'+(parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>':
    '<p>Send '+clock(item.seconds)+' of audio and the topic to Google to check fluency, clarity, accuracy, range, coherence, pronunciation, grammar and vocabulary. No tutor history is sent.</p><p>'+
    (parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>')+
@@ -767,6 +902,12 @@ function askGoogleAudio(){
 function requestGoogleAudio(){
  const q=googleAudioConsent;
  if(!q||!item||item.id!==q.id||!googleReady||q.model!==audioCoachModel()||!canPlay(item))return;
+ if(q.only){
+  googleAudioConsent=null;
+  if(!voiceOnly38(item)||item.seconds!==q.seconds||busy||allowance8(false).left<Math.ceil(item.seconds/210))return;
+  requested='voice38:'+item.id;clearSound();showBusy('Listening to your delivery');
+  return send('analyse',{id:item.id,provider:'google',model:q.model,context:{mode:'voiceOnly38'}});
+ }
  if(JSON.stringify(q.context)!==JSON.stringify(audioContext(item)))return askGoogleAudio();
  googleAudioConsent=null;
  requested=item.id;clearSound();
@@ -774,6 +915,7 @@ function requestGoogleAudio(){
  send('analyse',{id:item.id,provider:'google',model:q.model,context:q.context});
 }
 function noteError(s){
+ upgradeJob37=null;
  const recording=started&&(page==='record'||page==='setup');
  stopCaption20();
  wordJob22=dayRequest20=audioRequest20=null;closing20=false;
@@ -808,7 +950,8 @@ function meter(){
  if(paused!==met.paused){paused=met.paused;render(false)}
  $('time').textContent=clock(lesson.seconds-met.seconds);
  waveSamples.push(met.amp);waveSamples=waveSamples.slice(-36);
- [...$('waveform').children].reverse().forEach((el,i)=>el.style.height=4+(waveSamples[waveSamples.length-1-i]||0)*.6+'px');
+ if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  [...$('waveform').children].reverse().forEach((el,i)=>el.style.transform='scaleY('+(.08+(waveSamples[waveSamples.length-1-i]||0)*.0092)+')');
 }
 function finish(){if(closing20)return;closing20=true;clearInterval(timer);send('stop');const b=$('app').querySelector?.('[data-a=finish]');if(b){b.disabled=true;b.textContent='Saving…'}}
 function completed(data){
@@ -820,7 +963,7 @@ function completed(data){
  item={...lesson,...data,planned:lesson.seconds,time:Date.now(),audio:true,keep:state.saveAudio,ai:null,caption:clean20(data.caption,60000),captionBy:data.captionBy||(data.caption?'Android on device':''),goal:state.goal};
  if(!state.setup&&item.mode!=='placement'&&item.mode!=='monthly')state.setup=true;
  state.log.unshift(item);
- if(persist())lessonCue(item);page='report';
+ if(persist()){lessonCue(item);Studio.completed(item)}page='report';
  if(target21(item.phone21)){scoring21=item.id;send('score21',{id:item.id,target:item.phone21})}
  render();
 }
@@ -850,7 +993,7 @@ function validateBackup(raw){
  if(s.version!==1||!C.levels.includes(s.level)||!Array.isArray(s.log)||s.log.length>50000||!Object.keys(C.scenes).includes(s.goal))throw Error();
  let seen=new Set();
  const log=s.log.map(r=>{
-   if(typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||(r.parent!==undefined&&r.parent!==''&&(typeof r.parent!=='string'||!/^[a-f0-9]{32}$/.test(r.parent)))||seen.has(r.id)||!storedMode(r.mode)||!C.levels.includes(r.level)||typeof r.prompt!=='string'||!Number.isFinite(r.time)||r.time<=0||r.time>Date.now()+86400000||!Number.isFinite(r.voice)||!Number.isFinite(r.seconds)||r.seconds<(isFeedback(r)||typed28(r)?0:1)||r.seconds>(r.mode==='live'?86400:1800)||r.voice<0||r.voice>r.seconds||!Number.isInteger(r.pauses)||r.pauses<0)throw Error();
+   if(typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||(r.parent!==undefined&&r.parent!==''&&(typeof r.parent!=='string'||!/^[a-f0-9]{32}$/.test(r.parent)))||seen.has(r.id)||!storedMode(r.mode)||!C.levels.includes(r.level)||typeof r.prompt!=='string'||!Number.isFinite(r.time)||r.time<=0||r.time>Date.now()+86400000||!Number.isFinite(r.voice)||!Number.isFinite(r.seconds)||r.seconds<(isFeedback(r)||typed28(r)||r.mode==='live'&&r.voiceModel==='device-esl31'&&r.esl23?.id?0:1)||r.seconds>(r.mode==='live'?86400:1800)||r.voice<0||r.voice>r.seconds||!Number.isInteger(r.pauses)||r.pauses<0)throw Error();
    seen.add(r.id);
    if(isFeedback(r))return restoreReviewMeta(restoreFeedback(r),r);
    let x={id:r.id,time:r.time,mode:r.mode,level:r.level,prompt:r.prompt.slice(0,1500),planned:Number.isInteger(r.planned)&&r.planned>0&&r.planned<=1800?r.planned:C.modes[r.mode][3],seconds:r.seconds,voice:r.voice,pauses:r.pauses,audio:false,keep:false,usedHint:!!r.usedHint,responded:!!r.responded,responseAt:Number.isFinite(r.responseAt)?r.responseAt:0,turn:Number.isInteger(r.turn)?Math.min(99,Math.max(0,r.turn)):0,slot:Number.isInteger(r.slot)?r.slot:-1,ai:r.ai?C.normalise(r.ai):null};
@@ -888,6 +1031,8 @@ function validateBackup(raw){
     const text=' '+phraseText(x.mode==='live'?learnerText(x):x.ai?.transcript||'')+' ';
     x.spoken=r.spoken.filter(v=>typeof v==='string'&&v.length<=220&&phraseText(v)&&text.includes(' '+phraseText(v)+' ')).slice(0,32);
    }
+   if(validVoice38(r.voiceNotes38))x.voiceNotes38=r.voiceNotes38;
+   if(Array.isArray(r.upgrades37))x.upgrades37=validUpgrades37(x,r.upgrades37);
    return x;
  }).sort((a,b)=>b.time-a.time);
  return {version:1,studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:journal(s.journal),sharing:defaultSharing(),coaching:modeKey(s.coaching),setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,log};
@@ -903,7 +1048,7 @@ function goBack(){
  if(reading){closeBook(true);return}
  if(call){call.end();return}
  if(busy||transferring||closing20)return;
- if($('layer').innerHTML){wordJob22=null;if(importData)discardImport21();dayRequest20=audioRequest20=null;weekConsent=null;if($('layer').querySelector?.('#vReader'))clearSound();hide();picker=null;hold=importData=null;return}
+ if($('layer').innerHTML){wordJob22=null;if(importData)discardImport21();dayRequest20=audioRequest20=null;weekConsent=null;if($('layer').querySelector?.('#vReader,[data-a=play31],[data-a=studioPlay],[data-a=studioModel],[data-a=studioReference]'))clearSound();hide();picker=null;hold=importData=null;return}
  if(page==='lab21')return go('practice','',true);
  if(page==='setup'&&target21(lesson.phone21))return go('lab21');
  if(page==='journal20')return go(dayOrigin20,'',true);
@@ -950,19 +1095,28 @@ window.nativeEvent=(name,v)=>{
  case 'phoneFailure21':finishPhone21({id:v});break;
  case 'transcript20':finishAudio20(v);break;
  case 'caption20':updateCaption20(v);break;
- case 'liveReport':if(requested==='words22')receiveWords22(v);else if(requested==='day20')receiveDay20(v);else if(requested==='week')receiveWeek(v);else if(requested==='writing')receiveWriting(v);else receiveReview(v);break;
+ case 'liveReport':if(requested==='upgrade37')receiveUpgrade37(v);else if(requested==='words22')receiveWords22(v);else if(requested==='day20')receiveDay20(v);else if(requested==='week')receiveWeek(v);else if(requested==='writing')receiveWriting(v);else receiveReview(v);break;
  case 'error':if(picker?.wait)pickerDone('error',v);else noteError(v);break;
+ case 'reminder31':render(false);toast(v);break;
  case 'message':toast(v);break;
  case 'started':met=v;waveSamples=[];paused=false;page='record';render();clearInterval(timer);timer=setInterval(meter,150);break;
  case 'stopped':if(captionSocket20)captionSocket20.finish(v);else completed(v);break;
  case 'playing':playing=v;if(page==='report'||page==='journal20')render(false);break;
  case 'playEnd':playing='';if(page==='report'||page==='journal20')render(false);break;
+ case 'eslResult31':Esl31.result(v);break;
  case 'suspended':
+   if(typeof Esl31!=='undefined')Esl31.pause();
    if(captionSocket20&&!captionSocket20.started)stopCaption20();
    playing='';if(preparing){clearInterval(timer);preparing=false;page='setup';render()}
    if(page==='report'||page==='journal20')render(false);break;
- case 'status':if(requested==='audio20'&&String(v).startsWith('Transcribing part '))trackUse('google');if(busy&&$('status'))$('status').textContent=v;break;
+ case 'status':if((requested==='audio20'&&String(v).startsWith('Transcribing part '))||(String(requested).startsWith('voice38:')&&String(v).startsWith('Listening to another part')))trackUse('google');if(busy&&$('status'))$('status').textContent=v;break;
  case 'result':
+   if(busy&&requested==='voice38:'+item?.id){
+    requested=busy='';hide();
+    if(!voiceOnly38(item)||!validVoice38(v?.voiceNotes38))return toast('No usable voice feedback returned.');
+    if(!change20(item,{voiceNotes38:v.voiceNotes38}))return toast('Could not save voice feedback.');
+    render(false);if($('delivery38'))$('delivery38').open=true;break;
+   }
    if(reviewProvider||!requested||item?.id!==requested)return;
    receiveAudio22(v);break;
  case 'packReady':transferring=false;hide();previewPack10(D.takeImport());break;
@@ -1016,10 +1170,20 @@ function act(a,v){
  if(a==='dismiss'||a==='back'){dayRequest20=audioRequest20=googleAudioConsent=null;weekConsent=null;packDraft10=quiz10=recall10=null;}
  if(closing20)return;
  if((a==='dismiss'||a==='back')&&importData)discardImport21();
- if(voiceAction28(a,v)||action22(a,v)||action21(a,v)||action20(a,v))return;
+ if(a==='deviceStart31'){Esl31.start(activeEslTopic23(),liveLevel);return}
+ if(a==='deviceRemaining31'){
+  const next=remaining31(item);
+  if(!next?.questions.length)return;
+  if((isDraft()||unsavedReport===item)&&!saveConversation(true))return;
+  render(false);Esl31.start(next,item.level);return;
+ }
+ if(a==='recap31'){liveTask.skipRecap31=!liveTask.skipRecap31;render(false);return}
+ if(a==='liveCount31'){liveTask.limit31=Number(v)||0;render(false);return}
+ if(typeof Esl31!=='undefined'&&Esl31.action(a,v))return;
+ if(Companion31.action(a,v)||Learning31.action(a,v)||Progress31.action(a,v)||Studio.action(a,v)||voiceAction28(a,v)||action22(a,v)||action21(a,v)||action20(a,v))return;
  if(platformAction10(a,v)||brainAction10(a,v)||releaseAction(a,v)||weekAction(a)||tutorAction(a,v))return;
  if(a==='recallTest'){recallTest();return}
- if(a==='checkGuess'){checkGuess(v);return}
+ if(a==='checkGuess'){recallTest();return}
  if(a==='roleLab'){openRole(v);return}
  if(page==='setup'&&lesson?.repair&&['unit','unitExercises'].includes(a))lesson.usedHint=true;
  if(a==='unitExercises'&&$('layer').innerHTML)hide();
@@ -1068,8 +1232,8 @@ function act(a,v){
  case 'recall':recall(+v);break;
  case 'hearPhrase':send('speak',{text:profile().deck[+v].phrase});break;
  case 'good':case 'again':gradePhrase(+v,a);break;
- case 'clearMemory':sheet('Start fresh?','<p>Remove combined daily reports. Exclude earlier sessions and mock exams from tutor memory and clear your weekly snapshot, personal goal, private notes, delayed checks, phrase reviews, level timeline and sharing choices. Keep your sessions and exam results in Progress and retain your current settings.</p>',btn('freshMemory','Start fresh','btn danger')+btn('dismiss','Cancel','btn alt'));break;
- case 'freshMemory':{const old=state.journal,sharing=state.sharing;state.journal=journal({since:Date.now()});state.sharing=defaultSharing();if(!persist()){state.journal=old;state.sharing=sharing}forgetCheckpoint();shareCall=shareReport=false;hide();render();break}
+ case 'clearMemory':sheet('Start fresh?','<p>Remove combined daily reports. Exclude earlier sessions and mock exams from tutor memory and clear your weekly snapshot, personal goal, private notes, learner preferences, confidence history, dictionary, Studio results, unfinished exercises, interrupted call draft and its unsaved audio, delayed checks, phrase reviews, level timeline and sharing choices. Keep your sessions and exam results in Progress and retain your current settings.</p>',btn('freshMemory','Start fresh','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+ case 'freshMemory':{const old=state.journal,sharing=state.sharing;state.journal=journal({since:Date.now()});state.sharing=defaultSharing();if(!persist()){state.journal=old;state.sharing=sharing;break}forgetCheckpoint();shareCall=shareReport=false;hide();render();break}
  case 'memoryDefault':{
   if(!['google','geminiText','nvidia'].includes(v))return;
   state.sharing[v]=!state.sharing[v];
@@ -1149,9 +1313,15 @@ function act(a,v){
   break}
  case 'openCat':if(practiceCategories.some(([id])=>id===v)){page='practice';practiceCat=v;render(true)}break;
  case 'practiceHome':practiceCat='';render(true);break;
+ case 'progressMistake36':
+  if(progressMistakeTabs.some(([key])=>key===v)){progressMistakeTab=v;render(false)}
+  break;
+ case 'grammarBank36':grammarBank36(Math.max(0,Number(v)||0));break;
+ case 'historicalMistake36':historicalMistake36(v);break;
  case 'progressSeg':if(['overview','mistakes','history'].includes(v)){progressTab=v;render(false)}break;
  case 'settingsCat':page='settings';settingsGroup=v;render(true);break;
  case 'settingsHome':settingsGroup='';render(true);break;
+ case 'feedbackView':if(savePreferences({feedbackView:v})){render(false);toast('Feedback set to '+state.prefs.feedbackView)}break;
  case 'toggleAdvanced':if(savePreferences({advanced:!state.prefs.advanced})){if(!state.prefs.advanced&&settingsGroup.startsWith('advanced-'))settingsGroup='';render(false)}break;
  case 'openPlan8':openPlan8();break;
  case 'deviceAccent':toggleAccent();break;
@@ -1162,7 +1332,7 @@ function act(a,v){
   $('sessionHistory')?.scrollIntoView?.();break;
  case 'settings':case 'progress':go(a);break;
  case 'back':case 'abort':goBack();break;
- case 'dismiss':if($('layer').querySelector?.('#vReader'))clearSound();picker=null;hold=importData=null;hide();break;
+ case 'dismiss':if($('layer').querySelector?.('#vReader,[data-a=play31],[data-a=studioPlay],[data-a=studioModel],[data-a=studioReference]'))clearSound();picker=null;hold=importData=null;hide();break;
  case 'chooseLevel':hold=null;levelPicker();break;
  case 'level':if(!saveLevel(v))return;hide();if(hold){
    let h=hold;hold=null;
@@ -1214,7 +1384,7 @@ function act(a,v){
  case 'independent22':if(guidedFix22(item))begin('review',{seconds:60,override:{level:item.level,heading:'Independent recall',
   prompt:'Use '+item.repair+' in two new sentences about your day.',repair:item.repair,text:'',hint:[],question:''}});break;
  case 'repair':{let er=item.ai.corrections[+v];begin('review',{override:{level:item.level},error:{...er,tag:er.tag.toLowerCase(),drill:item.ai.drill}});break}
- case 'notebook':begin('review',{error:C.errors(learningState())[+v]});break;
+ case 'notebook':mistakeCard32(+v);break;
  case 'filter':historySize=5;filter=+v;render(false);break;
  case 'history':shareReport=false;reviewError='';openSession(v);break;
  case 'remove':
@@ -1243,12 +1413,13 @@ function act(a,v){
    try{initJournal();if(!persist('replace'))throw Error()}
    catch(e){state=old;discardImport21();hide();toast('Restore failed. Your existing progress is unchanged.');break}
    forgetCheckpoint();unsavedReport=item=importData=null;shareCall=shareReport=false;prune();resetNavigation();applyAccent();go('progress');break}
- case 'reset':sheet('Clear personal data?','<p>This deletes all local recordings, reports, exam results, practice goals and saved API keys. Automatic backup stops and local restore points are removed. External backup files and provider accounts are unaffected.</p>',btn('erase','Clear all data','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+ case 'reset':sheet('Clear personal data?','<p>This deletes this learner’s recordings, reports, exam results, practice goals and saved API keys. Other learners and the device reminder are unchanged. Automatic backup stops and local restore points are removed. External backup files and provider accounts are unaffected.</p>',btn('erase','Clear this learner’s data','btn danger')+btn('dismiss','Cancel','btn alt'));break;
  case 'erase':picker=null;catalog.google=[];catalog.nvidia=[];{const old=state;state=defaults();if(!persist('replace')){state=old;return}}shareCall=shareReport=false;forgetCheckpoint();unsavedReport=item=importData=null;prune();resetNavigation();applyAccent();send('forgetNvidia');send('forgetGoogle');go('home');break;
  }
 }
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&!b.disabled){if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
 document.addEventListener('input',e=>{
+ if(e.target.id==='eslAnswer31')return Esl31.input(e.target);
  if(e.target.id==='liveFind23'&&$('liveBrowserBody23')){
   liveQuery23=e.target.value;
   $('liveBrowserBody23').innerHTML=liveBrowserBody23();

@@ -66,7 +66,7 @@ function concepts10(s){
  return tags;
 }
 function recallNotes10(p,query=''){
- const keys=concepts10([query,state.goal,state.journal.aim,p.focus,p.log[0]?.prompt].join(' '));
+ const keys=concepts10([query,state.goal,state.journal.aim,state.journal.learning31?.interests,p.focus,p.log[0]?.prompt].join(' '));
  return (state.journal.brain?.notes||[]).map(text=>({text,score:[...concepts10(text)].filter(t=>keys.has(t)).length}))
   .filter(x=>x.score).sort((a,b)=>b.score-a.score).slice(0,2).map(x=>x.text);
 }
@@ -210,8 +210,8 @@ function showRecall10(key){
  const index=pool[Math.floor(Math.random()*pool.length)];
  const practice=learningState().log.find(r=>r.time>(t.last||t.r.time)&&C.dayNo(r.time)<C.dayNo(Date.now())&&r.repair&&skill10(r.repair)===key&&r.voice>=5&&has10(techniques10,r.method10));
  recall10={key,index,method:practice?.method10||t.next,practised:!!practice};
- sheet('Delayed review',eyebrow('One missing word or phrase')+'<h2>'+esc(bank[index][0])+'</h2><label>Your answer<input id="blank10" maxlength="60" autocomplete="off" spellcheck="false"></label><small>Choose from “'+esc(lemma10(bank[index]))+'”.</small>',
-  btn('grade10','Check answer','btn','tick')+btn('dismiss','Later','link'));
+ sheet('Delayed review',eyebrow('One missing word or phrase')+'<h2>'+esc(bank[index][0])+'</h2><p>Say the whole sentence aloud. Then choose the missing part.</p><div class="tools">'+[bank[index][1],bank[index][2]].sort().map(s=>btn('pickRecall32',esc(s),'btn alt','',s)).join('')+'</div><input type="hidden" id="blank10">',
+  btn('dismiss','Later','link'));
 }
 function lemma10(row){
  const pair=[row[1],row[2]];
@@ -246,7 +246,7 @@ function panel10(p){
  }).join('');
  return fold('strategy10','Learning strategy',b.all.length?b.due.length+' due · '+b.all.filter(t=>t.solid).length+' retained':'How your tutor adapts',
  '<p>Corrections from your speech start short checks after 1, 3, 7, 14, 30, 60 and 90 days. Another mistake restarts the sequence.</p>'+
- '<small>Eight core grammar patterns have typed checks. Retention needs five successful checks plus coach evidence from two other days in new contexts. Other topics stay in your notebook. AI can misinterpret speech.</small>'+
+ '<small>Eight grammar patterns have spoken prompts and choice checks. Retention needs five successful checks plus coach evidence from two other days in new contexts. Other topics stay in your notebook. AI can misinterpret speech.</small>'+
  cards+section('After practice')+Object.entries(b.stats).map(([k,v])=>dataLine(techniques10[k],v.n?v.right+' / '+v.n+' later correct':'No checks yet')).join('')+
  '<small>Cadence tries unused methods, then favours better delayed results. It changes method after a miss. These patterns are tentative.</small>','target')+
  fold('memory10','Memory notes',notes.length+' saved · local only',
@@ -323,6 +323,7 @@ function brainAction10(a,v){
   if(!persist()){b.notes=old;return true}
   hide();render(false);
  }else if(a==='recall10')showRecall10(v);
+ else if(a==='pickRecall32'&&recall10&&$('blank10')){$('blank10').value=v;grade10()}
  else if(a==='grade10')grade10();
  else if(a==='learn10')learn10(v);
  else if(a==='apply10'&&has10(skills10,v))startConversation({scene:skills10[v][2],seconds:180});

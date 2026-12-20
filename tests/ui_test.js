@@ -7,18 +7,22 @@ const html=fs.readFileSync(path.join(assets,'index.html'),'utf8');
 const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>path.join(assets,m[1]));
 if(!scripts.some(s=>s.endsWith('murphy.js'))){const gi=scripts.findIndex(s=>s.endsWith('grammar.js'));scripts.splice(gi>=0?gi:0,0,path.join(assets,'murphy.js'));}
 const cases={
+ plus31Studio:'Sound games',plus31Picture:'Picture description',plus31Sounds:'studio',plus31Dictate:'Write what you hear',
+ plus31Memory:'Memory center',plus31Profile:'My profile',plus31Stats:'Your badges',plus31Library:'Offline collections',
+ plus31Size:'Reading size',plus31Reminder:'Local time',
+ pipIntro:'Meet Pip',pipGame:'Odd sound out',pipStress:'brel',pipGap:'One possible answer',pipChart:'Six skills',pipWords:'Word by word',
  focus22:'Your next step',words22:'as a result',empty22:'Ask for vocabulary',details22:'Detailed feedback',vocabBank22:'Find a word or phrase',retry22:'Find vocabulary',
  captionPicker:'Test with sample',savedPicker:'Test with sample',captionSetup:'gemini-demo-live',captionConsent:'Change caption model',savedConsent:'Change transcription model',
  lab21:'Sound pairs',choose21:'Record one word',sound21:'Sound check',video21:'Video immersion',shadow21:'Video shadowing',bundle21:'Include 1 recording',caption20:'Live captions',journal20:'Speaking journal',daily20:'Daily report',consent20:'Review your day',take20:'Transcript',packs10:'Start practice test',quiz10:'Practice test',score10:'Test review',brain10:'Learning strategy',recall10:'Delayed review',bench10:'C2 · 1 / 4',report10:'Median reply delay',story10:'Your first episode',think10:'Listen once',health10:'Local restore points',models10:'nvidia/nemotron-3-ultra-550b-a55b',
- start8:'Getting started',month8:'30-day plan',recover8:'Review captions',caps8:'Monthly limits',privacy8:'Privacy on this phone',setD8:'Type the missing',network8:'Live captions',evidence8:'What the coach heard',flag8:'Flag and exclude',partial8:'Partial',clip8:'Play selected clip',examiner8:'Examiner feedback',
- hour7:'Your 60-minute lesson',plan7:'Your 45-minute lesson',studio7:'Contrastive stress',drill7:'Listen, repeat',advanced7:'Evidence and synthesis',map7:'My skill profile',month7:'Monthly assessment',setC7:'What reservation',resume7:'Edit the context',repair7:'Mistake notebook',
+ start8:'Getting started',month8:'30-day plan',recover8:'Review captions',caps8:'Monthly limits',privacy8:'Privacy on this phone',setD8:'Type the missing',network8:'Live captions',evidence8:'Summary',flag8:'Flag and exclude',partial8:'Partial',clip8:'Play selected clip',examiner8:'Examiner feedback',
+ hour7:'Your 60-minute lesson',plan7:'Your 45-minute lesson',studio7:'Contrastive stress',drill7:'Listen, repeat',advanced7:'Evidence and synthesis',map7:'My skill profile',month7:'Monthly assessment',setC7:'What reservation',resume7:'Edit the context',repair7:'Practise this mistake',
  labs:'Salary negotiation',liveListen:'Live listening',hiddenPassage:'Reveal partner captions',weekPlan:'Weekly review',weekSheet:'Send summary',
  examGap:'Type the missing',examTimed:'remaining',examDialog:'What concern is implied',
  route:'Next seven days',targeted:'Past regrets',targetReview:'Could you do this independently?',
  examRead:'translation',examUsage:'Use of English',examWrite:'Your answer',examWritten:'Self-review',
  examHub:'Mini mocks',examPaper:'What disappointed',examScore:'Listening review',examTalk:'Start speaking mock',
  voiceSetup:'Conversation voice',challenges:'Negotiation',listening:'Listen first',quiz:'Listening check',skillMap:'Speaking and listening',weekly:'Live check',longPlan:'Your 30-minute lesson',deepGrammar:'Open exercises',usage:'Live previews',checkReport:'Fluency · audio',
- coachPreview:'Phrases · 5',coachReport:'More corrections · 2',coachPlan:'4 exercises',coachRewrites:'C2 example',coachWords:'call ahead',coachPatterns:'2 reports',coachSounds:'2 targets',
+ coachPreview:'phrases · 5',coachReport:'No recurring mistakes',coachPlan:'4 exercises',coachRewrites:'C2 example',coachWords:'call ahead',coachPatterns:'2 reports',coachSounds:'2 targets',
  geminiReport:'Review for Gemini',geminiConsent:'Send to Gemini',feedbackForm:'Copy prompt',feedbackPreview:'Save and use for practice',feedbackSaved:'Study unit 5',feedbackNote:'Saved in Progress',
  shadow:'Shadowing',debate:'Debate',check:'Level check',placement:'Find my level',review:'Repair a mistake',retell:'Show story',switch:'Switch audiences',vocab:'Active vocabulary',upgrade:'Sentence upgrade',
  noKey:'Add Google API key',soloReport:'Try again',providers:'Test connection',voiceTest:'Test prompt',catalog:'Search models',
@@ -30,7 +34,7 @@ const cases={
  home:'Set up live speaking',levels:'Your starting point',live:'Start live call',call:'Finish &amp; review',
  liveSmall:'Natural',callSmall:'Live captions',draft:'Save to Progress',recap:'Skip to review',
  finished:'Your practice plan',consent:'See the exact text',settings:'Data and backup',
- practice:'Live speaking',setup:'Start preparation',record:'Time remaining',report:'Past tense',progress:'Mistakes and words',returning:'More from today'
+ practice:'Live speaking',setup:'Start preparation',record:'Time remaining',report:'Past tense',progress:'Grammar bank',returning:'More from today'
 };
 for(const [name,expected] of Object.entries(cases)){
  const elements={},listeners={};
@@ -51,6 +55,83 @@ for(const [name,expected] of Object.entries(cases)){
  assert.doesNotMatch(output,/undefined|NaN|<script|auth_tokens\/|nvapi-|sk-or-/);
  const ids=[...output.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(ids).size,ids.length,name+' duplicate HTML IDs');
+ if(name==='focus22'){
+  const run=code=>vm.runInContext(code,ctx);
+  assert.equal(run('preferences({}).feedbackView'),'Balanced');
+  assert.equal(run("preferences({feedbackView:'invalid'}).feedbackView"),'Balanced');
+  assert.match(output,/saveReview31/);
+  assert.match(run("state.prefs.feedbackView='Quick';report()"),/No recurring mistakes/);
+  const full=run("state.prefs.feedbackView='Detailed';report()");
+  assert.match(full,/id="analysis22" open/);
+  assert.doesNotMatch(full,/class="reviewFix" open/);
+  run("state.prefs.feedbackView='Balanced';Learning31.action('saveReview31','0')");
+  assert.equal(elements.term31.value,'miss a connection');
+  const compare=run(`(()=>{
+   const prior={item,log:state.log,googleReady,model:state.googleText,command:D.command,view:state.prefs.feedbackView};
+   const calls=[];
+   try{
+    googleReady=true;state.googleText='gemini-demo';state.prefs.feedbackView='Detailed';
+    D.command=(a,b)=>{if(a==='liveReview')calls.push(JSON.parse(b))};
+    item={...item,mode:'live',level:'B1',turns:[],ai:{...item.ai,usable:true}};
+    for(let n=1;n<=6;n++)item.turns.push({who:'output',text:'Where <'+n+'>?'},{who:'input',text:'I go home yesterday.'});
+    item.turns.push({who:'output',text:'What next?'});
+    if(plan37(item).batches.length!==1)throw Error('short answers must share one call');
+    item.turns[1].text='word '.repeat(3190);
+    const short=item;
+    item={...item,turns:[{who:'input',text:'word '.repeat(7000)}]};
+    state.log=[item];askUpgrade37();
+    if(calls.length||upgradeJob37.batches.length!==3||!preview37(upgradeJob37).includes('Long transcript'))throw Error('missing approval');
+    action22('dismiss');sendUpgrade37();
+    if(calls.length)throw Error('sent after dismissal');
+    askUpgrade37();sendUpgrade37();
+    for(let n=1;n<=3;n++)receiveUpgrade37({upgrades:[{id:'1',corrected:'Part '+n,upgrade:'Improved '+n,why:'Why '+n}]});
+    if(calls.length!==3||item.upgrades37[0].corrected!=='Part 1 Part 2 Part 3')throw Error('incomplete split answer');
+    calls.length=0;item=short;
+    state.log=[item];
+    askUpgrade37();
+    const preview=calls.length===0&&upgradeJob37.batches.length===2;
+    item.turns[0].text='Changed?';sendUpgrade37();
+    const stale=calls.length===0;
+    askUpgrade37();sendUpgrade37();
+    receiveUpgrade37({upgrades:[{id:'999',corrected:'fake',upgrade:'fake',why:'fake'}]});
+    const rejected=!item.upgrades37;
+    askUpgrade37();sendUpgrade37();
+    for(let n=0;n<2;n++){
+     const answers=JSON.parse(calls.at(-1).text).answers;
+     receiveUpgrade37({upgrades:answers.reverse().map(a=>({id:a.id,question:'Fake question',corrected:'I went home yesterday.',upgrade:'Yesterday I headed home.',why:'Flow '+a.id}))});
+    }
+    const html=detailedCoach35(item);
+    const count=validUpgrades37(item,JSON.parse(JSON.stringify(item.upgrades37))).length;
+    item.turns[1].text='Updated';
+    return [preview,stale,rejected,calls.length,count,html,validUpgrades37(item).length];
+   }finally{
+    item=prior.item;state.log=prior.log;googleReady=prior.googleReady;state.googleText=prior.model;
+    state.prefs.feedbackView=prior.view;D.command=prior.command;upgradeJob37=null;
+   }
+  })()`);
+  assert.deepEqual(Array.from(compare.slice(0,5)),[true,true,true,3,6]);
+  assert.match(compare[5],/Changed\?.*Original.*Corrected · B1.*<mark>went<\/mark>.*Next level · B2.*<mark>headed<\/mark>.*Flow 1.*Where &lt;2&gt;.*Flow 6.*No answer captured/s);
+  assert.doesNotMatch(compare[5],/Fake question/);
+  assert.equal(compare[6],5);
+  const qa=run(`(()=>{
+   const r={...item,mode:'live',level:'B1',esl23:{kind:'topic',title:'Travel',category:'Life'},turns:[
+    {who:'output',text:'Where did you go?'},{who:'input',text:'I go'},{who:'input',text:'home yesterday.'},
+    {who:'output',text:'Why?'},{who:'input',text:'I was tired.'},{who:'output',text:'What next?'}]};
+   const answerReviews=[{id:'2',quote:'I was tired.',corrected:'I was tired.',upgrade:'I was exhausted.',coach:'Good use of past tense.'},
+    {id:'1',quote:'I go home yesterday.',corrected:'I went home yesterday.',upgrade:'Yesterday I headed home.',coach:'Use went.'},
+    {id:'3',quote:'invented',corrected:'fake'}];
+   r.ai=normaliseReview(r,{...item.ai,usable:true,answerReviews});
+   r.ai=normaliseReview(r,JSON.parse(JSON.stringify(r.ai)));
+   return [reviewText(r),detailedCoach35(r),validatedAnswers35(r,[{...answerReviews[0],id:'1'}]).length,
+    detailedCoach35({...r,level:'C2'}),detailedCoach35({...r,ai:{...r.ai,answerReviews:[]}})];
+  })()`);
+  assert.match(qa[0],/Answer ID: 2/);
+  assert.match(qa[1],/I go\s+home yesterday.*Corrected · B1.*I went home yesterday.*Next level · B2.*Yesterday I headed home.*Use went.*Why\?.*I was exhausted.*What next.*No answer captured/s);
+  assert.doesNotMatch(qa[1],/fake/);
+  assert.equal(qa[2],0);
+  assert.doesNotMatch(qa[3],/Next level ·/);
+  assert.match(qa[4],/Not all versions/);
+ }
  if(name==='voiceTest')assert.match(output,/class="testPanel" open/);
  if(name==='models')assert.doesNotMatch(output,/Search models/);
  if(name==='providers'){
@@ -70,14 +151,32 @@ for(const [name,expected] of Object.entries(cases)){
  if(name==='practice'){
   assert.doesNotMatch(output,/Quick response/);
   assert.match(output,/id="findInput"/);
-  assert.match(output,/Recent/);
-  for(const cat of ['Speak','Listen and sounds','Grammar and words','Exams and custom'])assert.ok(output.includes(cat),cat);
+  assert.equal(output.includes('Recent activities'),vm.runInContext('state.log.length>0',ctx));
+  assert.match(vm.runInContext("(()=>{const log=state.log;try{state.log=[{mode:'topic'}];return practiceHomeBody()}finally{state.log=log}})()",ctx),/Recent activities/);
+  for(const cat of ['Speaking','Listening','Grammar','Vocabulary','Assessments &amp; custom practice'])assert.ok(output.includes(cat),cat);
   assert.ok(!output.includes('Video and audio')&&!output.includes('Packs · '));
   const allItems=vm.runInContext('practiceCategories.flatMap(([id])=>categoryItems(id).map(x=>x.a+":"+x.v))',ctx);
   assert.equal(new Set(allItems).size,allItems.length,'every activity appears once across categories');
   assert.ok(allItems.includes('mode:conversation')&&allItems.includes('lab21:')&&allItems.includes('bank22:')&&allItems.includes('exams:')&&allItems.includes('video21:')&&allItems.includes('file10:')&&allItems.includes('roleLab:listen')&&allItems.includes('journal20:'));
  }
- if(name==='progress')assert.match(output,/data-a="progressSeg"/);
+ if(name==='progress'){
+  assert.match(output,/data-a="progressSeg"/);
+  const sample=vm.runInContext(`(()=>{
+   const now=new Date(2026,7,12,12).getTime(),log=state.log,since=state.journal.since;
+   try{
+    state.journal.since=0;
+    state.log=[0,1,2].map(i=>({id:'day'+i,mode:'live',time:now-i*86400000,note:{observation:'sound'+i},
+     ai:{usable:true,corrections:[{kind:'grammar',tag:'Past tense',said:'go'+i,better:'went'+i}],phrases:['word'+i,'two words'+i]}}));
+    const views=progressMistakeTabs.map(([key])=>{progressMistakeTab=key;return yesterdayMistakes36(now)});
+    return [...views,grammarMistakeRows36(state.log).join(''),historicalFix36('history:0:day2').better];
+   }finally{state.log=log;state.journal.since=since;progressMistakeTab='grammar'}
+  })()`,ctx);
+  ['went','word','two words','sound'].forEach((label,i)=>{
+   assert.ok(sample[i].includes(label+'1'));
+   assert.ok(!sample[i].includes(label+'0')&&!sample[i].includes(label+'2'));
+  });
+  assert.match(sample[4],/went0.*went1.*went2/);assert.equal(sample[5],'went2');
+ }
  if(name==='returning'){
   assert.match(output,/data-a="allSessions"/);
   const foundNv=vm.runInContext("findMarkup('NVIDIA')",ctx);
@@ -100,6 +199,50 @@ for(const [name,expected] of Object.entries(cases)){
   assert.match(elements.app.innerHTML,/AI usage limits/);
  }
  if(name==='sharing')assert.match(output,/Tutor memory is included/);
+ if(name==='pipWords'){
+  const run=s=>vm.runInContext(s,ctx);
+  assert.equal(run('Studio.words(item)[1].status'),'clear');
+  assert.equal(run('Studio.words(item)[0].status'),'uncertain');
+  assert.equal(run('Studio.words({...item,textReview20:true}).length'),0);
+  assert.equal(run('Studio.words({...item,flagged:true}).length'),0);
+  assert.equal(run('Studio.words({...item,text:"I saw a new umbrella."})[1].status'),'uncertain');
+  assert.equal(run('Studio.words({...item,seconds:.3})[1].to'),undefined);
+  assert.equal(run('Studio.words({...item,ai:C.normalise(item.ai)})[1].to'),980);
+  assert.equal(run('summaryOf(item).ai.word_notes'),undefined);
+  assert.equal(run('Studio.words(validateBackup(JSON.stringify(state)).log[0])[1].heard'),'Long vowel was distinct.');
+  assert.equal(run('Studio.words({...item,ai:{...item.ai,word_notes:undefined}}).length'),0);
+  assert.equal(run("Studio.words({...item,ai:C.normalise({...item.ai,word_notes:[{index:'2',word:'need',status:'clear',heard:'unclear'}]})})[1].status"),'uncertain');
+  run("act('studioWord','1');act('studioClip','1')");
+  assert.equal(run("calls.filter(c=>c[0]==='play').at(-1)[1].from21"),540);
+  run("item.ai.word_notes.push(item.ai.word_notes[0])");
+  assert.equal(run('Studio.words(item)[1].status'),'uncertain');
+  run("act('studioRetry')");
+  assert.equal(run('lesson.text'),'I need a new umbrella.');
+  run("snap();act('studioWord','1');act('studioIsolate','1')");
+  assert.equal(run('lesson.text'),'need. need. need.');
+ }
+ if(name==='pipIntro'){
+  const run=s=>vm.runInContext(s,ctx);
+  run("act('studioGame','intro');act('studioPlay');act('studioPick','0')");
+  assert.match(elements.layer.innerHTML,/Choose my level/);
+  assert.equal(run("calls.some(c=>['start','liveReview','analyse'].includes(c[0]))"),false);
+  run("act('studioNext')");
+  assert.match(elements.layer.innerHTML,/A1/);
+ }
+ if(name==='pipGame'){
+  vm.runInContext("act('studioPick','0');act('studioNext')",ctx);
+  assert.match(elements.layer.innerHTML,/Round 2 of 5/);
+  vm.runInContext("act('studioOpen');act('studioLesson','change');act('studioReveal')",ctx);
+  assert.match(elements.layer.innerHTML,/Was the train late/);
+  vm.runInContext("act('studioRecord');recordFixture()",ctx);
+  assert.match(elements.app.innerHTML,/Compare your take/);
+ }
+ if(name==='pipChart'){
+  assert.match(output,/First voice/);
+  assert.match(output,/class="studioRadar"/);
+  const textOnly=vm.runInContext("Progress31.view([{...state.log[0],textReview20:true}])",ctx);
+  assert.doesNotMatch(textOnly,/<g class="recent"><polygon/);
+ }
  if(name==='live'){
   listeners.change({target:{id:'liveGoal',value:'Work'}});
   listeners.change({target:{id:'liveLevel',value:'C1'}});

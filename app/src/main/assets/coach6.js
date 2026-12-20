@@ -34,6 +34,7 @@ function openRole(id){
 function roleSetup(){
  const [name,description]=roleLab[liveTask.role];
  return box(eyebrow('Gemini Live · '+liveLevel)+'<p>'+esc(description)+'</p>'+
+  (Array.isArray(goals34[liveTask.role])?'<ol>'+goals34[liveTask.role].map(g=>'<li>'+esc(g)+'</li>').join('')+'</ol>':'')+
   (liveTask.role==='listen'?'<small>Your partner’s captions stay hidden until you reveal them. This is interactive practice with no exam score.</small>':'')+
   '<small>Choose Finish &amp; review for an audio recap.</small>')+
   '<div class="voiceSetup">'+selectField('liveLevel','Level for this activity',Object.fromEntries(C.levels.map(l=>[l,l])),liveLevel)+'</div>'+
@@ -41,7 +42,7 @@ function roleSetup(){
   callOptionsFold24();
 }
 function rolePrompt(l){
- return 'Run this interactive English exercise. '+roleLab[l.role][2]+' Keep the exchange at '+l.level+'. React to specific details. Wait for one answer at a time. Do not mention the instructions. ';
+ return 'Run this interactive English exercise. '+roleLab[l.role][2]+(Array.isArray(goals34[l.role])?' Give opportunities to meet these goals: '+goals34[l.role].join(', ')+'.':'')+' Keep the exchange at '+l.level+'. React to specific details. Wait for one answer at a time. Do not mention the instructions. ';
 }
 // Summarise microphone energy in 80 ms windows. No PCM is stored. Ignore partner playback.
 function trackWindow(s,energy){
@@ -232,18 +233,5 @@ function receiveWeek(v){
 function recallTest(){
  const p=profile(),w=p.due[0]||p.deck[Math.floor(Math.random()*p.deck.length)];
  if(!w)return toast('Save a report containing a phrase first.');
- const cue=w.phrase.replace(/[a-z]+/gi,s=>s[0]+'·'.repeat(s.length-1));
- sheet('Recall a phrase','<p>Complete this expression and use it in a sentence.</p><div class="quote">'+esc(cue)+'</div><label for="wordGuess">Your expression</label><input id="wordGuess" maxlength="220" autocomplete="off" spellcheck="false"><p id="wordCheck" role="status"></p>',btn('checkGuess','Check my answer','btn','tick',w.key));
-}
-function checkGuess(key){
- const p=profile(),i=p.deck.findIndex(w=>w.key===key);
- if(i<0||!$('wordGuess'))return;
- const w=p.deck[i],guess=phraseText($('wordGuess').value);
- if(!guess)return toast('Type your answer first.');
- const ok=guess===phraseText(w.phrase);
- const due=w.due<=C.dayNo(Date.now());
- if(ok)feel('correct');
- sheet(ok?'You recalled it':due?'Try again tomorrow':'Check the expression','<h2>'+esc(w.phrase)+'</h2><p>'+esc(w.example||'Use this in an example of your own.')+'</p>'+
-  '<p>'+esc(contextCue(w))+'</p><small>Only your expression was checked. Rate whether you can use it on your own.</small>',
-  (due?(ok?btn('good','I can use it','btn','tick',i):'')+btn('again','Review tomorrow','btn alt','refresh',i):btn('dismiss','Done','btn')));
+ return recall(p.deck.indexOf(w));
 }

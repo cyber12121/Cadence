@@ -386,8 +386,9 @@ function summaryOf(row){
  const {turns,context,text,caption,marks20,sound20,...summary}=row;
  if(caption||row.ai?.transcript)summary.hasCaption20=true;
  summary.patterns22=patternsIn22(row);
+ if(typeof Learning31!=='undefined'&&row.mode==='shadow')summary.sounds31=Learning31.sounds(row);
  if(row.ai){
-  const {transcript,original,a2,b1,b2,c1,c2,evidence,follow,...ai}=row.ai;
+  const {transcript,original,a1,a2,b1,b2,c1,c2,evidence,follow,word_notes,...ai}=row.ai;
   summary.ai=ai;
  }
  return summary;
@@ -490,7 +491,7 @@ function journal(v={}){
  const levels=Array.isArray(v?.levels)?v.levels.filter(e=>C.levels.includes(e?.level)&&Number.isFinite(e.time)&&e.time>0&&e.time<=Date.now()+86400000).map(e=>({level:e.level,time:e.time})):[];
  const reviews=Array.isArray(v?.reviews)?v.reviews.filter(e=>/^[a-f0-9]{32}:(?:[0-7]|d[a-f0-9]{1,8})$/.test(e?.key)&&Number.isInteger(e.day)&&e.day>0&&e.day<=C.dayNo(Date.now())+1&&Number.isInteger(e.stage)&&e.stage>=0&&e.stage<=7).map(({key,day,stage,lapses})=>({key,day,stage,lapses:Number.isInteger(lapses)?Math.min(999,Math.max(0,lapses)):0})):[];
  const aim=typeof v?.aim==='string'?v.aim.trim().replace(/\s+/g,' ').slice(0,150):'';
- return {days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
+ return {esl31:typeof Esl31==='undefined'?null:Esl31.clean(v?.esl31),learning31:typeof Learning31==='undefined'?{}:Learning31.clean(v?.learning31,Number.isFinite(v?.since)?Math.min(Date.now(),v.since):0),days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
 }
 function learningState(){
  const since=state.journal.since;
@@ -529,7 +530,7 @@ function profile(exclude='',now=Date.now()){
   (r.ai.phrases||[]).forEach((phrase,i)=>{
    const key=r.id+':'+i,id=normalPhrase(phrase),g=grades.get(key);
    const old=words.get(id);
-   if(!old||g&&g.day>old.day)words.set(id,{key,phrase,...r.ai.phraseDetails?.[i],example:r.ai.examples?.[i]||'',stage:g?.stage||0,lapses:g?.lapses||0,due:g?g.day+spacing[g.stage]:C.dayNo(r.time),day:g?.day||-1});
+   if(!old||g&&g.day>old.day)words.set(id,{key,phrase,...r.ai.phraseDetails?.[i],sessionId:r.id,topic:r.esl23?.title||r.prompt||'',usageNote:r.ai.phraseDetails?.[i]?.usage||'',example:r.ai.examples?.[i]||'',stage:g?.stage||0,lapses:g?.lapses||0,due:g?g.day+spacing[g.stage]:C.dayNo(r.time),day:g?.day||-1});
   });
  }
  journalWords20(log,words,grades);
@@ -651,6 +652,7 @@ function tutor(){
  '<article class="coach memoryHero">'+eyebrow('Next practice · '+state.level)+'<h2>'+esc(p.focus)+'</h2><p>'+esc(p.last?.drill||j.aim||'Record a one-minute answer, then listen back.')+'</p>'+
  (p.due.length?btn('recall','Review a phrase','btn lime','book',0):btn('memoryDrill','Practise now','btn lime','mic'))+'</article>'+
  metrics([[p.streak,'Day streak'],[p.best,'Best streak'],[p.due.length,'Due today']])+
+ (typeof Learning31==='undefined'?'':Learning31.center(p))+
  group(panel10(p)+learnerCard(p)+programPanel(p)+learningRoute(p)+line('My speaking goal',j.aim||'Set a personal goal','target','editAim')+
  fold('journey','Your level journey',state.level+' · '+p.days+(p.days===1?' practice day':' practice days'),'<div class="journey">'+C.levels.map(l=>'<b class="'+(state.level===l?'here':'')+'">'+l+'</b>').join('')+'</div><small>Practice level · '+state.level+'</small><p>'+esc(C.aims[step])+'</p>'+
  '<div class="milestone">'+eyebrow(step===5?'Keep refining':'Towards '+C.levels[step+1])+'<p>'+esc(practiceTargets[Math.min(5,step+1)])+'</p>'+btn('stretch','Try a speaking challenge','link','mic')+'</div>'+
@@ -669,10 +671,14 @@ function tutor(){
 }
 function recall(i){
  const w=profile().deck[i];if(!w)return;
- const cue=w.phrase.replace(/[a-z]+/gi,word=>word[0]+'·'.repeat(word.length-1));
- sheet('Recall in context','<div class="quote">'+esc(cue)+'</div><p>Complete the phrase. '+esc(contextCue(w))+' Then check your wording.</p>'+
- '<details><summary>Reveal the phrase</summary><div class="quote">'+esc(w.phrase)+'</div>'+(w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+(w.example?'<p>'+esc(w.example)+'</p>':'')+(w.usage?'<small>'+esc(w.usage)+'</small>':'')+btn('hearPhrase','Listen','link','sound',i)+btn('practiceBank22','Use in a sentence','link','mic',i)+'</details>',
- w.due<=C.dayNo(Date.now())?btn('good','I used it independently','btn','tick',i)+btn('again','Review tomorrow','btn alt','refresh',i):btn('dismiss','Done','btn'));
+ const includesAnswer=value=>!!(value&&recallMask32(w.phrase)?.test(value));
+ const cue=practiceCue32(w);
+ const context=[question32(w.sessionId,w.source),w.topic].find(value=>value&&!includesAnswer(value));
+ const usage=includesAnswer(w.usage)?'':w.usage;
+ sheet('Recall in context',eyebrow((usage?usage+' · ':'')+w.stage+'/7')+(context?'<small>'+esc(context)+'</small>':'')+
+  '<p>Which expression fits this context?</p><div class="quote">'+esc(cue)+'</div>'+btn('wordQuiz33','Multiple choice','btn alt','tick','deck:'+i)+btn('wordLive33','Gemini Live','btn','mic','deck:'+i)+
+ '<details><summary>Reveal the phrase</summary><div class="quote">'+esc(w.phrase)+'</div>'+(w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+(w.example?'<p>'+esc(w.example)+'</p>':'')+wordDetail32(w)+btn('hearPhrase','Listen','link','sound',i)+
+ (w.due<=C.dayNo(Date.now())?btn('good','I used it independently','btn','tick',i)+btn('again','Review tomorrow','btn alt','refresh',i):'')+'</details>');
 }
 function gradePhrase(i,grade){
  const w=profile().deck[i],day=C.dayNo(Date.now());
