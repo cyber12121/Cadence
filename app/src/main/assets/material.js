@@ -66,13 +66,9 @@ function categoryItems(cat){
  ];
  if(cat==='listen')return [
   {title:'Sound pairs',sub:'Compare 18 word pairs offline',icon:'sound',a:'lab21',v:''},
-  {title:C.modes.shadow[0],sub:C.modes.shadow[1],icon:C.modes.shadow[2],a:'mode',v:'shadow'},
-  {title:C.modes.retell[0],sub:C.modes.retell[1],icon:C.modes.retell[2],a:'mode',v:'retell'},
-  {title:roleLab.listen[0],sub:roleLab.listen[1],icon:'ear',a:'roleLab',v:'listen'},
-  {title:'Pronunciation coach',sub:'Listen and repeat with Gemini Live',icon:'sound',a:'roleLab',v:'sound'},
-  {title:'Tongue twisters',sub:'Repeat sounds after Gemini Live',icon:'sound',a:'twister28',v:''},
-  {title:'Listen to my audio',sub:'Choose a clip, then retell it',icon:'ear',a:'clip8',v:''},
-  {title:'Video immersion',sub:'Loop, shadow and summarise a clip',icon:'play',a:'video21',v:''},
+  {title:'Shadowing coach',sub:C.modes.shadow[1],icon:C.modes.shadow[2],a:'shadow39',v:''},
+  {title:'Pronunciation coach',sub:'Offline shadowing, sound pairs & optional Gemini',icon:'sound',a:'coach21',v:''},
+  {title:'Tongue twisters',sub:'Offline ZIPA drills & optional Gemini Live',icon:'sound',a:'twisterHub21',v:''},
   ...soundLessons.map(([label,pair],i)=>({title:label,sub:pair,icon:'sound',a:'soundLesson7',v:String(i)}))
  ];
  if(cat==='grammar')return [
@@ -105,7 +101,6 @@ function recentActivities(){
  };
  for(const r of state.log){
   if(target21(r.phone21))add('Sound pairs','Minimal pairs','lab21');
-  else if(r.video21)add('Video immersion','Clip practice','video21');
   else if(r.role==='sound')add('Pronunciation','Gemini Live','voice28');
   else if(r.esl23?.kind==='grammar')add('Grammar coach','Guided questions','grammar28');
   else if(r.esl23)add('ESL discussion','Guided questions','mode','conversation');

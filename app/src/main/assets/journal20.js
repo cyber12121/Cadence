@@ -405,7 +405,7 @@ function action20(a,v){
    scrubPos20=Math.min(scrubDur20,scrubPos20+Math.max(0,(Date.now()-scrubAt20)/1000)*rate20);
    scrubAt20=Date.now();
   }
-  rate20=({1:1.25,1.25:1.5,1.5:.75,.75:1})[rate20]||1;
+  rate20=({.5:.75,.75:1,1:1.25,1.25:1.5,1.5:.5})[rate20]||1;
   if(playing)send('speed20',{id:playing,speed:rate20});render(false);break;
  case 'seek20':
   if(playing){

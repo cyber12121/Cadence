@@ -1,5 +1,51 @@
 # Cadence project status
 
+- 2026-12-21 16:05 main Codex Minimalist coach hubs and results integrated in practice21.js and app.js, focused tests updated in tests/pron_flow_test.py and tests/memory_test.js. python -X utf8 tests/pron_flow_test.py passed 8 Chromium cases through Speaking Studio, node tests/memory_test.js, node --check both scripts and git diff --check passed. No APK. Helium full regression pending python -u tests/run_all.py and physical device check for retry and disclosure controls.
+
+- 2026-12-21 16:02 main Codex In progress minimalist coaches after Antigravity, app.js practice21.js proncoach.css and navigation tests. Preserve direct retry.
+
+- 2026-12-21 15:38 main Antigravity Reduced clicks in offline speaking flow (`app/src/main/assets/app.js`, `app/src/main/assets/practice21.js`): primary `Try again` (`retryTake`) directly restarts recording from quality-retry sheet while keeping `Back to practice` (`dismiss`); `retry(instant=false)` + `retryNow` lets Shadowing review `Repeat this line` record immediately; promoted `Start shadowing` CTA on `pronCoach21`; added inline `Hear coach` (`pronHear21`) and `Record this word` (`pronRetry21`) under the top focus tip in `pronComparison21`. Gemini/NVIDIA consent previews untouched. PASS `node --check app.js` and `practice21.js`, `node tests/memory_test.js`, `node tests/ui_test.js` (162 fixtures), `node tests/zipa_alignment_test.js`, `python -X utf8 tests/pron_flow_test.py` (8/8 Chromium viewports 320–1280px light/dark), scoped `git diff --check`. No APK built.
+
+- 2026-12-21 13:01 main Antigravity Minimalist Session history UI in `app/src/main/assets/app.js` and `app/src/main/assets/polish.css`. Grouped rows by day (`Today`, `Yesterday`, date), removed per-row icon bubbles and verbose boilerplate, added right-aligned tabular durations, quiet count, text `Show more`, and subtle hairline separators. Preserved `data-a="history"`, `#sessionHistory`, `moreHistory`, `accessDay20()`, `historyTools`, and `$('month10')`. PASS `node --check app/src/main/assets/app.js`, `node tests/ui_test.js` (162 fixtures), `node tests/memory_test.js`, `node tests/progress31_test.js`, 21 Chromium layouts (`returning`, `report10`, `progress` at 320–1280px light/dark), scoped `git diff --check`. No APK built.
+
+- 2026-12-21 12:39 main Codex Codex simplifying coach hubs, setup and review in practice21.js app.js proncoach.css. Main, no build.
+
+- 2026-12-21 12:28 main Codex Offline coach integrated on main. Assets app.js index.html practice21.js proncoach.css alignzipa.js zipadictionary.js CMUdict license silero/, Java Take MainActivity CaptureQuality SileroVad ZipaFeatures ZipaReader. Auto finish/manual, quality retry, typed lines, sound alignment and tips, stress target, estimated replay and history. Tests audio_test.py memory_test.js pron_flow_test.py zipa_alignment_test.js. python -u tests/run_all.py 19 passed, audio fixture compile failed then fixed and python -u tests/audio_test.py PASS, phone_check skipped no adb device (build/pron-all.log). Final javac Android36 + ORT, git diff --check, node tests/memory_test.js, node tests/zipa_alignment_test.js, python -X utf8 tests/pron_flow_test.py 8/8 PASS. No APK. Helium integrated rerun pending: python -u tests/run_all.py then on device check quiet, clipped, pause/resume, stop, three/tree capture, timing and retry. No calibration on learners. No hosted scoring or videos added.
+
+- 2026-12-21 12:18 main Codex Integrated Silero native capture, pronunciation UI and dictionary/alignZipa, automatic ZIPA, custom line selection, updated tests/memory_test.js automatic check. node tests/{test,memory_test,zipa_alignment_test}.js passed individually. Integrated python -u tests/run_all.py running see build/pron-all.log. No APK.
+
+- 2026-12-21 12:13 main Codex In progress offline pronunciation coach. Codex integration app.js index custom drills and checks, capture native VAD, alignment dictionary JS, coach practice21.js CSS. Preserve dirty main. No APK.
+
+- 2026-12-21 11:55 main Codex Whisper CTC isolated check complete under build/whisper-ctc. Verified both hashes. With PYTHONPATH=deps ran python bench.py and python -X utf8 compare.py (fixed console encoding). 60 synthetic clips, 25 exact, 40 target, 49 paired scorer wins. No app changes or APK. Real speech and Android unverified. Next if pursued test learner recordings.
+
+- 2026-12-21 11:50 main Codex Standalone Whisper Phoneme CTC check. Codex owns build/whisper-ctc, testing existing synthetic clips only. No APK.
+
+- 2026-12-21 11:19 main Codex Final PASS node tests/memory_test.js tests/live_test.js tests/ui_test.js (162 fixtures), python -X utf8 -u build/zipa/layout39.py (42 Chromium cases 320–1280), scoped git diff --check. Helium pending full regression without packaging, then physical Android verification when authorized. Check microphone, TTS PCM callbacks, offline ZIPA first 16 s, estimated loops and replay, backup retention, Gemini opt-in. No APK, push or live requests. No calibrated phoneme or stress grading.
+
+- 2026-12-21 11:18 main Codex Integrated reference pitch via offline TTS synthesis where supported, short sound-group replay, individual word practice. PASS Android 36 javac with ORT, java -ea Delivery39Test incl PCM resampling. Earlier 42 layouts passed. Re-running node tests/memory_test.js tests/live_test.js tests/ui_test.js and python -X utf8 -u build/zipa/layout39.py on final source. No APK.
+
+- 2026-12-21 11:13 main Codex Found concurrent completed coach21 and ZIPA shadow changes in handoff. Preserved them and integrated separate shadow39, pitch, practice bank, phrase playback and comparison. Next focused tests and layout checks.
+
+- 2026-12-21 02:18 main Antigravity Dedicated offline **Pronunciation & Shadowing Coach** (`coach21`), offline **ZIPA** on **Shadowing** takes (`ZipaReader.readSentence`, `shadowZipa` → `shadowIpa21`, persisted as `r.zipa21`), **`0.5×–1.25×` listening speed** (`speedBar21`) and **`0.5×` playback floor** (`MainActivity.java`, `journal20.js`), offline-first Shadowing setup/report with **Gemini optional**. Changed `ZipaFeatures.java`, `ZipaReader.java`, `MainActivity.java`, `practice21.js`, `app.js`, `material.js`, `studio.js`, `journal20.js`, `tests/memory_test.js`. PASS `JAVAC_EXIT=0`, 8 JS suites (`memory`, `ui`, `live`, `feedback`, `release30`, `progress31`, `learning31`, `grammar`), `git diff --check`. No git push; no APK built yet. Device check pending for real Android ONNX ZIPA sentence inference & `0.5×` playback.
+
+- 2026-12-21 02:09 main Codex Dedicated offline pronunciation and shadowing coaches with optional Gemini. Main Codex owns assets and audio analysis. No APK. (Superseded by Antigravity takeover.)
+
+- 2026-12-21 02:07 main Codex Standalone build/hard30 completed. python -X utf8 make.py generated 60 synthetic US English clips. python -X utf8 compare.py ran both ORT models on identical audio. results.csv exact HuBERT 34 ZIPA 38, target position 47 vs 49. Synthetic only, no learner accuracy claim. No APK or app changes.
+
+- 2026-12-21 02:06 main Codex Starting separate difficult 30-word comparison with two US synthetic voices. Codex owns build/hard30. No packaging.
+
+- 2026-12-21 02:04 main Codex Standalone HuBERT INT8 checksum verified. In build/hubert ran javac -cp ../zipa/test -d . Trim.java, java Trim via package classpath and python check.py with ORT 1.22. Six matched synthetic clips plus full-length controls in results.txt. Three exact word sequences, one correct target contrast, three distinct output pairs. No app change or APK. Human validation pending.
+
+- 2026-12-21 02:03 main Codex Standalone HuBERT comparison on six saved ZIPA synthetic clips. Codex owns build/hubert only. No app changes or packaging.
+
+- 2026-12-21 02:01 main Codex ZIPA W8 Sound pairs prototype integrated. Model, tokens, licenses in assets/zipa, local ORT Android AAR, build configs, MainActivity, PhonemeScore, ZipaFeatures, ZipaReader, practice21 and fixtures. Existing acoustic match unchanged. PASS Android 36 javac -source 8 -target 8 with build/zipa/classes.jar, python -m py_compile build_apk.py, node tests/memory_test.js, node tests/ui_test.js (162), git diff --check, python -X utf8 -u - focused layout_test.py (21). Desktop ORT Java 1.22 and 1.23 DLL init failed. Java tests/ZipaTest.java features and decoder with Python ORT 1.22 returned IPA on six synthetic SAPI words but conflated ship/sheep and thin/tin. Keep exploratory, no score. Artifacts build/zipa. No APK requested or built. Helium next verify real Android native loading, timing and memory after build authorization and run full regression without packaging until then.
+
+- 2026-12-21 01:58 main Codex ZIPA bundled model and AAR, Java reader, Sound pairs UI, build paths implemented. javac Android 36 compiled. Next synthetic Java/Python model smoke and UI tests. No packaging.
+
+- 2026-12-21 01:57 main Codex Verified publisher SHA256 for ZIPA weights and tokens and confirmed ONNX input/output shapes with Python runtime. Desktop ORT Java DLL startup failed. Next compile Android sources and exercise feature and decoder pipeline offline.
+
+- 2026-12-21 01:54 main Codex Starting ZIPA offline Sound pairs integration. Codex owns model, Android bridge, build config and tests. No APK.
+
 - 2026-12-21 00:21 main Codex Oversized comparison integrated in coach22.js with existing review.js opt-in. Explicit count and cost warning above two batches, split long answers and reassemble, quota guard. PASS node tests/ui_test.js (162 fixtures including approval, dismissal, three parts), node tests/live_test.js and scoped git diff --check. No live requests or APK. Helium pending python -u tests/run_all.py and Android long transcript preview check.
 
 - 2026-12-21 00:20 main Codex Starting oversized comparison consent. Codex owns coach22.js, review.js and simulated tests.

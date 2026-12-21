@@ -1,0 +1,5 @@
+Silero VAD v6.2.3, streaming ONNX model
+Source: https://github.com/snakers4/silero-vad/tree/5cd7945676eb32225748052e2e6a0580e4686a08
+Upstream file: src/silero_vad/data/silero_vad.onnx
+SHA-256: 1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3
+MIT license. Upstream license clarification: https://github.com/snakers4/silero-vad/discussions/817

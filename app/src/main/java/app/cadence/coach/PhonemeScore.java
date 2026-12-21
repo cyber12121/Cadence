@@ -33,7 +33,7 @@ final class PhonemeScore {
         for(int k=0;k<D;k++)for(int i=0;i<BANDS;i++)basis[k][i]=Math.cos(Math.PI*(k+1)*(i+.5)/BANDS)/BANDS;
         for(int i=0;i<400;i++)window[i]=.54-.46*Math.cos(2*Math.PI*i/399);
     }
-    private static void spectrum(double[] x,double[] y){
+    static void spectrum(double[] x,double[] y){
         for(int i=1,j=0;i<N;i++){
             int bit=N>>1;
             for(; (j&bit)!=0;bit>>=1)j^=bit;

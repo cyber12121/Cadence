@@ -13,6 +13,7 @@ def run(*cmd):
     print('>',Path(cmd[0]).name,str(cmd[1])[:55],flush=True)
     subprocess.run([str(x) for x in cmd],check=True)
 src=root/'app/src/main'
+ort=root/'app/libs/onnxruntime-android-1.22.0.aar'
 build=root/'build'
 build.mkdir(exist_ok=True)
 # Signing material is private to this build host. Never include it with the source.
@@ -84,7 +85,7 @@ def copy_atomic(source,target):
 def package_apk(d):
     manifest=(src/'AndroidManifest.xml').read_text(encoding='utf8').replace('<manifest ',f'<manifest package="{package}" ',1)
     (d/'AndroidManifest.xml').write_text(manifest,encoding='utf8')
-    run(aapt,'link','-0','mp3','-o',d/'app.apk','-I',android,'--manifest',d/'AndroidManifest.xml','--min-sdk-version','26','--target-sdk-version','36','--version-code',version_code,'--version-name',version_name,'-A',src/'assets',d/'resources.zip')
+    run(aapt,'link','-0','mp3','-0','onnx','-o',d/'app.apk','-I',android,'--manifest',d/'AndroidManifest.xml','--min-sdk-version','26','--target-sdk-version','36','--version-code',version_code,'--version-name',version_name,'-A',src/'assets',d/'resources.zip')
     # Write known local sizes and CRCs before zipalign, keeping resource compression and fixed timestamps intact.
     with zipfile.ZipFile(d/'app.apk') as linked, zipfile.ZipFile(d/'with-code.apk','w') as a:
         for entry in linked.infolist():
@@ -94,6 +95,10 @@ def package_apk(d):
             info.internal_attr=entry.internal_attr
             info.create_system=entry.create_system
             a.writestr(info,linked.read(entry),compress_type=entry.compress_type)
+        with zipfile.ZipFile(ort) as runtime:
+            for name in runtime.namelist():
+                if name.startswith('jni/') and name.endswith('.so'):
+                    a.writestr(zipfile.ZipInfo('lib/'+name[4:],date_time=FIXED_TIME),runtime.read(name),compress_type=zipfile.ZIP_DEFLATED)
         dex_info=zipfile.ZipInfo('classes.dex',date_time=FIXED_TIME)
         dex_info.compress_type=zipfile.ZIP_DEFLATED
         a.writestr(dex_info,(d/'classes.dex').read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
@@ -108,8 +113,10 @@ def package_apk(d):
 with tempfile.TemporaryDirectory(dir=build) as t:
     d=Path(t)
     classes=d/'classes';classes.mkdir()
-    run(jdk/('javac'+exe),'-source','8','-target','8','-Xlint:-options','-encoding','UTF-8','-bootclasspath',str(android)+os.pathsep+str(tools/'core-lambda-stubs.jar'),'-d',classes,*sorted((src/'java').rglob('*.java')),*sorted((src.parent/'sdk'/'java').rglob('*.java')))
-    run(java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','26','--lib',android,'--output',d,*sorted(classes.rglob('*.class')))
+    with zipfile.ZipFile(ort) as runtime:
+        runtime.extract('classes.jar',d)
+    run(jdk/('javac'+exe),'-source','8','-target','8','-Xlint:-options','-encoding','UTF-8','-classpath',d/'classes.jar','-bootclasspath',str(android)+os.pathsep+str(tools/'core-lambda-stubs.jar'),'-d',classes,*sorted((src/'java').rglob('*.java')),*sorted((src.parent/'sdk'/'java').rglob('*.java')))
+    run(java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','26','--lib',android,'--output',d,d/'classes.jar',*sorted(classes.rglob('*.class')))
     run(aapt,'compile','--dir',src/'res','-o',d/'resources.zip')
     apk=package_apk(d)
     destination=build/apk.name

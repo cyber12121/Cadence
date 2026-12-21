@@ -9,3 +9,5 @@
 -keepclassmembers class app.cadence.coach.CadenceHost$Screens {
     *;
 }
+
+-keep class ai.onnxruntime.** { *; }

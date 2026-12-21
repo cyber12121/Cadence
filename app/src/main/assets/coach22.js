@@ -701,7 +701,7 @@ function shadowReport22(r,can,facts,compare,source,actions,saving){
    (t.drill?'<p><small>Drill · </small>'+esc(t.drill)+'</p>':'')+
    (t.word||t.drill?'<div class="tools">'+btn('speakShadowTarget','Listen','soft','sound',i)+'</div>':''))).join(''):
   (a.word_notes?.length?'':box('<p>No specific sound or stress drills were returned for this take.</p>'));
- return header('Pronunciation report',saving?btn('saveCall','Save','link'):btn('done','Done','link'))+
+ return header('Pronunciation report',saving?btn('saveCall','Save','link'):btn('done','Done','link'))+more22('offline39','Offline listening and pitch',shadowReview39(r))+
   eyebrow(esc(title20(r))+' · '+fmt(r.time))+
   (can&&!r.keep?'<div class="row"><small>Leaving deletes this audio.</small>'+btn('retain','Keep audio','soft')+'</div>':'')+
   '<article class="coach review22">'+eyebrow('Pronunciation feedback · '+(a.confidence==='medium'?'Medium':'Low')+' confidence')+

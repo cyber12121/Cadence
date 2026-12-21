@@ -82,7 +82,10 @@ public final class MainActivity extends CadenceHost {
             if(voice==null||tts.setVoice(voice)!=TextToSpeech.SUCCESS){
                 if(x.optBoolean("offline31")||tts.setLanguage(Locale.US)<0){if(!token.equals("lesson"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
             }
-            tts.setSpeechRate((float)Math.max(.65,Math.min(1.2,x.optDouble("rate",.93))));
+            tts.setSpeechRate((float)Math.max(.5,Math.min(1.5,x.optDouble("rate",.93))));
+            String ref=x.optString("reference39","");
+            if(x.optBoolean("offline31")&&ref.matches("[0-9a-f]{32}"))
+                token="pitch-"+ref+"-"+java.util.UUID.randomUUID();
             if(tts.speak(x.getString("text"),TextToSpeech.QUEUE_FLUSH,null,token)==TextToSpeech.ERROR){
                 if(!token.equals("lesson"))send("paperError",token);
                 warn("Unable to play this example. Check your Android speech settings.");
@@ -104,6 +107,8 @@ public final class MainActivity extends CadenceHost {
     byte[] pendingBackup;
     volatile String imported;
     int wantedSeconds;
+    private String wantedCaptureVad="";
+    private boolean wantedAutoFinish;
     // Never read the clipboard. An explicit Android text share opens an unsaved preview.
     private final java.util.concurrent.atomic.AtomicReference<String> sharedFeedback=
         new java.util.concurrent.atomic.AtomicReference<>("");
@@ -194,11 +199,40 @@ public final class MainActivity extends CadenceHost {
                 ttsReady=tts.setLanguage(Locale.US)>=0;
                 if(ttsReady){
                     tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
+                        // Only capture PCM from explicit offline shadowing reference playback.
+                        private String active;
+                        private int rate;
+                        private java.io.ByteArrayOutputStream reference;
+                        public synchronized void onBeginSynthesis(String id,int hz,int format,int channels){
+                            if(id==null||!id.startsWith("pitch-"))return;
+                            active=id;rate=hz;
+                            reference=channels==1&&format==android.media.AudioFormat.ENCODING_PCM_16BIT?
+                                    new java.io.ByteArrayOutputStream():null;
+                        }
+                        public synchronized void onAudioAvailable(String id,byte[] audio){
+                            if(reference==null||!active.equals(id))return;
+                            if(reference.size()+audio.length>3000000){reference=null;return;}
+                            reference.write(audio,0,audio.length);
+                        }
                         public void onStart(String id){}
                         public void onDone(String id){finish(id,true);}
                         public void onError(String id){finish(id,false);}
                         public void onStop(String id,boolean interrupted){finish(id,false);}
-                        private void finish(String id,boolean ok){
+                        private synchronized void finish(String id,boolean ok){
+                            if(id!=null&&id.equals(active)){
+                                final int hz=rate;
+                                final byte[] bytes=reference!=null&&ok?reference.toByteArray():null;
+                                active=null;reference=null;
+                                if(bytes!=null&&!dead&&!workers.isShutdown()){
+                                    try{workers.execute(()->{
+                                        try{
+                                            int[] pitch=Delivery39.contour(Delivery39.mono16(bytes,hz));
+                                            send("reference39",new JSONObject().put("id",id.substring(6,38))
+                                                .put("pitch",new org.json.JSONArray(pitch)));
+                                        }catch(Exception ignored){}
+                                    });}catch(java.util.concurrent.RejectedExecutionException ignored){}
+                                }
+                            }
                             if(id!=null&&id.startsWith("exam-"))send(ok?"paperDone":"paperError",id);
                         }
                     });
@@ -349,6 +383,43 @@ public final class MainActivity extends CadenceHost {
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     private VideoPractice videoPractice;
+    private void analyseShadowZipa(String id){
+        workers.execute(()->{
+            try(VoiceArchive clip=new VoiceArchive(audio(id),master())){
+                long maxBytes=60L*32000L;
+                long avail=Math.max(0L,clip.length()-44L);
+                if(avail<4000L){send("shadowIpa21",new JSONObject().put("id",id).put("issue","Recording too short. Speak for at least one second."));return;}
+                int readLen=(int)Math.min(avail,maxBytes);
+                byte[] samples=new byte[readLen];
+                clip.seek(44);clip.readFully(samples,0,readLen);
+                java.util.List<int[]> clips=new java.util.ArrayList<>();
+                java.util.List<Object[]> units=new java.util.ArrayList<>();
+                ZipaFeatures.Decoded result=ZipaReader.readSentence(getAssets(),samples,clips,units);
+                if(result.ipa.isEmpty()){
+                    send("shadowIpa21",new JSONObject().put("id",id).put("issue","No clear speech sounds detected. Try again in a quiet room."));
+                }else{
+                    send("shadowIpa21",new JSONObject().put("id",id).put("ipa",result.ipa)
+                        .put("clips",new org.json.JSONArray(clips)).put("units",new org.json.JSONArray(units))
+                        .put("truncated",avail>maxBytes||result.truncated));
+                }
+            }catch(Exception|LinkageError e){
+                String msg=e instanceof IOException?e.getMessage():"Offline ZIPA analysis is unavailable on this device.";
+                try{send("shadowIpa21",new JSONObject().put("id",id).put("issue",msg!=null&&!msg.isEmpty()?msg:"Offline ZIPA analysis failed."));}
+                catch(JSONException ignored){}
+            }
+        });
+    }
+    private void delivery39(String id){
+        workers.execute(()->{
+            try(VoiceArchive clip=new VoiceArchive(audio(id),master())){
+                long bytes=clip.length()-44;
+                if(bytes<1280||bytes>180L*32000)throw new IOException();
+                byte[] samples=new byte[(int)bytes];
+                clip.seek(44);clip.readFully(samples,0,samples.length);
+                send("delivery39",new JSONObject().put("id",id).put("pitch",new org.json.JSONArray(Delivery39.contour(samples))));
+            }catch(Exception unavailable){send("noDelivery39",id);}
+        });
+    }
     private void analysePhone(String id,int target){
         workers.execute(()->{
             try(VoiceArchive clip=new VoiceArchive(audio(id),master());InputStream bank=getAssets().open("phonemes.bin")){
@@ -356,7 +427,12 @@ public final class MainActivity extends CadenceHost {
                 byte[] samples=new byte[(int)clip.length()-44];
                 clip.seek(44);clip.readFully(samples,0,samples.length);
                 PhonemeScore.Result result=PhonemeScore.score(samples,bank,target);
-                send("phoneMatch21",new JSONObject().put("id",id).put("target",target).put("issue",result.issue)
+                String ipa="";
+                if(result.issue==null){
+                    try{ipa=ZipaReader.read(getAssets(),samples);}
+                    catch(Exception|LinkageError unavailable){android.util.Log.w("Cadence","ZIPA unavailable: "+unavailable.getClass().getSimpleName());}
+                }
+                send("phoneMatch21",new JSONObject().put("ipa",ipa).put("id",id).put("target",target).put("issue",result.issue)
                     .put("score",result.score).put("votes",result.agreement).put("start",result.start).put("end",result.end));
             }catch(Exception e){send("phoneFailure21",id);}
         });
@@ -503,17 +579,21 @@ public final class MainActivity extends CadenceHost {
             .setNegativeButton("Cancel",null)
             .show();
     }
-    void record(int seconds){
+    void record(int seconds,String captureVad,boolean autoFinish){
         if(take!=null||live!=null||pendingLive!=0){warn("Finish the active session before recording.");return;}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-            wantedSeconds=seconds;askMicrophone(31,"Cadence needs your microphone to record your spoken answers.",()->warn("Microphone access was cancelled."));return;
+            wantedSeconds=seconds;wantedCaptureVad=captureVad;wantedAutoFinish=autoFinish;
+            askMicrophone(31,"Cadence needs your microphone to record your spoken answers.",()->warn("Microphone access was cancelled."));return;
         }
         if(getFilesDir().getUsableSpace()<(long)Math.max(10,Math.min(seconds,1800))*20*Take.BLOCK*2+5_000_000L){
             warn("Not enough free storage to start recording. Free up space and try again.");return;
         }
         silence();
         try{
-            Take t=new Take(audio(UUID.randomUUID().toString().replace("-","")),seconds);
+            boolean shadowing="shadowing".equals(captureVad);
+            boolean focused=shadowing||"pronunciation".equals(captureVad);
+            Take t=new Take(audio(UUID.randomUUID().toString().replace("-","")),seconds,
+                focused?getAssets():null,shadowing,autoFinish);
             CaptionStream stream=wantCaptions&&CaptionStream.supported(this)?
                 new CaptionStream(this,t.file.getName().replace(".wav","")):null;
             if(stream!=null)t.captions=stream::offer;
@@ -554,7 +634,7 @@ public final class MainActivity extends CadenceHost {
             }else if(foreground)startPendingLive();
         }
         if(request==31){
-            if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)record(wantedSeconds);
+            if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)record(wantedSeconds,wantedCaptureVad,wantedAutoFinish);
             else {warn("Microphone access was denied.");micDenied("Allow Microphone permission in Android Settings to record speaking exercises.");}
         }
     }
@@ -771,7 +851,7 @@ public final class MainActivity extends CadenceHost {
                 try{
                     if(position>0)m.seekTo(Math.max(0,Math.min(position,m.getDuration()-1)));
                     m.start();playbackId=id;
-                    try{m.setPlaybackParams(m.getPlaybackParams().setSpeed((float)Math.max(.75,Math.min(1.5,speed))));}
+                    try{m.setPlaybackParams(m.getPlaybackParams().setSpeed((float)Math.max(.5,Math.min(1.5,speed))));}
                     catch(Exception ignored){}
                     send("playing",id);
                 }catch(RuntimeException e){silence();send("playEnd",true);warn("This recording is unavailable.");}
@@ -1345,14 +1425,17 @@ public final class MainActivity extends CadenceHost {
                             if("video21".equals(action))videoPractice.pick(VideoPractice.VIDEO);
                             else videoPractice.open();
                             break;
+                        case "delivery39":delivery39(id);break;
                         case "score21":analysePhone(id,x.getInt("target"));break;
+                        case "shadowZipa":analyseShadowZipa(id);break;
                         case "chooseClip":selectClip();break;
                         case "listenClip":playClip();break;
                         case "forgetClip":selectedClip=null;silence();break;
                         case "stopStream20":if(stream20==x.optInt("id"))stream20=0;break;
                         case "record":
                             if(take!=null||live!=null){warn("Finish the active session before recording.");break;}
-                            stream20=x.optInt("stream20");wantCaptions=x.optBoolean("captions");record(x.getInt("seconds"));break;
+                            stream20=x.optInt("stream20");wantCaptions=x.optBoolean("captions");
+                            record(x.getInt("seconds"),x.optString("captureVad"),x.optBoolean("autoFinish",true));break;
                         case "pause":if(take!=null){take.pause();keepAwake(false);}break;
                         case "resume":if(take!=null&&foreground){take.resume();keepAwake(true);}break;
                         case "stop":
@@ -1387,7 +1470,7 @@ public final class MainActivity extends CadenceHost {
                             case "play":play(id,x.optInt("position"),x.optDouble("speed",1),x.optInt("from21"),x.optInt("to21"));break;
                         case "speed20":
                             if(player!=null&&!id.isEmpty()&&id.equals(playbackId)){
-                                try{player.setPlaybackParams(player.getPlaybackParams().setSpeed((float)Math.max(.75,Math.min(1.5,x.optDouble("speed",1)))));}
+                                try{player.setPlaybackParams(player.getPlaybackParams().setSpeed((float)Math.max(.5,Math.min(1.5,x.optDouble("speed",1)))));}
                                 catch(Exception e){send("message","Speed controls unavailable on this device.");}
                             }
                             break;

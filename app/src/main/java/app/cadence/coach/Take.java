@@ -1,4 +1,6 @@
 package app.cadence.coach;
+import ai.onnxruntime.OrtException;
+import android.content.res.AssetManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -18,7 +20,19 @@ final class Take {
     private Thread worker;
     private final Object micLock=new Object();
     private volatile AudioRecord mic;
-    Take(File f,int seconds){ file=f; limit=Math.max(10,Math.min(seconds,1800))*20; }
+    private final AssetManager vadAssets;
+    private final CaptureQuality quality;
+    private final boolean autoFinish;
+    private volatile int resumeCount;
+    private volatile String vadMode="loading", rejection="";
+    private volatile boolean speechDetected,autoFinished;
+    Take(File f,int seconds){ this(f,seconds,null,false,false); }
+    Take(File f,int seconds,AssetManager assets,boolean shadowing,boolean autoFinish){
+        file=f; limit=Math.max(10,Math.min(seconds,1800))*20;
+        vadAssets=assets;
+        quality=assets==null?null:new CaptureQuality(shadowing);
+        this.autoFinish=autoFinish;
+    }
     static byte[] header(int size){
         ByteBuffer b=ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(0x46464952).putInt(36+size).putInt(0x45564157).putInt(0x20746d66);
@@ -33,7 +47,8 @@ final class Take {
             throw new IOException("Check free space or microphone availability.");
         AudioRecord created=null;
         try{
-            created=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,16000));
+            int buffer=Math.max(min*2,quality==null?16000:RATE*4);
+            created=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,buffer);
             created.startRecording();
             if(created.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING) throw new IOException("Microphone busy.");
             synchronized(micLock){mic=created;}
@@ -42,11 +57,19 @@ final class Take {
         worker.start();
     }
     private void capture(){
+        SileroVad detector=null;
         try(RandomAccessFile out=new RandomAccessFile(file,"rw")){
             out.setLength(0);out.write(header(0));
             short[] samples=new short[BLOCK];byte[] pcm=new byte[BLOCK*2];
-            int silence=0,hang=0; boolean speaking=false;
+            int silence=0,hang=0,activeBlocks=0,resume=0;
+            boolean speaking=false;
             double noise=110;
+            if(quality!=null&&!end){
+                try{
+                    detector=new SileroVad(vadAssets);
+                    vadMode=autoFinish?"auto":"manual";
+                }catch(IOException|OrtException|RuntimeException|LinkageError unavailable){vadMode="manual";}
+            }
             while(!end && frames<limit){
                 if(paused){SystemClock.sleep(35);continue;}
                 AudioRecord active;
@@ -59,8 +82,10 @@ final class Take {
                 if(size<0)throw new IOException();
                 if(size!=BLOCK)continue;
                 double energy=0;
+                int clipped=0;
                 for(int i=0;i<size;i++){
                     short v=samples[i];energy+=(double)v*v;
+                    if(quality!=null&&(v>=32760||v<=-32760))clipped++;
                     pcm[i*2]=(byte)v;pcm[i*2+1]=(byte)(v>>8);
                 }
                 out.write(pcm);frames++;
@@ -68,13 +93,41 @@ final class Take {
                 double rms=Math.sqrt(energy/BLOCK);
                 noise=Math.max(45,Math.min(850,noise*.965+Math.min(rms,noise*1.07)*.035));
                 peak=(int)Math.min(100,Math.sqrt(rms/5500)*100);
-                if(rms>Math.max(180,noise*2.3))hang=3;
+                if(rms>Math.max(180,noise*2.3)){hang=3;activeBlocks++;}
                 if(hang>0){
                     if(speaking&&silence>=40)longGaps++;
                     silence=0;speaking=true;voice++;hang--;
                 } else silence++;
+                if(quality!=null){
+                    quality.observe(rms,size,clipped);
+                    if(detector!=null){
+                        try{
+                            if(resume!=resumeCount){
+                                resume=resumeCount;
+                                detector.reset();
+                                quality.clearTail();
+                            }
+                            detector.accept(samples,quality);
+                            speechDetected=quality.speechDetected();
+                            if(autoFinish&&!end&&!paused&&quality.endpoint()){autoFinished=true;break;}
+                        }catch(OrtException|RuntimeException|LinkageError unavailable){
+                            detector.close();detector=null;vadMode="manual";
+                        }
+                    }
+                }
             }
             out.seek(0);out.write(header(frames*BLOCK*2));
+            if(quality!=null){
+                if(detector!=null){
+                    try{
+                        detector.flush(quality);
+                        speechDetected=quality.speechDetected();
+                    }catch(OrtException|RuntimeException|LinkageError unavailable){
+                        detector.close();detector=null;vadMode="manual";
+                    }
+                }
+                rejection=quality.rejection(detector!=null,activeBlocks);
+            }
         }catch(Exception e){failed=true;}
         finally{
             synchronized(micLock){
@@ -85,6 +138,7 @@ final class Take {
                     mic=null;
                 }
             }
+            if(detector!=null)detector.close();
         }
     }
     synchronized void pause(){
@@ -99,7 +153,7 @@ final class Take {
         if(paused&&!end&&!expired){
             synchronized(micLock){
                 if(mic==null||expired){failed=true;end=true;return;}
-                try{mic.startRecording();paused=false;}catch(Exception e){failed=true;end=true;}
+                try{mic.startRecording();resumeCount++;paused=false;}catch(Exception e){failed=true;end=true;}
             }
         }
     }
@@ -112,8 +166,22 @@ final class Take {
     }
     JSONObject stats(){
         JSONObject v=new JSONObject();
-        try{ v.put("seconds",frames/20.0).put("voice",voice/20.0).put("pauses",longGaps).put("amp",peak)
-            .put("paused",paused).put("done",expired).put("failed",failed).put("id",file.getName().replace(".wav","")); }catch(Exception ignored){}
+        try{
+            v.put("seconds",frames/20.0).put("voice",voice/20.0).put("pauses",longGaps).put("amp",peak)
+                .put("paused",paused).put("done",expired).put("failed",failed).put("id",file.getName().replace(".wav",""));
+            if(quality!=null){
+                v.put("vad",vadMode).put("speechDetected",speechDetected).put("autoFinished",autoFinished);
+                if(!rejection.isEmpty()){
+                    String message;
+                    switch(rejection){
+                        case "clipped": message="The microphone overloaded. Hold it a little farther away and try again.";break;
+                        case "quiet": message="The recording was too quiet. Move closer to the microphone and try again.";break;
+                        default: message="No clear speech was detected. Wait for recording to start, then speak and try again.";
+                    }
+                    v.put("quality",rejection).put("retryMessage",message);
+                }
+            }
+        }catch(Exception ignored){}
         return v;
     }
 }

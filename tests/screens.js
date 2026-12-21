@@ -71,7 +71,7 @@ function snap(){
    if(view!=='lab21'){
     act('choosePhone21','0');
     if(view!=='choose21'){
-     recordFixture();nativeEvent('phoneMatch21',{id:item.id,target:0,score:81,votes:5,start:10,end:540});
+     recordFixture();nativeEvent('phoneMatch21',{id:item.id,target:0,score:81,votes:5,start:10,end:540,ipa:"ʃɪp"});
      if(view==='bundle21'){go('settings');act('withVoices21')}
     }
    }

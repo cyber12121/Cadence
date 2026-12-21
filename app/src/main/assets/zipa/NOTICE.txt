@@ -1,0 +1,6 @@
+ZIPA-CR Small (500k), Jian Zhu et al., https://github.com/lingjzhu/zipa
+Original https://huggingface.co/anyspeech/zipa-small-crctc-500k
+Weight-only int8 conversion by cruizesync, https://huggingface.co/cruizesync/zipa-small-crctc-500k-w8
+MatMul weights quantised, activations remain float. Model and token files redistributed unchanged.
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+ONNX Runtime Android 1.22.0, Microsoft, MIT. See accompanying ORT license and third-party notices.

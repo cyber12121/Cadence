@@ -60,8 +60,8 @@ const Studio=(()=>{
   return line(gameTitles[kind],stat,icon,'studioGame',kind);
  }
  function hub(){
-  sheet('Speaking studio',resume()+drills.adaptive()+section('Live coaching')+list(
-   line('Pronunciation coach','Listen, repeat & tongue twisters with Gemini Live','sound','studioLive','1'))+
+  sheet('Speaking studio',resume()+drills.adaptive()+section('Coaching')+list(
+   line('Pronunciation coach','Offline shadowing, sound pairs & optional Gemini','sound','coach21',''))+
    section('Sound games')+list(
    gameLine('match','Listen and choose the word','ear')+gameLine('odd','Find the different word in a trio','shuffle'))+
    drills.menu()+btn('studioIntro','Meet Pip','link','arrow'));

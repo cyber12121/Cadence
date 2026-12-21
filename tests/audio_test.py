@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile, subprocess, os, shutil, wave
 src=Path(__file__).resolve().parent.parent
+coach=src/'app/src/main/java/app/cadence/coach'
 java_home=os.environ.get('JAVA_HOME')
 if java_home:
     jdk=Path(java_home)/'bin'
@@ -33,6 +34,24 @@ public class AudioRecord {
 'android/media/MediaRecorder.java':'package android.media; public class MediaRecorder {public static class AudioSource{public static int VOICE_RECOGNITION=6;}}',
 'android/media/AudioFormat.java':'package android.media; public class AudioFormat{public static int CHANNEL_IN_MONO=16, ENCODING_PCM_16BIT=2;}',
 'android/os/SystemClock.java':'package android.os; public class SystemClock{public static void sleep(long ms){}}',
+'android/content/res/AssetManager.java':'package android.content.res; public class AssetManager {}',
+'ai/onnxruntime/OrtException.java':'package ai.onnxruntime; public class OrtException extends Exception {}',
+'SileroVad.java':'''
+package app.cadence.coach;
+import ai.onnxruntime.OrtException;
+import android.content.res.AssetManager;
+import java.io.IOException;
+
+// This host fixture exercises the capture loop without the Android ONNX runtime.
+final class SileroVad implements AutoCloseable {
+  SileroVad(AssetManager assets) throws IOException, OrtException {
+    throw new IOException("No Android model assets in host tests");
+  }
+  void accept(short[] pcm, CaptureQuality quality) throws OrtException {throw new AssertionError();}
+  void flush(CaptureQuality quality) throws OrtException {throw new AssertionError();}
+  void reset() {throw new AssertionError();}
+  public void close() {}
+}''',
 'org/json/JSONObject.java':'package org.json; public class JSONObject extends java.util.HashMap<String,Object>{public JSONObject put(String k,Object v){super.put(k,v);return this;}}',
 'Probe.java':'''
 package app.cadence.coach;
@@ -82,7 +101,9 @@ with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     for name,data in spec.items():
         f=d/name;f.parent.mkdir(exist_ok=True,parents=True);f.write_text(data,encoding='utf8')
-    subprocess.run([jdk/('javac'+suffix),'-encoding','UTF-8','-d',d,src/'app/src/main/java/app/cadence/coach/Take.java',src/'app/src/main/java/app/cadence/coach/VoiceTape.java',src/'app/src/main/java/app/cadence/coach/VoiceArchive.java',src/'tests/MediaProbe.java',*[src/('app/src/main/java/app/cadence/coach/'+name+'.java') for name in ['AudioBackup','Archive','ClipCues','PhonemeScore']],*d.rglob('*.java')],check=True)
+    sources=['Take', 'CaptureQuality', 'VoiceTape', 'VoiceArchive', 'AudioBackup', 'Archive', 'ClipCues', 'PhonemeScore']
+    subprocess.run([jdk/('javac'+suffix),'-encoding','UTF-8','-d',d,src/'tests/MediaProbe.java',
+                    *(coach/(name+'.java') for name in sources),*d.rglob('*.java')],check=True)
     subprocess.run([jdk/('java'+suffix),'-cp',d,'app.cadence.coach.Probe',d/'sample.wav'],check=True)
     with wave.open(str(d/'sample.wav'),'rb') as sound:
         assert sound.getnchannels()==1 and sound.getsampwidth()==2 and sound.getframerate()==16000
