@@ -134,13 +134,21 @@ public final class MainActivity extends CadenceHost {
             return true;
         }catch(RuntimeException invalid){return false;}
     }
+    private final java.util.concurrent.atomic.AtomicBoolean practiceRequested = new java.util.concurrent.atomic.AtomicBoolean();
+    private boolean requestPractice(Intent intent){
+        if(intent==null || !PracticeWidget.OPEN.equals(intent.getAction()) ||
+           (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return false;
+        practiceRequested.set(true);
+        return true;
+    }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
+        if(requestPractice(intent)){send("widgetPractice",true);return;}
         if(acceptFeedback(intent))send("sharedFeedback",true);
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        if(state==null)acceptFeedback(getIntent());
+        if(state==null&&!requestPractice(getIntent()))acceptFeedback(getIntent());
         learnerSlot=0;
         learner=LearnerSpace.forSlot(this,0);
         automatic=AutoBackup.get(learner,learnerSlot);
@@ -428,7 +436,7 @@ public final class MainActivity extends CadenceHost {
                 clip.seek(44);clip.readFully(samples,0,samples.length);
                 PhonemeScore.Result result=PhonemeScore.score(samples,bank,target);
                 String ipa="";
-                if(result.issue==null){
+                if(result.hasScore()){
                     try{ipa=ZipaReader.read(getAssets(),samples);}
                     catch(Exception|LinkageError unavailable){android.util.Log.w("Cadence","ZIPA unavailable: "+unavailable.getClass().getSimpleName());}
                 }
@@ -1249,6 +1257,7 @@ public final class MainActivity extends CadenceHost {
     }
 
     public final class Bridge {
+        @JavascriptInterface public boolean takePracticeRequest(){return practiceRequested.getAndSet(false);}
         @JavascriptInterface public boolean eslAvailable31(){return EslInput.available(MainActivity.this);}
         @JavascriptInterface public void feel(String event,boolean sound,boolean touch){
             runOnUiThread(()->cue(event,sound,touch));
@@ -1412,7 +1421,7 @@ public final class MainActivity extends CadenceHost {
                                 break;
                             case "liveMic":case "liveMute":case "livePlay":case "liveInterrupt":
                             if(live==null||live.id!=x.getInt("id")||live.test||!foreground)break;
-                            if("liveMic".equals(action))live.startAudio();
+                            if("liveMic".equals(action)){if(x.optBoolean("waitForTurn"))live.mute(true);live.startAudio();}
                             else if("liveMute".equals(action))live.mute(x.getBoolean("muted"));
                             else if("liveInterrupt".equals(action))live.interrupt();
                             else live.play(x.getString("data"));

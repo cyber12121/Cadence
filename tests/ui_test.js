@@ -169,14 +169,53 @@ for(const [name,expected] of Object.entries(cases)){
     state.log=[0,1,2].map(i=>({id:'day'+i,mode:'live',time:now-i*86400000,note:{observation:'sound'+i},
      ai:{usable:true,corrections:[{kind:'grammar',tag:'Past tense',said:'go'+i,better:'went'+i}],phrases:['word'+i,'two words'+i]}}));
     const views=progressMistakeTabs.map(([key])=>{progressMistakeTab=key;return yesterdayMistakes36(now)});
-    return [...views,grammarMistakeRows36(state.log).join(''),historicalFix36('history:0:day2').better];
-   }finally{state.log=log;state.journal.since=since;progressMistakeTab='grammar'}
+    mistakeDay36=C.dayNo(now)-2;
+    progressMistakeTab='phrases';
+    const past=yesterdayMistakes36(now);
+    act('dayWordDetail36','1:day2');const detail=$('layer').innerHTML;
+    act('dayWordLive36','1:day2');const liveTarget=liveTask.mistake28;
+    act('quizDayWord36','1:day2');
+    const single=dayRound36.questions[0];
+    act('answerDay36',String(single.options.indexOf(single.answer)));const result=$('layer').innerHTML;
+    act('practiceDay36');
+    return [...views,grammarMistakeRows36(state.log).join(''),historicalFix36('history:0:day2').better,
+     past,detail,result,dayRound36.questions.map(q=>q.category+'='+q.answer).join('/'),liveTarget,liveTask.noHistory,call];
+   }finally{state.log=log;state.journal.since=since;progressMistakeTab='grammar';mistakeDay36=null;dayRound36=null}
   })()`,ctx);
   ['went','word','two words','sound'].forEach((label,i)=>{
    assert.ok(sample[i].includes(label+'1'));
    assert.ok(!sample[i].includes(label+'0')&&!sample[i].includes(label+'2'));
   });
   assert.match(sample[4],/went0.*went1.*went2/);assert.equal(sample[5],'went2');
+  assert.match(sample[6],/Practice now/);
+  assert.match(sample[6],/data-a="dayWordDetail36" data-v="1:day2"/);
+  assert.doesNotMatch(sample[6],/two words1|data-a="history"/);
+  assert.match(sample[7],/Phrase.*two words2.*Listen.*Multiple choice/);
+  assert.match(sample[7],/data-a="dayWordLive36" data-v="1:day2"/);
+  assert.match(sample[8],/1 of 1 correct/);
+  assert.doesNotMatch(sample[7]+sample[8],/wordLive33/);
+  assert.equal(sample[9],'Grammar=went2/Vocabulary=word2/Phrases=two words2');
+  assert.equal(sample[10].practiceType,'word');assert.equal(sample[10].better,'two words2');
+  assert.equal(sample[10].tag,'Recall in context');assert.equal(sample[10].recall,true);
+  assert.equal(sample[11],true);assert.equal(sample[12],null);
+ }
+ if(name==='progress'){
+  const run=code=>vm.runInContext(code,ctx);
+  run(`progressTab='history';historyFilter='all';filter=0;
+   state.log=Array.from({length:8},(_,i)=>({...state.log[0],id:'take'+i,mode:'topic',time:new Date(2026,7,i<6?12:11,12).getTime()}));
+   state.journal.reviews=[{key:'take0:grade'},{key:'take7:grade'}]`);
+  assert.equal((run('progress()').match(/data-history-id=/g)||[]).length,6);
+  assert.match(run('progress()'),/Show more/);
+  run("act('moreHistory')");
+  assert.equal((run('progress()').match(/data-history-id=/g)||[]).length,8);
+  run("selectedHistoryIds.add('take0');selectedHistoryIds.add('take1');act('histDelete');act('dismiss');act('histDeleteNow')");
+  assert.equal(run('state.log.length'),8);
+  run("act('histDelete');const originalSave=persist;persist=()=>false;act('histDeleteNow')");
+  assert.equal(run('state.log.length'),8);
+  assert.equal(run('state.journal.reviews.length'),2);
+  run("persist=()=>true;act('histDeleteNow');persist=originalSave");
+  assert.equal(run('state.log.length'),6);
+  assert.equal(run('state.journal.reviews[0].key'),'take7:grade');
  }
  if(name==='returning'){
   assert.match(output,/data-a="allSessions"/);

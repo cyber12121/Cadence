@@ -2,6 +2,8 @@
 let scoring21='',videoAvailable21=false,pronRate21=1,shadowZipaBusy21='';
 const referencePitch39=new WeakMap();
 const pronAlignment21=new WeakMap();
+const compactPron21=new WeakMap();
+const handledShadowRate39=new Set();
 const pronSpeeds21=[.5,.75,1,1.25];
 function speedBar21(){
  return '<div class="tools" role="group" aria-label="Listening speed">'+
@@ -10,7 +12,8 @@ function speedBar21(){
 function pronScore21(r){
  if(target21(r?.phone21)&&Number.isInteger(r?.match21?.score))return r.match21.score;
  const aligned=pronAligned21(r);
- const phones=(aligned?.words||[]).flatMap(w=>w.phones||[]).filter(p=>p.expected);
+ if(!aligned||aligned.status==='uncertain')return null;
+ const phones=aligned.words.flatMap(w=>w.phones).filter(p=>p.expected);
  if(!phones.length)return null;
  const matched=phones.filter(p=>p.kind==='match').length;
  return Math.round(100*matched/phones.length);
@@ -27,11 +30,37 @@ function pronGaugeSvg21(score){
   '<path d="M '+(cx-r)+' '+cy+' A '+r+' '+r+' 0 0 1 '+(cx+r)+' '+cy+'" fill="none" stroke="'+color+'" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+dash+' '+len.toFixed(1)+'"/>'+
   '</svg><strong>'+pct+'%</strong></div>';
 }
-function pronPrevTake21(r){
- if(target21(r?.phone21)){
-  return state.log.find(t=>t.id!==r.id&&!t.flagged&&t.time<r.time&&t.phone21===r.phone21&&Number.isInteger(t.match21?.score))||null;
+function pronTake21(row){
+ if(!compactRows.has(row))return row;
+ if(!compactPron21.has(row)){
+  let take=null;
+  try{
+   const {id,time,mode,phone21,text,match21,zipa21,flagged,pauses,voice,video21,localClip,own,soundKey,twisterIdx21}=read20(row);
+   take={id,time,mode,phone21,text,match21,zipa21,flagged,pauses,voice,video21,localClip,own,soundKey,twisterIdx21};
+  }catch{}
+  if(take)compactPron21.set(row,take);
  }
- return state.log.find(t=>t.id!==r.id&&!t.flagged&&t.time<r.time&&t.mode==='shadow'&&!target21(t.phone21)&&t.text&&t.text===r.text&&pronScore21(t)!=null)||null;
+ return compactPron21.get(row)||row;
+}
+function firstTakeComparison21(r){
+ if(r.flagged||!(r.seconds>0))return '';
+ const pair=target21(r.phone21);
+ if(!pair&&!r.text)return '';
+ let first=null,latest=true;
+ for(const row of state.log){
+  if(row.id===r.id||row.mode!=='shadow'||row.flagged||!(row.seconds>0))continue;
+  if(pair?row.phone21!==r.phone21:target21(row.phone21)||pronTake21(row).text!==r.text)continue;
+  if(row.time>r.time)latest=false;
+  if(row.time<r.time&&(!first||row.time<first.time))first=row;
+ }
+ if(!first)return '';
+ const sample=(t,label)=>{
+  const score=pronScore21(pronTake21(t));
+  return '<div><b>'+label+'</b>'+(score==null?'':'<small>'+score+'% offline match estimate</small>')+
+   (canPlay(t)?playBtn(t,'Play '+label.toLowerCase()):'<small>Audio unavailable</small>')+'</div>';
+ };
+ return more22('firstLatest21','Compare recordings',
+  '<div class="takeCompare21">'+sample(first,'First take')+sample(r,latest?'Latest take':'This take')+'</div>');
 }
 function pronWordMarkup21(aligned,fallbackText,isSingle){
  const words=aligned?.words||[];
@@ -54,11 +83,11 @@ function pronWordMarkup21(aligned,fallbackText,isSingle){
  }).join(' ');
  return '<div class="pronTarget21 sentence">'+html+'</div>';
 }
-function pronDock21(r,{coachAct,coachVal='',retryAct='retryNow',retryVal='',nextAct='',nextVal=''}){
+function pronDock21(r,{coachAct,coachVal='',retryAct='retryNow',retryVal='',nextAct='',nextVal='',nextLabel='Next drill'}){
  const youBtn=canPlay(r)?btn('play',playing===r.id?'Stop':'You','soft',playing===r.id?'stop':'play',r.id):'';
  const speedBtn='<button class="pronSpeedPill21" data-a="cycleRate21" aria-label="Change playback speed">'+pronRate21+'×</button>';
  const micBtn='<button class="pronMicBig21" data-a="'+retryAct+'" data-v="'+esc(retryVal)+'" aria-label="Record again">'+ic('mic',28)+'</button>';
- const nextBtn=nextAct?'<button class="pronNext21" data-a="'+nextAct+'" data-v="'+esc(nextVal)+'" aria-label="Next drill">'+ic('arrow',22)+'</button>':'<span class="pronMicSpacer21" aria-hidden="true"></span>';
+ const nextBtn=nextAct?'<button class="pronNext21" data-a="'+nextAct+'" data-v="'+esc(nextVal)+'" aria-label="'+esc(nextLabel)+'">'+ic('arrow',22)+'</button>':'<span class="pronMicSpacer21" aria-hidden="true"></span>';
  return '<div class="pronDock21">'+
   '<div class="pronDockRow21">'+btn(coachAct,'Coach','soft','sound',coachVal)+youBtn+speedBtn+'</div>'+
   '<div class="pronMicRow21"><span class="pronMicSpacer21" aria-hidden="true"></span>'+micBtn+nextBtn+'</div></div>';
@@ -68,12 +97,6 @@ function pronHero21(r){
  const text=isPair?phonePair21(r.phone21)[r.phone21%2]:(r.text||r.prompt);
  const aligned=pronAligned21(r);
  const score=pronScore21(r);
- const prev=pronPrevTake21(r);
- const prevScore=prev?pronScore21(prev):null;
- const delta=(score!=null&&prevScore!=null)?score-prevScore:null;
- const deltaHtml=delta==null?'':delta>0?'<div class="pronDelta21 up">▲ +'+delta+'% from '+prevScore+'%</div>':
-  delta<0?'<div class="pronDelta21 down">▼ '+delta+'% from '+prevScore+'%</div>':
-  '<div class="pronDelta21">Same as earlier · '+prevScore+'%</div>';
  const coachAct=isPair?'hearPhone21':'reference39';
  const coachVal=isPair?String(r.phone21):'';
  const prompt=isPair?'Listen and say “'+text+'”.':'Listen and repeat the line below.';
@@ -86,9 +109,9 @@ function pronHero21(r){
  }
  let nextAct='nextPron21',nextVal=r.id;
  return '<div class="pronHero21">'+
-  '<div class="pronCoachCard21"><div><small>Offline coach · ZIPA</small><b>'+esc(prompt)+'</b></div>'+
+  '<div class="pronCoachCard21"><div><small>'+(isPair?'Offline acoustic comparison':'Offline coach · ZIPA')+'</small><b>'+esc(prompt)+'</b></div>'+
   '<button class="pronCoachPlay21" data-a="'+coachAct+'" data-v="'+esc(coachVal)+'" aria-label="Play coach voice">'+ic('sound',20)+'</button></div>'+
-  deltaHtml+(score!=null?pronGaugeSvg21(score):'')+
+  (score!=null?pronGaugeSvg21(score):'')+
   pronWordMarkup21(aligned,text,isPair)+likeChip+
   pronDock21(r,{coachAct,coachVal,retryAct:isPair?'choosePhone21':'retryNow',retryVal:isPair?String(r.phone21):'',nextAct,nextVal})+
   '</div>';
@@ -171,6 +194,7 @@ function pronTiming21(words,units){
  }
 }
 function pronAligned21(r){
+ if(!r)return null;
  const isPair=target21(r.phone21),ipa=isPair?r.match21?.ipa:r.zipa21?.ipa;
  const text=isPair?phonePair21(r.phone21)[r.phone21%2]:r.text;
  if(!text||!ipa||!isPair&&r.zipa21?.truncated||typeof alignZipa!=='function')return null;
@@ -285,7 +309,9 @@ const target21=n=>Number.isInteger(n)&&n>=0&&n<pairs21.length*2;
 const phonePair21=n=>pairs21[n>>1];
 const phoneLabel21=n=>phonePair21(n)[n%2]+'  /'+phonePair21(n)[2+n%2]+'/';
 function soundLab21(){
+ const recommended=pronRecommendations21().find(sample=>target21(sample.pair));
  return header('Sound pairs')+'<h1>Hear the difference</h1><p>Choose a sound. Listen to both words, then record one word at a time.</p>'+
+ (recommended?section('Recommended for you')+list(pronRecommendationRow21(recommended,true)):'')+
  [0,7,14].map((start,i)=>section(['Vowels','First sound','Final sound'][i])+list(pairs21.slice(start,[7,14,pairs21.length][i]).map((pair,k)=>{
   const n=2*(start+k);
   const count=state.log.filter(r=>r.phone21===n||r.phone21===n+1).length;
@@ -337,16 +363,16 @@ function finishPhone21(v){
 function soundResult21(r){
  const n=r.phone21,m=r.match21,word=phonePair21(n)[n%2],other=phonePair21(n)[1-n%2];
  const previous=state.log.filter(row=>row.time<r.time&&row.phone21===n&&row.match21?.score!=null&&!row.flagged).slice(0,5);
- const last=previous.find(canPlay);
  const result=!m?'<p>'+(scoring21===r.id?'Comparing the recording…':'Record again for a new comparison.')+'</p>':m.issue?'<p>'+esc(m.issue)+'</p>':
  pronHero21(r)+
  '<article class="coach">'+eyebrow('Acoustic match · '+esc(word))+'<h1>'+m.score+' / 100</h1><p>'+(m.score===50?'No clear match':('Closer to “'+esc(m.score>50?word:other)+'”'))+' · '+m.votes+' of 6 reference comparisons favoured “'+esc(word)+'”.</p></article>'+
- (m.ipa?box('<h2>Pronunciation check</h2>'+pronComparison21(r,m.ipa)):'')+
+ (m.ipa?box('<h2>ZIPA pronunciation check</h2><p>Heard ['+esc(m.ipa)+']</p>'+pronComparison21(r,m.ipa)):
+  '<p>No ZIPA sound estimate for this take. The score compares your audio with reference recordings.</p>')+
  (previous.length?'<small>Earlier matches, newest first · '+previous.map(t=>t.match21.score).join(' · ')+'</small>':'');
  return header('Sound check',btn('done','Done','link'))+'<h1>'+esc(phoneLabel21(n))+'</h1>'+result+
  (canPlay(r)?'<div class="tools playback">'+playBtn(r,'My voice')+
- (m?.score!=null&&playing!==r.id?btn('focus21','Slow /'+esc(phonePair21(n)[2+n%2])+'/','soft','play'):'')+(last?playBtn(last,'Earlier take'):'')+btn('retain',r.keep?'Saved':'Keep audio','soft',r.keep?'tick':'')+'</div>':'')+
- btn('choosePhone21','Try again','btn','mic',n)+more22('pairExtras','More practice and options',
+ (m?.score!=null&&playing!==r.id?btn('focus21','Slow /'+esc(phonePair21(n)[2+n%2])+'/','soft','play'):'')+btn('retain',r.keep?'Saved':'Keep audio','soft',r.keep?'tick':'')+'</div>':'')+
+ btn('choosePhone21','Try again','btn','mic',n)+firstTakeComparison21(r)+more22('pairExtras','More practice and options',
  box('<p>'+esc(phonePair21(n)[4])+'</p><div class="tools playback">'+[n,n^1].map(k=>btn('hearPhone21',esc(phonePair21(k)),'soft','sound',k)).join('')+'</div>')+
  btn('choosePhone21','Try '+esc(other),'btn alt','refresh',n^1)+
  btn('linePair39','Use both words in a sentence','soft','book',n)+
@@ -387,8 +413,16 @@ function discardImport21(){
  if(importData?.voiceSet21)send('discardBundle21');
  importData=null;
 }
+function setPronRate21(rate){
+ pronRate21=rate;
+ if(page==='report'&&item?.mode==='shadow')handledShadowRate39.add(item.id);
+ if(playing)send('speed20',{id:playing,speed:pronRate21});
+ render(false);
+}
 function action21(a,v){
  switch(a){
+ case 'startShadow39':nextShadow39(state.log.find(row=>row.mode==='shadow'&&standardShadow39(pronTake21(row))));break;
+ case 'nextShadow39':if(page==='report'&&item?.mode==='shadow')nextShadow39(item);break;
  case 'shadow39':go('shadow39');break;
  case 'linePair39':if(target21(+v))startLine39(pairLines39[(+v)>>1],phonePair21(+v).slice(0,2).join(' · '));break;
  case 'custom39':sheet('Your own sentence','<label for="line39">Type or paste a short line</label><textarea id="line39" maxlength="240" rows="4"></textarea>',btn('use39','Practise this line','btn')+btn('dismiss','Cancel','link'));break;
@@ -433,9 +467,7 @@ function action21(a,v){
  case 'startTwister21':startTwisterOffline21(+v);break;
  case 'cycleRate21':{
   const i=pronSpeeds21.indexOf(pronRate21);
-  pronRate21=pronSpeeds21[(i+1)%pronSpeeds21.length];
-  if(playing)send('speed20',{id:playing,speed:pronRate21});
-  render(false);
+  setPronRate21(pronSpeeds21[(i+1)%pronSpeeds21.length]);
   break}
  case 'nextPron21':{
   if(!item)break;
@@ -450,7 +482,7 @@ function action21(a,v){
   const cur=pairLines39.indexOf(item.text);
   startLine39(pairLines39[(cur+1)%pairLines39.length],'Shadowing');
   break}
- case 'pronRate21':if(pronSpeeds21.includes(+v)){pronRate21=+v;if(playing)send("speed20",{id:playing,speed:pronRate21});render(false);}break;
+ case 'pronRate21':if(pronSpeeds21.includes(+v))setPronRate21(+v);break;
  case 'shadowZipa21':if(item&&item.id===v&&item.mode==='shadow'&&!target21(item.phone21)&&canPlay(item)){shadowZipaBusy21=item.id;render(false);send('shadowZipa',{id:item.id});}break;
  case 'lab21':clearSound();go('lab21');break;
  case 'choosePhone21':startPhone21(+v);break;
@@ -495,46 +527,95 @@ function practiceBank39(){
    line('Sound match','Choose what you hear','ear','studioGame','match')+
    line('Odd sound out','Find the different word','shuffle','studioGame','odd'));
 }
-function pronHistory21(){
- const takes=state.log.filter(r=>r.mode==='shadow'&&!r.flagged&&(r.zipa21?.ipa||target21(r.phone21)&&r.match21?.score!=null)).slice(0,16);
+function pronCheckedTakes21(){
+ return state.log.filter(r=>r.mode==='shadow'&&!r.flagged&&(r.zipa21?.ipa||target21(r.phone21)&&r.match21?.score!=null))
+  .sort((a,b)=>b.time-a.time).slice(0,16);
+}
+function pronRecommendations21(takes=pronCheckedTakes21()){
  const sounds=new Map();
  for(const row of takes){
-  let r;
-  try{r=target21(row.phone21)?row:read20(row)}catch{continue}
-  const words=pronAligned21(r)?.words||[], byTake=new Map();
-  for(const word of words){
-   for(const phone of word.phones||[]){
-    if(!phone.expected||phone.status!=='practice'&&phone.status!=='match')continue;
-    if(!byTake.has(phone.expected)||phone.status==='practice')byTake.set(phone.expected,{word:word.word,status:phone.status});
-   }
-  }
+  const r=pronTake21(row),byTake=new Map();
   if(target21(r.phone21)){
-   const expected=phonePair21(r.phone21)[2+r.phone21%2];
-   if(!byTake.has(expected)&&r.match21.score!==50){
-    byTake.set(expected,{word:phonePair21(r.phone21)[r.phone21%2],status:r.match21.score<50?'practice':'match'});
+   const n=r.phone21,m=r.match21,pair=phonePair21(n);
+   const sound=typeof zipaPhones==='function'?zipaPhones(pair[2+n%2]).join(''):pair[2+n%2];
+   if(Number.isInteger(m?.votes)){
+    if(m.score<50&&m.votes<=2)byTake.set(sound,{word:pair[n%2],status:'practice',pair:n});
+    if(m.score>50&&m.votes>=4)byTake.set(sound,{word:pair[n%2],status:'match',pair:n});
+   }
+  }else{
+   for(const word of pronAligned21(r)?.words||[]){
+    for(const phone of word.phones){
+     if(!phone.expected||!['practice','match'].includes(phone.status))continue;
+     const {expected,heard,status}=phone;
+     const pair=phone.kind==='substitution'?pairs21.findIndex(candidate=>{
+      const a=zipaPhones(candidate[2]).join(''),b=zipaPhones(candidate[3]).join('');
+      return a===expected&&b===heard||b===expected&&a===heard;
+     }): -1;
+     const previous=byTake.get(expected);
+     if(!previous||status==='practice'&&(previous.status==='match'||pair>=0&&previous.pair<0)){
+      byTake.set(expected,{word:word.word,status,pair:pair<0?-1:2*pair+Number(zipaPhones(pairs21[pair][3]).join('')===expected)});
+     }
+    }
    }
   }
   for(const [sound,evidence] of byTake){
-   if(!sounds.has(sound))sounds.set(sound,{...evidence,count:0});
-   if(evidence.status==='practice')sounds.get(sound).count++;
+   if(!sounds.has(sound))sounds.set(sound,{sound,...evidence,count:0,pairs:new Map()});
+   const sample=sounds.get(sound);
+   if(evidence.status==='practice'){
+    sample.count++;
+    if(target21(evidence.pair))sample.pairs.set(evidence.pair,(sample.pairs.get(evidence.pair)||0)+1);
+   }
   }
  }
- const drills=[...sounds].filter(([,sample])=>sample.status==='practice').sort((a,b)=>b[1].count-a[1].count).slice(0,3);
- const focus=drills.length?section('Sounds to revisit')+list(drills.map(([sound,sample])=>{
-  const pair=pairs21.findIndex(p=>p[2]===sound||p[3]===sound);
-  const n=pair<0?-1:pair*2+(pairs21[pair][2]===sound?0:1);
-  const word=n<0?sample.word:phonePair21(n)[n%2];
-  return line('/'+sound+'/ in '+word,sample.count===1?'Suggested by a recent check':'Suggested by '+sample.count+' recent checks',
-   'sound',n<0?'pronDrillWord21':'pronDrill21',n<0?word:n);
- }).join('')):'';
+ return [...sounds.values()].filter(sample=>sample.status==='practice').map(sample=>({
+  ...sample,pair:[...sample.pairs].sort((a,b)=>b[1]-a[1])[0]?.[0]??-1
+ })).sort((a,b)=>b.count-a.count);
+}
+function pronRecommendationRow21(sample,showPair=false){
+ const n=sample.pair,pair=target21(n)?phonePair21(n):null;
+ const heading=pair&&showPair?pair.slice(0,2).join(' · '):'/'+sample.sound+'/ in '+(pair?pair[n%2]:sample.word);
+ return line(heading,sample.count===1?'Suggested by a recent audio check':sample.count+' recent audio checks',
+  'sound',pair?'pronDrill21':'pronDrillWord21',pair?n:sample.word);
+}
+function pronHistory21(){
+ const takes=pronCheckedTakes21(),drills=pronRecommendations21(takes).slice(0,3);
+ const focus=drills.length?section('Sounds to revisit')+list(drills.map(sample=>pronRecommendationRow21(sample)).join('')):'';
  return focus+(takes.length?more22('pronHistory21','Recent pronunciation checks',list(takes.slice(0,5).map(r=>line(
   target21(r.phone21)?phoneLabel21(r.phone21):r.heading||'Shadowing',fmt(r.time),'clock','history',r.id)).join(''))):'');
+}
+function standardShadow39(r){
+ return r?.mode==='shadow'&&!r.flagged&&!target21(r.phone21)&&!r.video21&&!r.localClip&&!r.own&&
+  !r.soundKey&&!Number.isInteger(r.twisterIdx21)&&!pairLines39.includes(r.text)&&!!r.text;
+}
+function shadowProgress39(r){
+ if(!standardShadow39(r))return {};
+ const aligned=pronAligned21(r),words=aligned?.words||[];
+ const focus=words.find(w=>w.status==='practice');
+ const paused=r.voice>0&&r.pauses>=2;
+ const parts=chunks39(r.text,3);
+ const shorter=(focus||paused)&&parts.length>1
+  ?parts.find(part=>focus&&wordPractice39(part).includes(wordPractice39(focus.word)[0]))||parts[0]:'';
+ const faster=aligned?.status==='match'&&!paused&&!handledShadowRate39.has(r.id)?pronSpeeds21[pronSpeeds21.indexOf(pronRate21)+1]:null;
+ return {shorter,faster};
+}
+function nextShadow39(row){
+ const r=row?pronTake21(row):null;
+ const {shorter,faster}=shadowProgress39(r);
+ if(shorter){
+  startLine39(shorter,'Short phrase');
+  return;
+ }
+ if(faster){
+  pronRate21=faster;
+  handledShadowRate39.add(r.id);
+ }
+ begin('shadow',{excludeLine:r?.text});
 }
 function shadowHub39(){
  const recent=state.log.filter(r=>r.mode==='shadow'&&!target21(r.phone21)&&!r.flagged).slice(0,5);
  return header('Shadowing coach')+'<article class="coach">'+eyebrow('Listen and repeat')+
   '<h1>Follow the rhythm</h1><p>Copy a short line at your level.</p>'+
-  btn('mode','Start shadowing','btn lime','play','shadow')+'</article>'+
+  btn('startShadow39','Start shadowing','btn lime','play')+'</article>'+
   list(line('Use your own sentence','Type or paste a line','book','custom39')+
    line('Shadow a video','Repeat a clip from your phone','play','video21'))+
   more22('shadowFocus','Rhythm exercises',list(
@@ -546,10 +627,10 @@ function startLine39(text,heading){
  if(!text)return;
  begin('shadow',{seconds:30,override:{text,heading,prompt:'Listen, then echo the line. Match the pauses and stress.',hint:[],slot:-1,prep:0}});
 }
-function chunks39(text){
+function chunks39(text,maxWords=5){
  const parts=[];
  for(const word of text.trim().split(/\s+/)){
-  if(!parts.length||/[,.!?;]$/.test(parts[parts.length-1])||parts[parts.length-1].split(' ').length>=5)parts.push(word);
+  if(!parts.length||/[,.!?;]$/.test(parts[parts.length-1])||parts[parts.length-1].split(' ').length>=maxWords)parts.push(word);
   else parts[parts.length-1]+=' '+word;
  }
  return parts;
@@ -594,13 +675,20 @@ function pitch39(r,label="Your pitch"){
   '</svg><small>Median '+middle+' Hz · Gaps mean no reliable pitch. Listen for where your voice rises and falls.</small>';
 }
 function shadowReview39(r){
+ const nextAct=Number.isInteger(r.twisterIdx21)||r.soundKey||pairLines39.includes(r.text)?'nextPron21':'nextShadow39';
+ const {shorter,faster}=shadowProgress39(r);
+ const nextHint=shorter?'Next line uses a shorter phrase.':faster?'Next line starts at '+faster+'×. You can change the speed.':'';
+ return '<div class="pronHero21 shadowStage39">'+
+  '<h2 class="prompt">'+esc(r.text||r.prompt)+'</h2>'+
+  pronDock21(r,{coachAct:'reference39',nextAct,nextVal:r.id,nextLabel:shorter?'Practise a shorter phrase':'Next drill'})+
+  (nextHint?'<small class="shadowNextHint39">'+nextHint+'</small>':'')+
+  (canPlay(r)&&!r.keep?'<div>'+btn('retain','Keep audio','link','tick')+'<small>Unsaved audio is removed when you leave.</small></div>':'')+
+  '</div>'+shadowZipaCard21(r);
+}
+function shadowDetails39(r){
  const earlier=state.log.find(t=>!t.flagged&&t.id!==r.id&&t.time<r.time&&t.mode==='shadow'&&!target21(t.phone21)&&(t.id===r.parent||t.text&&t.text===r.text));
- const audio=canPlay(r);
- return pronHero21(r)+
-  shadowZipaCard21(r)+btn('retryNow','Repeat this line','btn','mic')+
-  (audio&&!r.keep?btn('retain','Keep audio','link','tick')+'<small>Unsaved audio is removed when you leave.</small>':'')+
-  more22('playTools39','Playback and speed',speedBar21()+
-   (earlier&&canPlay(earlier)?playBtn(earlier,'Earlier take'):'')+listen39(r.text||r.prompt)+shadowZipaCard21(r,true))+
+ return firstTakeComparison21(r)+more22('playTools39','Playback and speed',speedBar21()+
+   listen39(r.text||r.prompt)+shadowZipaCard21(r,true))+
   more22('deliveryTools39','Pitch and timing',
   metrics([[clock(r.seconds),'Recorded'],[clock(r.voice),'Speech ≈'],[r.pauses,'Long pauses']])+pitch39(r)+
   (referencePitch39.has(r)?pitch39({pitch39:referencePitch39.get(r)},'Reference pitch'):'<small>Play Reference to see its pitch when your offline voice supports it. Compare the shape at your own pace.</small>')+

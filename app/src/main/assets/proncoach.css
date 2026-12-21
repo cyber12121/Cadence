@@ -106,20 +106,6 @@
   color: var(--ink);
   cursor: pointer;
 }
-.pronDelta21 {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--ink);
-}
-.pronDelta21.up { color: #16a34a; border-color: rgba(22,163,74,.35); }
-.pronDelta21.down { color: #d97706; border-color: rgba(217,119,6,.35); }
 .pronGauge21 {
   position: relative;
   width: 156px;
@@ -270,3 +256,29 @@
 @media (prefers-reduced-motion: reduce) {
   .pronMicBig21, .pronGauge21 svg path { transition: none !important; animation: none !important; }
 }
+
+.shadowStage39 .prompt { margin: 0; overflow-wrap: anywhere; }
+.shadowStage39 > * { min-width: 0; max-width: 100%; }
+.shadowStage39 #time { font-size: inherit; margin: 0; }
+.shadowStage39 #waveform { width: 100%; }
+.shadowControls39 .pronMicRow21 { padding: 0 0 8px; }
+.shadowControls39 small { display: block; margin-top: 4px; }
+.shadowControls39 .link { margin-inline-start: 12px; }
+
+.takeCompare21 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.takeCompare21 > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  flex: 1 1 10rem;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+.shadowNextHint39 { max-inline-size: 32ch; }

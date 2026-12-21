@@ -252,6 +252,10 @@ function observedPhrases(r){
    if(words.size>=32)return [...words];
   }
  }
+ for(const w of state.journal.learning31?.words||[]){
+  if(w.added&&w.added<r.time)match(w.term);
+  if(words.size>=32)return [...words];
+ }
  if(state.journal.days20?.length){
   const older=new Set(log.filter(p=>p.time<r.time).map(p=>p.id));
   for(const d of currentDays20()){
@@ -280,10 +284,23 @@ function usageByPhrase(log){
    if(verdict&&!count.verdict){count.verdict=verdict;count.verdictDay=C.dayNo(r.time)}
    if(verdict==='revise')continue;
    count.seen++;
-   if(!['live','topic','debate','conversation','switch','check','placement','monthly'].includes(r.mode)||r.memoryUsed||rawP(pKey).includes(' '+rawKey+' '))continue;
+   const prompted=rawP(pKey).includes(' '+rawKey+' ');
+   const speaking=!r.incomplete&&(r.mode==='live'?r.seconds>0:r.voice>0);
+   if(speaking&&(prompted||r.mode==='vocab'))count.guided=true;
+   if(!['live','topic','debate','conversation','switch','check','placement','monthly'].includes(r.mode)||r.memoryUsed||prompted)continue;
    const d=C.dayNo(r.time);
    count.first=Math.min(count.first??d,d);count.last=Math.max(count.last??d,d);
    count.days.add(C.dateKey(r.time));count.contexts.add(normP(pKey));
+   if(speaking){
+    count.unaidedRanges??=new Map();
+    const context=normP(pKey);
+    if(context){
+     const range=count.unaidedRanges.get(context)||{first:d,last:d};
+     range.first=Math.min(range.first,d);range.last=Math.max(range.last,d);
+     count.unaidedRanges.set(context,range);
+    }
+    count.unaidedLast=Math.max(count.unaidedLast??d,d);
+   }
   }
  }
  const rawGet=usage.get.bind(usage);

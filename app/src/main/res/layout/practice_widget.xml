@@ -1,0 +1,5 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/open_practice" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/practice_background" android:text="Cadence  /  Practise"
+ android:textSize="15sp" android:textStyle="bold" android:textColor="#FFFFFF"
+ android:gravity="center" android:padding="8dp" android:maxLines="2"/>

@@ -281,7 +281,7 @@ const Progress31=(()=>{
   const counts=dayCounts(known,exercises);
   const choices=(state.journal.learning31?.events||[]).filter(e=>e.kind==='repairquiz').slice(-10);
   const due=choices.length?C.errors(learningState()).filter(e=>!e.strictMastered&&e.due<=today).length:0;
-  const summary=choices.length?box(eyebrow('Correction practice')+'<b>'+choices.filter(e=>e.correct).length+' of '+choices.length+' recent choices correct</b><small>Recognition only · '+due+' corrections due</small>'+(due?btn('today34','Practise now','soft','mic') :'')):'';
+  const summary=choices.length?box(eyebrow('Correction practice')+'<b>'+choices.filter(e=>e.correct).length+' of '+choices.length+' recent choices correct</b><small>Recognition only · '+due+' corrections due</small>'):'';
   return '<div class="progress31">'+period(known,exercises,today,7,true)+radar(filtered)+summary+
    details('Practice reports',period(known,exercises,today,30)+heatmap(counts,today))+
    details('Grammar, words and pronunciation',grammarTree(p)+wordProgress(p)+pronunciation(filtered)+completion(exercises))+

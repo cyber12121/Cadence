@@ -45,6 +45,7 @@ function dailyPlan(p=profile()){
  }
  const daily=journalPlan20(daily10(routine8(personalPlan(plan,p),p),p),p);
  if(typeof Learning31!=='undefined')Learning31.adapt(daily,p);
+ adaptMinutes22(daily,p);
  return daily.map((s,i)=>{
   if(s.done)return s;
   const prior=p.log.find(r=>r.slot===i&&r.level===state.level&&C.dateKey(r.time)===C.dateKey(Date.now()));
@@ -59,6 +60,7 @@ function startStep(index,steps=dailyPlan()){
  if(step.done||step.reviewId)return openSession(step.id||step.reviewId);
  const opts={slot:index,seconds:step.seconds,error:step.error,scene:step.scene};
  if(step.override&&Object.keys(step.override).length)opts.override=step.override;
+ if(step.adapted22)opts.override={...opts.override,adapted22:true};
  begin(step.mode,opts);
 }
 function lessonOrder(plan){
@@ -234,4 +236,147 @@ function automaticCard(){
    '<p>Automatically update one protected file after changes. Choose Google Drive if available or a local location. Your passphrase is protected by Android Keystore on this phone.</p>'+
    btn('autoSetup','Set up automatic backup','btn alt','lock'))+
   '<small>Keep your passphrase safe. Turning this off leaves the saved file in place.</small>','refresh');
+}
+
+// Optional Live outcomes contain no quotes, captions, audio or full turn records.
+function skillKey22(m){
+ if(Number.isInteger(m?.unitId)&&m.unitId>=1&&m.unitId<=murphyCount())return 'unit:'+m.unitId;
+ if(m?.practiceType==='word')return 'word:'+normalPhrase(m.better||'').slice(0,220);
+ if(m?.practiceType==='drill')return 'drill:'+String(m.tag||'').split(' \u00b7 ')[0].slice(0,80);
+ return 'grammar:'+C.skillTag(m?.tag||'').slice(0,80);
+}
+function cleanSkillOutcomes22(rows,since=0){
+ if(!Array.isArray(rows))return [];
+ return rows.slice(-1500).filter(r=>r&&typeof r.key==='string'&&/^(?:word|unit|grammar|drill):[^\r\n]{1,220}$/.test(r.key)&&
+  Number.isFinite(r.time)&&r.time>(Number.isFinite(since)?since:0)&&r.time<=Date.now()+86400000&&
+  [r.independent,r.hinted,r.failed].every(n=>Number.isInteger(n)&&n>=0&&n<=1000)&&r.independent+r.hinted+r.failed>0)
+  .map(({key,time,independent,hinted,failed})=>({key,time,independent,hinted,failed}));
+}
+function saveSkillOutcomes22(m,attempts){
+ const summary={key:skillKey22(m),time:Date.now(),independent:0,hinted:0,failed:0};
+ for(const a of attempts.slice(-1000)){
+  if(typeof a?.correct!=='boolean')continue;
+  if(!a.correct)summary.failed++;
+  else if(a.hinted===false)summary.independent++;
+  else summary.hinted++;
+ }
+ const j=state.journal,old=j.skillOutcomes22||[];
+ if(!cleanSkillOutcomes22([summary],j.since).length)return false;
+ j.skillOutcomes22=[...old.slice(-1499),summary];
+ if(persist())return true;
+ j.skillOutcomes22=old;return false;
+}
+function skillStats22(m,rows=state.journal.skillOutcomes22||[]){
+ const key=typeof m==='string'?m:skillKey22(m);
+ const stats={sessions:0,attempts:0,independent:0,hinted:0,failed:0,last:0,days:0};
+ const days=new Set();
+ for(const r of rows){
+  if(r.key!==key)continue;
+  stats.sessions++;stats.last=Math.max(stats.last,r.time);
+  stats.failed+=r.failed;stats.hinted+=r.hinted;stats.independent+=r.independent;
+  if(r.independent)days.add(C.dayNo(r.time));
+ }
+ stats.days=days.size;stats.attempts=stats.failed+stats.hinted+stats.independent;
+ return stats;
+}
+function skillDifficulty22(m){
+ const key=skillKey22(m),rows=(state.journal.skillOutcomes22||[]).filter(r=>r.key===key).slice(-5);
+ const s=skillStats22(key,rows);
+ if(!s.attempts)return 0;
+ if(s.independent*2<s.attempts)return -1;
+ return s.days>=2&&s.independent>=3&&s.independent/s.attempts>=.8?1:0;
+}
+function unitOutcome22(id,standalone=false){
+ const s=skillStats22({unitId:id});
+ return s.sessions?(standalone?'':' / ')+s.sessions+' Live sessions / '+s.independent+' of '+s.attempts+' independent':'';
+}
+function skillHint22(m){
+ const s=skillStats22(m);
+ return s.attempts?'<small>Live practice estimate: '+s.independent+' of '+s.attempts+' independent, '+s.hinted+' with help, '+s.failed+' to retry.</small>':'';
+}
+function skillTargets22(){
+ const rows=state.journal.skillOutcomes22||[],targets=new Map();
+ for(const r of rows){
+  if(targets.has(r.key))continue;
+  const label=r.key.slice(r.key.indexOf(':')+1);
+  const task=r.key.startsWith('unit:')?{unitId:+label,tag:unitTerms[+label-1]}:
+   r.key.startsWith('word:')?{practiceType:'word',tag:'Use an expression',better:label,recall:true}:
+   r.key.startsWith('drill:')?{practiceType:'drill',tag:label,why:'Ask a new question in a real-life situation.'}:{tag:label};
+  if(!task.tag)continue;
+  const stats=skillStats22(r.key,rows);
+  const pace=skillDifficulty22(task);
+  const due=C.dayNo(stats.last)+(pace<0?1:pace>0?7:3);
+  targets.set(r.key,{key:r.key,task,label:task.better||task.tag,stats,pace,due});
+ }
+ return [...targets.values()].sort((a,b)=>a.pace-b.pace||b.stats.last-a.stats.last);
+}
+function nextLiveTarget22(){
+ const today=C.dayNo(Date.now());
+ const target=skillTargets22().find(t=>t.due<=today);
+ if(!target)return '';
+ return line('Practise with Gemini Live',target.task.practiceType==='word'?'Recall an expression in a new situation':target.label,'mic','skillLive22',target.key);
+}
+function skillPanel22(){
+ const rows=skillTargets22();
+ if(!rows.length)return '';
+ return more22('skillsLive22','Saved Live practice ('+rows.length+')',
+  '<p>Estimated from the turns you chose to save. A correct answer with a hint counts as guided practice.</p>'+
+  list(rows.map(({key,label,stats:s,pace,due})=>line(label,
+   ['Guided','Steady','Stretch'][pace+1]+' / '+s.independent+' of '+s.attempts+' independent / '+s.hinted+' guided / '+s.failed+' missed / '+(due<=C.dayNo(Date.now())?'Due now':'Review '+date20(due)),'mic','skillLive22',key)).join('')));
+}
+function adaptMinutes22(plan,p){
+ const rows=state.journal.skillOutcomes22||[];
+ if(!rows.length)return;
+ const today=C.dayNo(Date.now());
+ const candidates=[];
+ for(let i=0;i<plan.length;i++){
+  const step=plan[i];
+  if(step.done||step.reviewId||!step.seconds||p.log.some(r=>r.slot===i&&C.dayNo(r.time)===today))continue;
+  const m=step.error|| (step.override?.repair?{tag:step.override.repair}:step.override?.unit?{unitId:step.override.unit}:
+   step.mode==='vocab'&&p.due[0]?{practiceType:'word',better:p.due[0].phrase}:
+   {practiceType:'drill',tag:C.modes[step.mode]?.[0]});
+  candidates.push({step,pace:skillDifficulty22(m)});
+ }
+ const weak=candidates.find(x=>x.pace<0),strong=candidates.find(x=>x.pace>0&&x.step.seconds>=180);
+ const take=weak||candidates.find(x=>x.pace===0&&x.step.mode==='conversation');
+ const give=strong||candidates.filter(x=>x.pace===0&&x.step.seconds>=180).sort((a,b)=>b.step.seconds-a.step.seconds)[0];
+ if(!take||!give||take===give||(!weak&&!strong))return;
+ take.step.seconds+=60;give.step.seconds-=60;
+ take.step.adapted22=true;give.step.adapted22=true;
+ take.step.reason=weak?'An extra minute for a target that needed support.':'An extra minute to apply what you know in conversation.';
+}
+function weeklyPractice22(p){
+ const day=C.dayNo(Date.now()),ago=t=>day-C.dayNo(t);
+ const saved=state.journal.skillOutcomes22||[];
+ const recent=saved.filter(r=>ago(r.time)>=0&&ago(r.time)<7);
+ const previous=saved.filter(r=>ago(r.time)>=7&&ago(r.time)<14);
+ const focus=skillTargets22().filter(t=>recent.some(r=>r.key===t.key));
+ const improved=focus.filter(t=>{
+  const a=skillStats22(t.key,previous),b=skillStats22(t.key,recent);
+  return a.attempts>=3&&b.attempts>=3&&b.independent/b.attempts>a.independent/a.attempts;
+ });
+ const corrections=new Map();
+ for(const r of p.log){
+  if(ago(r.time)<0||ago(r.time)>=14||!r.ai?.usable)continue;
+  const seen=new Set();
+  for(const c of activeCorrections(r)){
+   const tag=C.skillTag(c.tag);
+   if(!tag||seen.has(tag))continue;
+   seen.add(tag);
+   const row=corrections.get(tag)||{old:0,now:0,example:c.better};
+   if(ago(r.time)<7)row.now++;else row.old++;
+   corrections.set(tag,row);
+  }
+ }
+ const repeats=[...corrections].filter(([,r])=>r.now>=2||r.old>=2).sort((a,b)=>b[1].now-a[1].now).slice(0,3);
+ const used=typeof vocabularySummary22==='function'?vocabularySummary22(p,day-6).used:0;
+ const first=focus.find(t=>t.pace<=0)||focus[0];
+ if(!focus.length&&!repeats.length&&!used)return '';
+ return section('Your next steps')+
+  (improved.length?dataLine('Higher independent success rate',improved.map(t=>t.label).join(', ')):'')+
+  (repeats.length?'<small>Sessions with corrections, previous week to this week. Fewer mentions alone cannot confirm improvement.</small>'+
+    repeats.map(([tag,r])=>dataLine(tag,r.old+' to '+r.now)+(r.example?'<small>'+esc(r.example)+'</small>':'')).join(''):'')+
+  (used?dataLine('Expressions used independently this week',String(used)):'')+
+  (focus.length?dataLine('Correct with support',String(recent.reduce((n,r)=>n+r.hinted,0)))+
+   line('Next challenge',first.label,'mic','skillLive22',first.key):'');
 }

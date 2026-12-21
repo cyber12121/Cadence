@@ -4,6 +4,8 @@ import java.nio.file.*;
 
 public final class ZipaTest {
     public static void main(String[] args)throws Exception{
+        if(!new PhonemeScore.Result(0,0,120,300).hasScore()
+                ||new PhonemeScore.Result("Too quiet").hasScore())throw new AssertionError("Sound pair ZIPA eligibility");
         String[] tokens=ZipaFeatures.vocabulary(new FileInputStream("app/src/main/assets/zipa/tokens.txt"));
         float[][] example=new float[5][127];
         example[0][4]=example[1][4]=example[3][4]=example[4][5]=1;

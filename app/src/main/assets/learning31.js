@@ -6,6 +6,8 @@ const Learning31=(()=>{
  const labels={match:'Word pairs',odd:'Odd sound out',gap:'Missing words',change:'Sentence changes',stress:'Word stress',listen:'Listening',dictation:'Dictation',picture:'Picture prompts',rapid:'Quick responses',story:'Stories',life:'Real situations',debate:'Debates',link:'Connecting ideas',sound:'Sound practice'};
  const arr=x=>Array.isArray(x)?x:[];
  const str=(x,n)=>typeof x==='string'?x.replace(/\s+/g,' ').trim().slice(0,n):'';
+ const wordKey=s=>C.cleanPhrase(s)||s.toLowerCase();
+ const sameWord31=(a,b)=>wordKey(a)===wordKey(b);
  const validTime=t=>Number.isSafeInteger(t)&&t>0&&t<=Date.now()+86400000;
  const own=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
  const day=()=>C.dayNo(Date.now());
@@ -24,10 +26,13 @@ const Learning31=(()=>{
   return {kind,key,correct,hinted,time,...(Number.isInteger(score)&&score>=0&&score<=5?{score}:{})};
  }
  function clean(v,since=0){
+  const now=Date.now();
   const events=arr(v?.events).slice(-500).map(eventOf).filter(e=>e&&e.time>=since).sort((a,b)=>a.time-b.time);
   const confidence=arr(v?.confidence).slice(-60).filter(x=>validTime(x?.time)&&x.time>=since&&[1,2,3,4,5].includes(x.value)).map(({time,value})=>({time,value}));
   const words=arr(v?.words).slice(0,120).map(w=>({
    term:str(w?.term,70),meaning:str(w?.meaning,160),example:str(w?.example,180),
+   collection:str(w?.collection,40),
+   added:validTime(w?.added)?w.added:now,
    stage:Number.isInteger(w?.stage)&&w.stage>=0&&w.stage<=7?w.stage:0,
    due:Number.isInteger(w?.due)&&w.due>0&&w.due<=day()+91?w.due:day()
   })).filter(w=>w.term&&w.meaning);
@@ -158,7 +163,7 @@ const Learning31=(()=>{
    if(!all.length)return '';
    return dataLine(label,all.filter(e=>e.correct&&!e.hinted).length+' / '+all.length+' · '+['Gentle','Steady','Stretch'][difficulty(kind)+1]);
   }).join('');
-  const wordRows=d.words.map((w,i)=>line(w.term,(w.due<=day()?'Due now':'In '+(w.due-day())+' days')+' · '+w.stage+'/7','book','card31',i)).join('');
+  const wordRows=d.words.map((w,i)=>line(w.term,[w.collection,w.due<=day()?'Due now':'In '+(w.due-day())+' days'].filter(Boolean).join(' · '),'book','card31',i)).join('');
   return section('Memory center')+group(
    line('My profile',[d.name,d.interests,modes[d.mode]].filter(Boolean).join(' · '),'target','profile31')+
    fold('history31','Speaking confidence',history.length?'Last rating · '+history[history.length-1].value+'/5':'Private self-ratings',
@@ -173,7 +178,7 @@ const Learning31=(()=>{
     (p.log.some(unindexed)?btn('index31','Check older sessions','link','refresh')+'<small>Read up to 20 earlier reports on this device for this visit.</small>':'')+
     sounds.slice(0,24).map(w=>line(w.word,w.misses+' suggested retries · '+(w.retry?'Try again':'Clear on the latest check'),'sound','history',w.id)).join(''),'sound')+
    fold('dictionary31','Personal dictionary',d.words.length+' saved · '+d.words.filter(w=>w.due<=day()).length+' due',
-    '<p>Write your own definitions. These self-rated cards stay separate from coach feedback.</p>'+
+    btn('bank22','Browse collections','btn alt','book','personal')+
     (d.words.length<120?btn('word31','Add a word','btn alt','book','new'):'')+wordRows,'book')+
    fold('plan31','Exercise history',d.events.length+' recent attempts · '+due.filter(t=>t.due<=day()).length+' due',
     '<small>Independent correct answers out of scored attempts. Adaptive difficulty uses up to eight recent answers per exercise. Missed or hinted items return tomorrow. Repeated success increases the gap.</small>'+
@@ -249,32 +254,45 @@ const Learning31=(()=>{
    case 'rate31':
     if([1,2,3,4,5].includes(+v))done({confidence:[...d.confidence.filter(x=>C.dayNo(x.time)!==day()).slice(-59),{time:Date.now(),value:+v}]});
     break;
-   case 'saveReview31':{
-    const term=item?.ai?.phrases?.[+v];
+   case 'saveBankWord22':case 'saveReview31':{
+    const entry=a==='saveBankWord22'?profile().deck[+v]:{phrase:item?.ai?.phrases?.[+v],meaning:item?.ai?.phraseDetails?.[+v]?.meaning,example:item?.ai?.examples?.[+v]};
+    const term=entry?.phrase;
     if(!term)break;
-    const existing=d.words.findIndex(x=>x.term.toLowerCase()===term.toLowerCase());
-    if(existing>=0)return action('card31',String(existing));
+    const existing=d.words.findIndex(x=>sameWord31(x.term,term));
+    if(existing>=0)return action('word31',String(existing));
     if(d.words.length>=120){toast('Dictionary full. Remove an entry to save another.');break}
     if(term.length>70){toast('This phrase is too long for a dictionary entry.');break}
     action('word31','new');
     $('term31').value=term;
-    $('meaning31').value=str(item.ai.phraseDetails?.[+v]?.meaning||'',160);
-    $('example31').value=str(item.ai.examples?.[+v]||'',180);
+    $('meaning31').value=str(entry.meaning,160);
+    $('example31').value=str(entry.example,180);
     break;
    }
    case 'word31':
-    if(w||v==='new')sheet('Dictionary entry',field('term31','Word or phrase',w?.term,70)+field('meaning31','Meaning',w?.meaning,160)+field('example31','My example',w?.example,180)+
-     '<small>Editing restarts recall for this card.</small>',btn('saveWord31','Save entry','btn','book',v)+(w?btn('forget31','Delete entry','link negative','',v):''));break;
+    if(w||v==='new'||v==='new:personal')sheet('Dictionary entry',field('term31','Word or phrase',w?.term,70)+field('meaning31','Meaning',w?.meaning,160)+field('example31','My example',w?.example,180)+
+     '<label for="collection31">Collection (optional)</label><input id="collection31" maxlength="40" value="'+esc(w?.collection||'')+'" list="wordCollections31">'+
+     '<datalist id="wordCollections31">'+[...new Set(d.words.map(x=>x.collection).filter(Boolean))].sort().map(name=>'<option value="'+esc(name)+'"></option>').join('')+'</datalist>',
+     btn('saveWord31','Save entry','btn','book',v)+(w?btn('forget31','Delete entry','link negative','',v):''));break;
    case 'saveWord31':{
-    const words=d.words.slice(),entry={term:str($('term31').value,70),meaning:str($('meaning31').value,160),example:str($('example31').value,180),stage:0,due:day()};
+    const words=d.words.slice(),entry={term:str($('term31').value,70),meaning:str($('meaning31').value,160),example:str($('example31').value,180),collection:str($('collection31').value,40),stage:0,due:day(),added:Date.now()};
     if(!entry.term||!entry.meaning){toast('Enter the word and its meaning.');break}
+    const other=words.find((x,i)=>i!==Number(v)&&sameWord31(x.term,entry.term));
+    if(other){toast('This expression is already in your dictionary.');break}
+    entry.collection=words.find(x=>x.collection?.toLowerCase()===entry.collection.toLowerCase())?.collection||entry.collection;
+    if(w&&sameWord31(w.term,entry.term)){
+     entry.added=w.added||entry.added;
+     if(w.meaning===entry.meaning&&w.example===entry.example){entry.stage=w.stage;entry.due=w.due;}
+    }
     if(w)words[+v]=entry;
-    else if(v==='new'&&words.length<120)words.unshift(entry);
+    else if((v==='new'||v==='new:personal')&&words.length<120)words.unshift(entry);
     else break;
-    done({words});break;
+    if(v==='new:personal'){
+     if(save({words})){action22('bank22','personal');toast('Entry saved.');}
+    }else done({words});
+    break;
    }
    case 'card31':
-    if(w)sheet('Recall the meaning','<h2>'+esc(w.term)+'</h2>'+btn('hearEntry31','Hear word','soft','sound',v)+'<details><summary>Show definition</summary><p>'+esc(w.meaning)+'</p><p>'+esc(w.example)+'</p>'+
+    if(w)sheet('Recall the meaning','<h2>'+esc(w.term)+'</h2>'+vocabularyBadge22(wordEvidence22(vocabularyCard22(profile(),+v)))+btn('hearEntry31','Hear word','soft','sound',v)+'<details><summary>Show definition</summary><p>'+esc(w.meaning)+'</p><p>'+esc(w.example)+'</p>'+
      (w.example?btn('hearExample31','Hear example','soft','sound',v):'')+
      (w.due<=day()?btn('remember31','I remembered','btn','tick',v)+btn('retry31','Try tomorrow','btn alt','refresh',v):'<small>Next review in '+(w.due-day())+' days.</small>')+'</details>',btn('wordQuiz33','Quiz me','btn alt','tick','dict:'+v)+btn('wordLive33','Gemini Live','btn','mic','dict:'+v)+btn('word31','Edit entry','link','book',v));
     break;

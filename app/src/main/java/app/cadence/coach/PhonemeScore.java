@@ -14,6 +14,7 @@ final class PhonemeScore {
     static final class Result {
         final String issue;
         final int score,agreement,start,end;
+        boolean hasScore(){return score>=0;}
         Result(String issue){this.issue=issue;score=agreement=start=end=-1;}
         Result(int score,int votes,int start,int end){
             this.score=score;agreement=votes;this.start=start;this.end=end;issue="";

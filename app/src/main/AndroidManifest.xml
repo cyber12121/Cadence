@@ -16,6 +16,10 @@
     <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
    </intent-filter>
   </receiver>
+  <receiver android:name="app.cadence.coach.PracticeWidget" android:label="Cadence practice" android:exported="false">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/practice_widget"/>
+  </receiver>
   <activity android:name="app.cadence.coach.MainActivity" android:launchMode="singleTask" android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|fontScale|density|locale|layoutDirection" android:windowSoftInputMode="adjustResize" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>

@@ -107,7 +107,7 @@ function playback20(r){
  return scrubber+'<div class="tools playback">'+playBtn(r,'Play')+
  (active?btn('seek20','−10 s','soft','','-10000')+btn('seek20','+10 s','soft','','10000'):'')+
  (active?btn('speed20',rate20+'×','soft'):'')+
- (isLive20(r)?'':btn('retry','Try again','soft','refresh'))+
+ (isLive20(r)||canRepeatTopic(r)?'':btn('retry','Try again','soft','refresh'))+
  btn('retain',r.keep?'Audio saved':'Keep audio','soft',r.keep?'tick':'')+'</div>'+
  (!r.keep?'<small>Leaving this review deletes the audio. Your saved transcript stays.</small>':'');
 }
@@ -194,16 +194,17 @@ function accessDay20(){
 function journalScreen20(){
  const days=[...new Set([C.dayNo(Date.now()),...state.log.filter(r=>!isFeedback(r)).map(r=>C.dayNo(r.time))])].sort((a,b)=>b-a);
  if(!days.includes(day20))selectDay20(days[0]);
- const rows=dayRows20(day20),pos=days.indexOf(day20);
+ const rows=dayRows20(day20);
  const ready=rows.filter(r=>!r.flagged&&transcriptReady20(r));
- const nav=(label,idx,arrow)=>days[idx]!=null?'<button aria-label="'+label+'" class="circle" data-a="day20" data-v="'+days[idx]+'">'+ic(arrow)+'</button>':'<span class="stub"></span>';
+
  const takeRow=(r,selectable)=>{
   const enabled=!r.flagged&&transcriptReady20(r);
+  const title=r.mode==='shadow'&&!target21(r.phone21)&&r.text?r.text:title20(r);
   const status=target21(r.phone21)?'Sound check':r.flagged?'Flagged':!enabled?'Add transcript':r.incomplete?'Partial captions':r.ai?'Reviewed':'Transcript ready';
   const at=new Date(r.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  return '<div class="take20">'+(selectable&&enabled?'<label><input type="checkbox" data-select20="'+r.id+'" aria-label="Include '+esc(title20(r))+'" '+(daySelection20.has(r.id)?'checked':'')+'></label>':'<span class="stub">'+ic('mic',19)+'</span>')+
-   '<button class="grow" data-a="view20" data-v="'+r.id+'"><b>'+esc(title20(r))+'</b><small>'+at+' · '+clock(r.seconds)+' · '+status+'</small></button>'+
-   (r.keep&&r.audio?'<button class="circle" aria-label="Play or stop '+esc(title20(r))+'" data-a="play" data-v="'+r.id+'">'+ic(playing===r.id?'stop':'play')+'</button>':btn('view20',ic('right'),'circle','',r.id).replace('<button ','<button aria-label="Open session" '))+'</div>';
+  return '<div class="take20">'+(selectable&&enabled?'<label><input type="checkbox" data-select20="'+r.id+'" aria-label="Include '+esc(title)+'" '+(daySelection20.has(r.id)?'checked':'')+'></label>':'<span class="stub">'+ic('mic',19)+'</span>')+
+   '<button class="grow" data-a="view20" data-v="'+r.id+'"><b>'+esc(title)+'</b><small>'+at+' · '+clock(r.seconds)+(status==='Add transcript'?'':' · '+status)+'</small>'+ic('right',16)+'</button>'+
+   (r.keep&&r.audio?'<button class="circle" aria-label="Play or stop '+esc(title)+'" data-a="play" data-v="'+r.id+'">'+ic(playing===r.id?'stop':'play')+'</button>':'')+'</div>';
  };
  const summary=rows.map(r=>takeRow(r,true)).join('');
  const otherDates=days.filter(d=>d!==day20).slice(0,6).map(d=>[d,dayRows20(d)]).filter(([,takes])=>takes.length).slice(0,5).map(([d,takes])=>{
@@ -212,13 +213,13 @@ function journalScreen20(){
    btn('day20','Open day for review','soft','chart',d),'clock');
  }).join('');
  const report=reportFor20(day20);
- return header('Speaking journal',btn('find20','Find','link'))+'<div class="date20">'+nav('Previous date',pos+1,'back')+
-  '<select id="date20" aria-label="Practice date">'+days.map(d=>'<option value="'+d+'" '+(day20===d?'selected':'')+'>'+date20(d)+'</option>').join('')+'</select>'+nav('Next date',pos-1,'right')+'</div>'+
+ return '<div class="journalScreen20">'+header('Speaking journal',circle('find20','Find sessions','search'))+'<div class="date20">'+
+  '<select id="date20" aria-label="Practice date">'+days.map(d=>'<option value="'+d+'" '+(day20===d?'selected':'')+'>'+date20(d)+'</option>').join('')+'</select></div>'+
   (!rows.length?box('<h2>No speaking sessions today</h2><p>Record an answer or save a Live conversation to begin.</p>'+btn('go','Explore practice','btn','mic','practice')):'')+
-  (rows.length?section(date20(day20)+' · '+rows.length+' session'+(rows.length===1?'':'s'),ready.length?btn('select20',daySelection20.size===ready.length?'Clear all':'Select all','link'):'')+
+  (rows.length?section(rows.length+' session'+(rows.length===1?'':'s'),ready.length?btn('select20',daySelection20.size===ready.length?'Clear all':'Select all','link'):'')+
   '<div class="group sessions20">'+summary+'</div>'+
-  (ready.length?btn('analyse20','Review selected · '+daySelection20.size,'btn','chart')+'<small class="center">'+esc(providerName(state.reportProvider))+' · Preview text before sending</small>':'<p>Open a session to add a transcript.</p>'):'')+
-  (report?showDayReport20(report):'')+(otherDates?section('Other recent dates')+group(otherDates):'');
+  (ready.length?btn('analyse20','Review selected · '+daySelection20.size,'btn','chart')+'<small class="center">'+esc(providerName(state.reportProvider))+' · Preview text before sending</small>':''):'')+
+  (report?showDayReport20(report):'')+(otherDates?section('Recent dates')+group(otherDates):'')+'</div>';
 }
 
 // Full transcripts are hydrated only for the selected date and the consent preview.

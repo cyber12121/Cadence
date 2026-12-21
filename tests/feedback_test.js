@@ -298,12 +298,14 @@ run(`
  assert.ok(!call&&liveTask.noHistory&&!shareCall);
  assert.equal(liveTask.mistake28.better,'call ahead');
  assert.match(mistakeInstructions28({...liveTask,level:'B1'}),/check meaning/);
- const attempt={lesson:liveTask,turns:[{who:'input',text:'I will call ahead tomorrow.'}],send(){}};
+ const attempt=new GeminiLive({lesson:liveTask,command(){}});
+ attempt.send=()=>{};
+ attempt.caption('input',{text:'I will call ahead tomorrow.',finished:true});
  const check34=quote=>GeminiLive.prototype.handleTool.call(attempt,[{name:'check_attempt',id:'one',args:{quote,reason:'Correct expression',fits:true}}]);
- check34('Something I never said');assert.ok(!attempt.attempt34);
- check34('call ahead');assert.equal(attempt.attempt34.fits,true);
+ check34('Something I never said');assert.ok(!attempt.practiceChecks.get(attempt.openTurn.input));
+ check34('call ahead');assert.equal(attempt.practiceChecks.get(attempt.openTurn.input).fits,true);
  mistakeDone28(attempt);assert.match($('layer').innerHTML,/Target met/);
- attempt.turns.push({who:'input',text:'And another try'});
+ attempt.caption('input',{text:'And another try',finished:true});
  mistakeDone28(attempt);assert.doesNotMatch($('layer').innerHTML,/Target met/);
  const sample34='I reduced costs by ten percent.';
  const goals=C.groundQuotes(C.normalise({usable:true,transcript:sample34,strength:'Specific',focus:'Add context',drill:'Explain how',

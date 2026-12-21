@@ -79,3 +79,53 @@ assert.equal(run('calls.some(([method])=>["analyse","liveReview"].includes(metho
 run('state.journal=journal({since:Date.now()})');
 assert.equal(run('state.journal.learning31.words.length+state.journal.learning31.events.length'),0);
 console.log('Tutor memory, privacy, review scheduling, audio evidence and rollback passed.');
+run(`
+ state.journal=journal();state.log=[];
+ act('bank22','personal');act('word31','new:personal');
+ $('term31').value='catch up';$('meaning31').value='Get back to the same point';$('example31').value='I need to catch up on reading.';
+ $('collection31').value='Reading <club>';act('saveWord31','new:personal');
+`);
+assert.match(elements.layer.innerHTML,/Personal collections/);
+assert.match(elements.layer.innerHTML,/Reading &lt;club&gt;/);
+assert.equal(run('validateBackup(saved).journal.learning31.words[0].collection'),'Reading <club>');
+assert.equal(run('vocabularyCard22(profile(),0).evidence22.stage'),'discovered');
+run(`act('wordQuiz33','dict:0');act('wordAnswer33','dict:0:'+wordQuiz33.options.indexOf('catch up'));`);
+assert.equal(run('vocabularyCard22(profile(),0).evidence22.stage'),'recognition');
+assert.equal(run('validateBackup(saved).journal.learning31.events.filter(e=>e.kind==="wordchoice22").length'),1);
+const originalStats22=context.skillStats22;
+context.skillStats22=({practiceType,better})=>({independent:practiceType==='word'&&better==='catch up'?1:0});
+assert.equal(run('wordEvidence22(vocabularyCard22(profile(),0)).stage'),'recall');
+context.skillStats22=()=>({hinted:1});
+assert.equal(run('wordEvidence22(vocabularyCard22(profile(),0)).stage'),'guided');
+if(originalStats22)context.skillStats22=originalStats22;
+else delete context.skillStats22;
+run(`
+ act('wordLive33','dict:0');
+ const vocabLesson31=liveTask.mistake28;
+ const vocabPast31=Date.now()-25*86400000;
+ state.journal.learning31.words[0].added=vocabPast31-1000;
+ const sampleWord31=(id,time,prompt)=>({id:id.repeat(32),time,mode:'topic',voice:10,prompt,
+  ai:{transcript:'I can catch up over the weekend.',usable:true,phrases:[],corrections:[]}});
+ const pastWord31=sampleWord31('1',vocabPast31,'How are your projects going?');
+ const latestWord31=sampleWord31('2',Date.now(),'What are your weekend plans?');
+ for(const r of [pastWord31,latestWord31])r.spoken=observedPhrases(r);
+ const earlierThanCard31=sampleWord31('3',vocabPast31-2000,'Before the card');
+`);
+assert.match(run('vocabLesson31.practice'),/I need to ____ on reading/);
+assert.doesNotMatch(run('vocabLesson31.practice'),/catch up/i);
+assert.equal(run('observedPhrases(earlierThanCard31).length'),0);
+assert.equal(run('pastWord31.spoken[0]'),'catch up');
+assert.equal(run('vocabularyEvidence22({stage:1},null,false).stage'),'recall');
+assert.equal(run(`vocabularyEvidence22({stage:0},usageByPhrase([{...latestWord31,prompt:'Please use catch up.'}]).get('catch up'),false).stage`),'guided');
+assert.equal(run(`vocabularyEvidence22({stage:0},{unaidedLast:30,unaidedRanges:new Map([
+ ['same',{first:5,last:30}],['other',{first:17,last:17}]
+ ])},false).stage`),'spontaneous');
+run('state.log=[latestWord31];invalidateMemoryCache()');
+assert.equal(run('vocabularyCard22(profile(),0).evidence22.stage'),'spontaneous');
+run('state.log=[latestWord31,pastWord31];invalidateMemoryCache()');
+assert.equal(run('vocabularyCard22(profile(),0).evidence22.stage'),'retained');
+assert.equal(run('vocabularySummary22(profile(),C.dayNo(Date.now())-6).used'),1);
+run('latestWord31.flagged=true;invalidateMemoryCache()');
+assert.equal(run('vocabularyCard22(profile(),0).evidence22.stage'),'spontaneous');
+assert.equal(run('vocabularySummary22(profile(),C.dayNo(Date.now())-6).used'),0);
+console.log('Vocabulary collections, backup, masked recall and use evidence passed.');

@@ -284,7 +284,10 @@ function lesson(state,mode,opts={}){
    prompt=f.drill||row[0];heading='Personal practice';
  }else if(mode==='shadow'||mode==='retell'){
    text=count%3===0?s:count%3===1?rotation:stories[Math.max(0,n-1)];
-   if(mode==='shadow')text=text.split('. ').slice(0,2).join('. ').replace(/([^.!?])$/,'$1.');
+   if(mode==='shadow'){
+    const line=story=>story.split('. ').slice(0,2).join('. ').replace(/([^.!?])$/,'$1.');
+    text=[text,s,rotation].map(line).find(value=>value!==opts.excludeLine)||line(s);
+   }
    prompt=mode==='shadow'?'Listen once, then echo the line. Match the pauses and stress.':'Listen to the story. Retell it without reading, then add a different ending.';
    heading=mode==='shadow'?'Rhythm & stress':'Listening';
  }else if(mode==='upgrade'){

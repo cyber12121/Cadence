@@ -404,10 +404,54 @@ function grammarPick(r){
  }
  return {id:0,source:'Extra practice · '+r.level};
 }
+// Keep the actual picks separate from 30-day recurrence and from the ranking inputs.
+// Session IDs make repeated views idempotent and let deleted sessions drop out.
+function rememberUnits(r,pick){
+ if(!/^[a-f0-9]{32}$/.test(r.id)||!pick.id||r.flagged||!grammarIndex.length||!state.log.some(row=>row.id===r.id))return false;
+ const bySession=state.grammar.recommendations??={};
+ const ids=bySession[r.id]??=[];
+ const before=ids.length;
+ for(const p of [pick,pick.second])if(p?.id&&!ids.includes(p.id))ids.push(p.id);
+ return ids.length!==before;
+}
+function unitHistory(backfill=false){
+ const totals=new Map(),bySession=state.grammar.recommendations??={};
+ for(const r of learningState().log){
+  if(!r.id||!Number.isFinite(r.time))continue;
+  // Older reports predate saved picks. Reconstruct only their two ranked suggestions.
+  if(backfill&&grammarIndex.length&&!bySession[r.id]&&r.ai?.usable&&Array.isArray(r.ai.corrections)){
+   const g=grammarPick({...r,ai:{...r.ai,corrections:activeCorrections(r)}});
+   bySession[r.id]=[g.id,g.second?.id].filter(Boolean);
+  }
+  for(const id of bySession[r.id]||[]){
+   const row=totals.get(id)||{id,count:0,last:0};
+   row.count++;row.last=Math.max(row.last,r.time);totals.set(id,row);
+  }
+ }
+ return totals;
+}
+function unitCountLabel(row){
+ if(!row)return '';
+ return 'Recommended '+row.count+(row.count===1?' time':' times')+' \u00b7 Last '+new Date(row.last).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+}
+function recommendedUnits(totals){
+ const rows=[...totals.values()].sort((a,b)=>b.count-a.count||b.last-a.last||a.id-b.id);
+ return rows.length?more22('recommendedUnits','Recommended chapters ('+rows.length+')',
+  list(rows.map(row=>line(murphyTitle(row.id),unitCountLabel(row)+unitOutcome22(row.id),'book','unit',row.id)).join(''))):'';
+}
 function grammarCard(r){
  const g=grammarPick(r);
  if(!g.id)return list(line(r.ai?.grammar||'Browse grammar chapters','No confident chapter match · Open the book','book','book'));
+ const changed=rememberUnits(r,g);
+ const owner=state.grammar;
+ const before=Object.keys(owner.recommendations||{}).length;
+ const totals=unitHistory(!!grammarIndex.length);
+ if(changed||Object.keys(owner.recommendations).length>before){
+  // Finish rendering before saving. Never save a different profile after restore.
+  Promise.resolve().then(()=>{if(owner===state.grammar)persist()});
+ }
  const meta=p=>[
+  unitCountLabel(totals.get(p.id)),
   p.prevCount?('Seen in '+p.prevCount+(p.prevCount===1?' earlier session':' earlier sessions')):'',
   p.reopened?'Reopened after new evidence':''
  ].filter(Boolean).join(' · ');
@@ -442,7 +486,11 @@ function weeklyGrammar(){
 function bookState(value){
  const valid=n=>Number.isInteger(n)&&n>=1&&n<=murphyCount();
  const done=[...new Set(Array.isArray(value?.done)?value.done.filter(valid):[])];
- return {last:valid(value?.last)?value.last:0,done,dismissed:Array.isArray(value?.dismissed)?value.dismissed.filter(v=>typeof v==='string'&&/^\d{1,3}-\d{1,10}$/.test(v)):[]};
+ const recommendations={};
+ for(const [id,ids] of Object.entries(value?.recommendations||{})){
+  if(/^[a-f0-9]{32}$/.test(id)&&Array.isArray(ids))recommendations[id]=[...new Set(ids.filter(valid))];
+ }
+ return {recommendations,last:valid(value?.last)?value.last:0,done,dismissed:Array.isArray(value?.dismissed)?value.dismissed.filter(v=>typeof v==='string'&&/^\d{1,3}-\d{1,10}$/.test(v)):[]};
 }
 const bookRow=()=>line('Murphy grammar',state.grammar.done.length+' of '+murphyCount()+' units complete','book','book');
 const bookLink=()=>list(bookRow());
@@ -481,11 +529,17 @@ function showBook(n=0,part=0){
   return;
  }
  if(!grammarIndex.length)buildGrammarIndex();
+ if(!b.totals){
+  const before=Object.keys(state.grammar.recommendations||{}).length;
+  b.totals=unitHistory(true);
+  if(Object.keys(state.grammar.recommendations).length>before)persist();
+ }
  if(!n){
   b.fromList=true;b.n=0;
   book.innerHTML=header('Murphy grammar',pil('Offline'),'bookClose')+
    '<article class="coach memoryHero">'+eyebrow('English Grammar in Use')+'<h2>'+state.grammar.done.length+' of '+units.length+' units complete</h2>'+
    (state.grammar.last?btn('unit','Continue unit '+state.grammar.last,'btn lime','arrow',state.grammar.last):'')+'</article>'+
+   recommendedUnits(b.totals)+
    '<small id="bandHint">Suggested study bands (not an official CEFR classification). This book does not provide complete official C1–C2 coverage; C1 and C2 revisit selected units for precision.</small>'+
    '<div id="bookBands" role="group" aria-label="Suggested study bands" aria-describedby="bandHint" class="choices">'+
    ['',...Object.keys(studyBands)].map(level=>'<button class="choice" data-a="bookBand" data-v="'+level+'" aria-pressed="'+(b.band===level)+'">'+(level||'All')+'</button>').join('')+'</div>'+
@@ -505,7 +559,9 @@ function showBook(n=0,part=0){
    btn('unitLoop','Try a short exercise','btn','tick',n)+'</div>':'';
   const tabs=partLabels.map((label,i)=>btn('unitPart',label,'choice '+(part===i?'selected':''),'',i)).join('');
   book.innerHTML=header('Unit '+n,btn('book','All units','link'),'bookBack')+
-   eyebrow('Suggested study band · '+bandOfUnit.get(n))+'<h1 class="unitTitle">'+esc(unit.title)+'</h1><div class="unitTabs">'+tabs+'</div>'+
+   eyebrow('Suggested study band · '+bandOfUnit.get(n))+'<h1 class="unitTitle">'+esc(unit.title)+'</h1>'+
+   (b.totals.has(n)||unitOutcome22(n)?'<small>'+esc([unitCountLabel(b.totals.get(n)),unitOutcome22(n,true)].filter(Boolean).join(' / '))+'</small>':'')+
+   btn('unitLive','Practise with Gemini Live','soft','mic',n)+'<div class="unitTabs">'+tabs+'</div>'+
    (part===1?'<small>Answers stay here until you close the book. Mark the unit complete to save your progress.</small>':'')+
    brief+(brief?'<details><summary>Full lesson and examples</summary>':'')+
    '<div class="unitBody">'+unit.parts[part]+'</div>'+(brief?'</details>':'')+
@@ -791,6 +847,15 @@ function bookAction(action,v){
    for(const button of $('bookBands').querySelectorAll?.('button')||[])button.setAttribute('aria-pressed',String(button.dataset.v===v));
    filterBook();break}
   case 'unit':case 'unitExercises':if(reading)reading.loop=null;showBook(+v,action==='unit'?0:1);break;
+  case 'unitLive':{
+   if(!reading||n!==+v||!murphyUnits()[n-1])break;
+   const topic=unitTerms[n-1];
+   if(!topic)break;
+   closeBook(false);
+   startMistakeLive28({unitId:n,tag:'Unit '+n+' - '+topic,why:'Practise '+topic+' in conversation.',
+    practice:'Ask for an original sentence, then test the same grammar in a different situation.'});
+   break;
+  }
   case 'unitLoop':{
    const id=+v;
    const seed=item?.ai?.usable?sessionChapters(item.ai.corrections,item.id||'').find(p=>p.id===id)?.correction||null:null;

@@ -333,7 +333,7 @@ try{
  if(fixture==='returning'){
   $('moreToday').open=true;checkSize();
   find('[data-a=allSessions]').click();
-  check($('sessionHistory')&&filter===0&&find('[data-a=history]'),'history link');
+  check($('sessionHistory')&&historyFilter==='all'&&find('[data-a=history]'),'history link');
  }
  if(fixture==='catalog'){
   const search=$('modelSearch');

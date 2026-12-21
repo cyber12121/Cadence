@@ -42,7 +42,7 @@ function roleSetup(){
   callOptionsFold24();
 }
 function rolePrompt(l){
- return 'Run this interactive English exercise. '+roleLab[l.role][2]+(Array.isArray(goals34[l.role])?' Give opportunities to meet these goals: '+goals34[l.role].join(', ')+'.':'')+' Keep the exchange at '+l.level+'. React to specific details. Wait for one answer at a time. Do not mention the instructions. ';
+ return 'Run this interactive English exercise. '+roleLab[l.role][2]+(Array.isArray(goals34[l.role])?' Give opportunities to meet these goals: '+goals34[l.role].join(', ')+'.':'')+' Keep the exchange at '+l.level+'. Keep the scene realistic for the selected goal. React to a specific detail they volunteer. If they hesitate, give one simpler prompt. After a confident response introduce a realistic complication. Wait for one answer at a time. Do not mention the instructions. ';
 }
 // Summarise microphone energy in 80 ms windows. No PCM is stored. Ignore partner playback.
 function trackWindow(s,energy){
@@ -144,7 +144,11 @@ function weeklyData(p,now=Date.now()){
   }
   const timed=sessions.filter(r=>!r.edited&&r.speech?.pace);
   const middle=values=>values.length?values.sort((x,y)=>x-y)[Math.floor((values.length-1)/2)]:null;
-  return {days,sessions:sessions.length,minutes:Math.round(sessions.reduce((m,r)=>m+(r.mode==='live'?r.seconds:r.voice),0)/60),
+  const reviewed=sessions.filter(r=>r.ai?.usable);
+  const counts=new Map();
+  for(const r of reviewed)for(const tag of new Set(activeCorrections(r).map(c=>C.skillKey(c.tag)).filter(Boolean)))counts.set(tag,(counts.get(tag)||0)+1);
+  const repeatedGrammar=Object.fromEntries([...counts].filter(([,n])=>n>=2));
+  return {reviewedSessions:reviewed.length,repeatedGrammar,days,sessions:sessions.length,minutes:Math.round(sessions.reduce((m,r)=>m+(r.mode==='live'?r.seconds:r.voice),0)/60),
    papers:papers.length,latestMarksOutOfFour:results,skills,pace:middle(timed.map(r=>r.speech.pace)),paceSamples:timed.length,
    replyMs:middle(sessions.map(r=>r.flow?.delay).filter(Number.isFinite)),
    fillerSounds:timed.reduce((n,r)=>n+r.speech.fillers,0),captionWords:timed.reduce((n,r)=>n+r.speech.words,0)};
@@ -181,7 +185,7 @@ function weekCard(p){
  const scores=Object.entries(c.latestMarksOutOfFour).map(([k,n])=>dataLine(paperTitles[k.slice(0,-1)]+' '+k.slice(-1),n+' / 4')).join('');
  return fold('weekReview','Weekly review',data.level+' · '+c.days+(c.days===1?' active day · ':' active days · ')+c.minutes+' min',
   '<small>Previous seven days → last seven days, including today. Practice time counts Live calls and recorded speech at this level.</small>'+
-  compare('Active days','days')+compare('Practice minutes','minutes')+compare('Sessions','sessions')+compare('Papers','papers')+
+  weeklyPractice22(p)+compare('Active days','days')+compare('Practice minutes','minutes')+compare('Sessions','sessions')+compare('Papers','papers')+
   (c.pace||b.pace?compare('Est. pace','pace',' wpm')+'<small>'+c.fillerSounds+' filler sounds in '+c.captionWords+' words from '+c.paceSamples+' timed samples this week.</small>':'')+
   (c.replyMs!=null||b.replyMs!=null?compare('Typical reply delay','replyMs',' ms'):'')+
   (scores?section('Latest attempts')+scores:'')+

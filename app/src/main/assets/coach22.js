@@ -925,12 +925,12 @@ function reportSections32(r,previous,details){
  const plan='<article class="challenge32">'+eyebrow('Speaking challenge')+'<h2>'+esc(prompt)+'</h2>'+
   (task!==prompt?more22('tips32','Full instructions','<p>'+esc(task)+'</p>'):'')+
   btn('drill','Record a new answer','btn','mic')+'</article>'+
-  more22('plan32','More practice',start+practicePlan(r)+nextStep(r))+remainingPanel31(r);
+  more22('plan32','More practice',start+practicePlan(r))+remainingPanel31(r);
  return '<nav class="reportNav32" aria-label="Review sections">'+Object.keys(names).map(k=>{
   const n=k==='mistakes'?count:k==='words'?a.phrases.length:0;
   return '<button data-a="reportView32" data-v="'+k+'" aria-label="'+names[k]+(n?' ('+n+')':'')+'" aria-pressed="'+(k===active)+'">'+names[k]+'</button>';
  }).join('')+'</nav>'+
-  panel('overview',overview)+panel('mistakes',correctionPanel(r,view==='Detailed'?view:'Balanced')+expand(more22('grammar32','Grammar practice',unit+grammarCard(rankedReport)+repeatedLanguage31(r))))+
+  panel('overview',overview+topicActions(r)+nextStep(r))+panel('mistakes',correctionPanel(r,view==='Detailed'?view:'Balanced')+expand(more22('grammar32','Grammar practice',unit+grammarCard(rankedReport)+repeatedLanguage31(r))))+
   (gram?'':panel('words',vocabulary22(r)||box('No expressions were available for this sample.')))+
   panel('practice',plan);
 }
@@ -960,7 +960,7 @@ function report22(r,previous){
    (canPlay(prior)?playBtn(prior,'Play earlier take'):'')):'';
  const saving=live&&(isDraft()||unsavedReport===r);
  const actions=btn('day20','Review this day','link','chart',C.dayNo(r.time))+takeMenu20(r)+
-  (live?repeatConversation31(r):btn('retry','Try again','btn alt','refresh'))+
+  (live?repeatConversation31(r):canRepeatTopic(r)?'':btn('retry','Try again','btn alt','refresh'))+
   flagControl8(r)+btn('remove','Delete this session','link negative');
  if(r.mode==='shadow'&&a?.shadow)return shadowReport22(r,can,facts,compare,source,actions,saving);
  const allowAudio=can&&googleReady&&!r.check&&!r.mock&&(['topic','shadow'].includes(r.mode)||(live&&!gram&&r.esl23?.kind!=='grammar'));
@@ -983,31 +983,102 @@ function report22(r,previous){
   (saving?'':more22('options22','More actions',actions)));
 }
 
+const vocabularyStages22={
+ discovered:['Discovered','Available to practise.'],
+ recognition:['Recognised','You recognised the word, spelling or meaning in a review.'],
+ recall:['Recalled','You reported recalling the expression, or used it in a Live recall prompt without an answer hint.'],
+ guided:['Used with support','You used the expression in prompted speaking with support.'],
+ spontaneous:['Used spontaneously','The expression appeared in an unaided speaking transcript.'],
+ retained:['Retained','The expression appeared in different unaided speaking tasks at least 21 days apart.']
+};
+function vocabularyEvidence22(w,use,recognized){
+ const ranges=[...(use?.unaidedRanges||[])];
+ const earliest=ranges.reduce((best,entry)=>!best||entry[1].first<best[1].first?entry:best,null);
+ const retained=earliest&&ranges.some(([context,{first,last}])=>context!==earliest[0]&&
+  Math.max(last-earliest[1].first,earliest[1].last-first)>=21);
+ const last=use?.unaidedLast??null;
+ if(retained)return {stage:'retained',last};
+ if(last!==null)return {stage:'spontaneous',last};
+ if(use?.guided)return {stage:'guided',last};
+ if(w.stage>0&&!w.personal)return {stage:'recall',last};
+ return {stage:recognized||w.personal&&w.stage>0?'recognition':'discovered',last};
+}
+function strongerVocabulary22(a,b){
+ const stages=Object.keys(vocabularyStages22);
+ if(!a||!b)return a||b;
+ return stages.indexOf(a.stage)>=stages.indexOf(b.stage)?a:b;
+}
+function vocabularyCard22(p,i){
+ const w=p.personalWords22[i];
+ if(!w)return null;
+ const saved=p.deck.find(x=>normalPhrase(x.phrase)===normalPhrase(w.phrase));
+ return {...w,evidence22:strongerVocabulary22(w.evidence22,saved?.evidence22)};
+}
+function wordEvidence22(w){
+ const base=w?.evidence22||{stage:'discovered',last:null};
+ if(!w||base.last!==null||typeof skillStats22!=='function')return base;
+ const stats=skillStats22({practiceType:'word',better:w.phrase});
+ const stage=stats?.independent?'recall':stats?.hinted?'guided':'discovered';
+ return strongerVocabulary22(base,{stage,last:null});
+}
+function vocabularyBadge22(evidence){
+ const [label,description]=vocabularyStages22[evidence.stage];
+ return '<p><b>'+label+'</b> · '+description+'</p>';
+}
+function vocabularySummary22(p=profile(),sinceDay=0){
+ const words=new Map();
+ for(const w of [...p.deck,...(p.personalWords22||[])]){
+  const key=normalPhrase(w.phrase)||w.phrase.toLowerCase();
+  words.set(key,strongerVocabulary22(words.get(key),w.evidence22));
+ }
+ const totals={total:words.size,spontaneous:0,retained:0,used:0};
+ for(const e of words.values()){
+  if(e?.stage==='spontaneous'||e?.stage==='retained')totals[e.stage]++;
+  if(e?.last!=null&&e.last>=sinceDay)totals.used++;
+ }
+ return totals;
+}
+function liveWordRecall22(w){
+ const cue=practiceCue32(w);
+ return startMistakeLive28({practiceType:'word',recall:true,tag:'Recall in context',better:w.phrase,why:w.meaning||'',practice:cue});
+}
 const bankViews22={words:'Words',phrases:'Phrases',due:'Due'};
-let bankView22='words',bankCount22=15,bankQuery22='';
+let bankView22='words',bankCount22=15,bankQuery22='',bankCollection22='';
 function bankRows22(){
- const day=C.dayNo(Date.now()),query=normalPhrase(bankQuery22);
- const rows=profile().deck.map((w,i)=>({w,i})).filter(({w})=>{
-  const type=/\s/.test(w.phrase)?'phrases':'words';
-  if(bankView22==='due'?w.due>day:bankView22!==type)return false;
-  return !query||normalPhrase([w.phrase,w.source,w.example,w.meaning].join(' ')).includes(query);
+ const day=C.dayNo(Date.now()),query=normalPhrase(bankQuery22),p=profile(),personal=bankView22==='personal';
+ const rows=(personal?p.personalWords22:p.deck).map((w,i)=>({w,i})).filter(({w})=>{
+  if(personal){
+   if(bankCollection22&&bankCollection22!=='group:'+(w.collection||''))return false;
+  }else{
+   const type=/\s/.test(w.phrase)?'phrases':'words';
+   if(bankView22==='due'?w.due>day:bankView22!==type)return false;
+  }
+  return !query||normalPhrase([w.phrase,w.source,w.example,w.meaning,w.collection].join(' ')).includes(query);
  });
  const count='<small class="bankCount22" role="status">'+rows.length+(rows.length===1?' result':' results')+'</small>';
  return count+(rows.length?rows.slice(0,bankCount22).map(({w,i})=>{
-  const usage=w.usage==='Recognised'?(w.lapses?'Learning':'New'):w.usage;
+  const evidence=wordEvidence22(personal?vocabularyCard22(p,i):w);
+  const usage=vocabularyStages22[evidence.stage][0];
   const due=w.due<=day?'Due now':w.due===day+1?'Tomorrow':'In '+(w.due-day)+' days';
-  return '<button class="bankRow22" data-a="recall" data-v="'+i+'"><span><b class="bankPair22">'+(w.source&&normalPhrase(w.source)!==normalPhrase(w.phrase)?
+  return '<button class="bankRow22" data-a="'+(personal?'card31':'recall')+'" data-v="'+i+'"><span><b class="bankPair22">'+(w.source&&normalPhrase(w.source)!==normalPhrase(w.phrase)?
    '<span>'+esc(w.source)+'</span><span aria-hidden="true"> → </span>':'')+'<span>'+esc(w.phrase)+'</span></b><small>'+
-   esc(usage)+' · '+due+'</small></span><span class="bankStage22" aria-label="Review stage '+w.stage+' of 7">'+w.stage+'/7</span>'+ic('right',16)+'</button>';
- }).join(''):'<p>No matches. Try another search or filter.</p>')+
+   esc([w.collection,usage,due].filter(Boolean).join(' · '))+'</small></span><span class="bankStage22" aria-label="Review stage '+w.stage+' of 7">'+w.stage+'/7</span>'+ic('right',16)+'</button>';
+ }).join(''):personal&&!p.personalWords22.length?'<p>Add an expression and give it a collection name to group it with other entries.</p>':'<p>No matches. Try another search or filter.</p>')+
  (rows.length>bankCount22?btn('bankMore22','Show more','link'):'');
 }
 function bank22(){
+ const personal=bankView22==='personal';
  const tabs=Object.entries(bankViews22).map(([key,name])=>
   '<button class="soft" data-a="bankTab22" data-v="'+key+'" aria-pressed="'+(key===bankView22)+'">'+name+'</button>').join('');
- sheet('Vocabulary bank','<div class="bankControls22"><input type="search" id="filterWords22" aria-label="Find a word or phrase" placeholder="Find a word or phrase" value="'+esc(bankQuery22)+'" maxlength="80" autocomplete="off">'+
-  '<div class="bankTabs22" role="group" aria-label="Vocabulary filters">'+tabs+'</div>'+
-  '</div><div id="bankRows22">'+bankRows22()+'</div>');
+ const groups=personal?[...new Set(profile().personalWords22.map(w=>w.collection||''))].sort():[];
+ const controls=personal?
+  (groups.length?'<div class="tools"><label for="bankCollection22">Collection</label><select id="bankCollection22"><option value="">All collections</option>'+
+   groups.map(g=>'<option value="'+esc('group:'+g)+'"'+(bankCollection22==='group:'+g?' selected':'')+'>'+esc(g||'Unfiled')+'</option>').join('')+'</select></div>':''):
+  '<div class="bankTabs22" role="group" aria-label="Vocabulary filters">'+tabs+'</div>';
+ sheet(personal?'Personal collections':'Vocabulary bank','<div class="tools">'+
+  (personal?btn('bank22','Vocabulary bank','soft','book')+(profile().personalWords22.length<120?btn('word31','Add a word','soft','','new:personal'):''):btn('bank22','Personal collections','soft','book','personal'))+
+  '</div><div class="bankControls22"><label for="filterWords22">Find a word or phrase</label><input type="search" id="filterWords22" value="'+esc(bankQuery22)+'" maxlength="80" autocomplete="off">'+
+  controls+'</div><div id="bankRows22">'+bankRows22()+'</div>');
 }
 function refreshBank22(){
  bankCount22=15;
@@ -1016,32 +1087,12 @@ function refreshBank22(){
 document.addEventListener('input',e=>{
  if(e.target.id==='filterWords22'&&$('bankRows22')){bankQuery22=e.target.value;refreshBank22()}
 });
-let wordQuiz33=null;
-function practiceWord33(action,key,selected){
- const [source,index]=String(key).split(':');
- const report=source==='report',a=report?item?.ai:null;
- const entry=source==='dict'?state.journal.learning31?.words?.[index]:null;
- const w=entry?{...entry,phrase:entry.term}:report?{...a?.phraseDetails?.[index],phrase:a?.phrases?.[index],example:a?.examples?.[index]}:profile().deck[index];
- if(!w?.phrase)return;
- if(action==='wordLive33')return startMistakeLive28({practiceType:'word',tag:'Use this expression',better:w.phrase,why:w.meaning||''});
- const live=btn('wordLive33','Try with Gemini Live','btn','mic',key);
- if(action==='wordAnswer33'){
-  const quiz=wordQuiz33;
-  if(!quiz||quiz.key!==key||quiz.answered||!Number.isInteger(selected)||!quiz.options[selected])return;
-  quiz.answered=true;
-  const results=quiz.options.map((option,i)=>{
-   const correct=option===w.phrase,chosen=i===selected;
-   const label=[correct?'Correct answer':'',chosen?'Your answer':''].filter(Boolean).join(' · ');
-   return '<li class="choiceResult33'+(correct?' correct':'')+(chosen?' selected':'')+'">'+
-    esc(option)+(label?'<small>'+label+'</small>':'')+'</li>';
-  }).join('');
-  return sheet(quiz.options[selected]===w.phrase?'That’s right':'Compare with the saved example',
-   (quiz.question?'<p class="quote">'+esc(quiz.question)+'</p>':'')+'<ul class="choiceResults33">'+results+'</ul>'+
-   (w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+(w.improved||w.example?'<p>'+esc(w.improved||w.example)+'</p>':''),
-   live+btn('wordQuiz33','Try again','link','refresh',key));
- }
+document.addEventListener('change',e=>{
+ if(e.target.id==='bankCollection22'&&$('bankRows22')){bankCollection22=e.target.value;refreshBank22()}
+});
+function wordQuestion36(w,candidates){
  const cue=practiceCue32(w);
- const alternatives=[...new Set([...(a?.phrases||[]),...(state.journal.learning31?.words||[]).map(x=>x.term),...profile().deck.map(x=>x.phrase)])]
+ const alternatives=[...new Set(candidates)]
   .filter(x=>x&&x.toLowerCase()!==w.phrase.toLowerCase()).slice(0,3);
  const mask=recallMask32(w.phrase);
  const clue=[w.meaning,w.source].find(text=>text&&(!mask||!text.match(mask)));
@@ -1060,7 +1111,43 @@ function practiceWord33(action,key,selected){
   alternatives.splice(0,alternatives.length,typo);
  }
  alternatives.splice(Math.floor(Math.random()*(alternatives.length+1)),0,w.phrase);
- wordQuiz33={key,question,options:alternatives,answered:false};
+ return {title,cue:question,options:alternatives,answer:w.phrase};
+}
+function recordRecognition22(phrase){
+ const term=phraseText(phrase);
+ if(term&&term.length<=80&&!state.journal.learning31?.events?.some(e=>e.kind==='wordchoice22'&&e.key===term&&e.correct)){
+  Learning31.record({kind:'wordchoice22',key:term,correct:true,hinted:false,time:Date.now()});
+ }
+}
+let wordQuiz33=null;
+function practiceWord33(action,key,selected){
+ const [source,index]=String(key).split(':');
+ const report=source==='report',a=report?item?.ai:null;
+ const entry=source==='dict'?state.journal.learning31?.words?.[index]:null;
+ const w=entry?{...entry,phrase:entry.term}:report?{...a?.phraseDetails?.[index],phrase:a?.phrases?.[index],example:a?.examples?.[index]}:profile().deck[index];
+ if(!w?.phrase)return;
+ if(action==='wordLive33')return liveWordRecall22(w);
+ const live=btn('wordLive33','Try with Gemini Live','btn','mic',key);
+ if(action==='wordAnswer33'){
+  const quiz=wordQuiz33;
+  if(!quiz||quiz.key!==key||quiz.answer!==w.phrase||quiz.answered||!Number.isInteger(selected)||!quiz.options[selected])return;
+  quiz.answered=true;
+  const matched=quiz.options[selected]===w.phrase;
+  if(matched)recordRecognition22(w.phrase);
+  const results=quiz.options.map((option,i)=>{
+   const correct=option===w.phrase,chosen=i===selected;
+   const label=[correct?'Correct answer':'',chosen?'Your answer':''].filter(Boolean).join(' · ');
+   return '<li class="choiceResult33'+(correct?' correct':'')+(chosen?' selected':'')+'">'+
+    esc(option)+(label?'<small>'+label+'</small>':'')+'</li>';
+  }).join('');
+  return sheet(matched?'That’s right':'Compare with the saved example',
+   (quiz.question?'<p class="quote">'+esc(quiz.question)+'</p>':'')+'<ul class="choiceResults33">'+results+'</ul>'+
+   (w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+(w.improved||w.example?'<p>'+esc(w.improved||w.example)+'</p>':''),
+   live+btn('wordQuiz33','Try again','link','refresh',key));
+ }
+ const candidates=[...(a?.phrases||[]),...(state.journal.learning31?.words||[]).map(x=>x.term),...profile().deck.map(x=>x.phrase)];
+ const {title,cue:question,options:alternatives}=wordQuestion36(w,candidates);
+ wordQuiz33={key,question,options:alternatives,answer:w.phrase,answered:false};
  sheet(title,(question?'<p class="quote">'+esc(question)+'</p>':'')+
   alternatives.map((option,i)=>btn('wordAnswer33',esc(option),'btn alt','',key+':'+i)).join(''));
 }
@@ -1099,15 +1186,26 @@ function action22(a,v){
    break;
   }
   case 'lessonLive33':
-   if(page==='setup'&&lesson)startMistakeLive28({practiceType:'drill',tag:[C.modes[lesson.mode]?.[0],lesson.heading].filter(Boolean).join(' · '),better:lesson.text,why:lesson.prompt});
+   if(page==='setup'&&lesson){
+    const task={practiceType:'drill',tag:[C.modes[lesson.mode]?.[0],lesson.heading].filter(Boolean).join(' \u00b7 '),better:lesson.text,why:lesson.prompt};
+    if(lesson.mode==='review'&&lesson.repair){
+     task.tag=lesson.repair;delete task.practiceType;
+     task.practice='Ask for an independent example before offering help.';
+    }else if(lesson.unit&&unitTerms[lesson.unit-1]){
+     task.unitId=lesson.unit;task.tag=unitTerms[lesson.unit-1];
+    }else if(lesson.mode==='vocab'&&lesson.text&&lesson.slot>=0&&profile().due.some(w=>w.phrase===lesson.text)){
+     task.practiceType='word';task.recall=true;task.tag='Recall in context';
+    }
+    startMistakeLive28(task);
+   }
    break;
   case 'dismissUnhelpful22':dismissCorrection(+v,'unhelpful');break;
   case 'keepOriginalReview22':pendingReview22=null;hide();toast('Original report kept.');break;
   case 'replaceReportConfirm22':confirmReplaceReport22();break;
   case 'replaceReport22':replaceReport22();break;
   case 'bank22':
-   bankView22=Object.hasOwnProperty.call(bankViews22,v)?v:profile().deck.some(w=>!/\s/.test(w.phrase))?'words':'phrases';
-   bankQuery22='';bankCount22=15;bank22();break;
+   bankView22=v==='personal'||Object.hasOwnProperty.call(bankViews22,v)?v:profile().deck.some(w=>w.due<=C.dayNo(Date.now()))?'due':profile().deck.some(w=>!/\s/.test(w.phrase))?'words':'phrases';
+   bankQuery22='';bankCollection22='';bankCount22=15;bank22();break;
   case 'bankTab22':
    if(!Object.hasOwnProperty.call(bankViews22,v)||!$('bankRows22'))break;
    bankView22=v;

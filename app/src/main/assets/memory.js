@@ -3,7 +3,7 @@
 let shareCall=false,shareReport=false,historySize=5,previousRows=new Map();
 let memoryEpoch=0,profileCache=null,brainCache=null;
 function cloneProfile(r){
- return {...r,deck:[...r.deck],due:[...r.due],recurring:[...r.recurring],mastered:[...r.mastered],dismissedTags:[...r.dismissedTags],dueBrain:[...r.dueBrain],errors:[...r.errors],skillLifecycle:[...r.skillLifecycle],recentTopics:[...r.recentTopics]};
+ return {...r,deck:[...r.deck],personalWords22:[...r.personalWords22],due:[...r.due],recurring:[...r.recurring],mastered:[...r.mastered],dismissedTags:[...r.dismissedTags],dueBrain:[...r.dueBrain],errors:[...r.errors],skillLifecycle:[...r.skillLifecycle],recentTopics:[...r.recentTopics]};
 }
 function invalidateMemoryCache(){
  memoryEpoch++;
@@ -410,6 +410,11 @@ function openSession(id){
  go('report');
 }
 function saveJournal(action='change'){
+ const savedUnits=state.grammar?.recommendations;
+ if(savedUnits&&!state.partialLog){
+  const retained=new Set(state.log.map(r=>r.id));
+  state.grammar.recommendations=Object.fromEntries(Object.entries(savedUnits).filter(([id])=>retained.has(id)));
+ }
  invalidateMemoryCache();
  const prevSnap=state.journal?.memorySnapshot??null;
  if(state.journal){
@@ -419,6 +424,7 @@ function saveJournal(action='change'){
  }
  if(!D.commit){
   const ok=D.save(JSON.stringify(state));
+  if(!ok&&savedUnits)state.grammar.recommendations=savedUnits;
   if(!ok&&state.journal)state.journal.memorySnapshot=prevSnap;
   invalidateMemoryCache();
   return ok;
@@ -434,13 +440,14 @@ function saveJournal(action='change'){
   changes.push([row.id,row.time,data,summary]);
   size+=data.length+summary.length;
   if(size>320000){
-   if(!D.stage(JSON.stringify(changes),!staged)){if(state.journal)state.journal.memorySnapshot=prevSnap;invalidateMemoryCache();return false;}
+   if(!D.stage(JSON.stringify(changes),!staged)){if(savedUnits)state.grammar.recommendations=savedUnits;if(state.journal)state.journal.memorySnapshot=prevSnap;invalidateMemoryCache();return false;}
    staged+=changes.length;
    changes=[];size=0;
   }
  }
  for(const id of previousRows.keys())if(!next.has(id))remove.push(id);
  const ok=D.commit(JSON.stringify({...state,log:[]}),JSON.stringify(changes),JSON.stringify(remove),staged,action);
+ if(!ok&&savedUnits)state.grammar.recommendations=savedUnits;
  if(ok)previousRows=next;
  else if(state.journal)state.journal.memorySnapshot=prevSnap;
  invalidateMemoryCache();
@@ -491,7 +498,7 @@ function journal(v={}){
  const levels=Array.isArray(v?.levels)?v.levels.filter(e=>C.levels.includes(e?.level)&&Number.isFinite(e.time)&&e.time>0&&e.time<=Date.now()+86400000).map(e=>({level:e.level,time:e.time})):[];
  const reviews=Array.isArray(v?.reviews)?v.reviews.filter(e=>/^[a-f0-9]{32}:(?:[0-7]|d[a-f0-9]{1,8})$/.test(e?.key)&&Number.isInteger(e.day)&&e.day>0&&e.day<=C.dayNo(Date.now())+1&&Number.isInteger(e.stage)&&e.stage>=0&&e.stage<=7).map(({key,day,stage,lapses})=>({key,day,stage,lapses:Number.isInteger(lapses)?Math.min(999,Math.max(0,lapses)):0})):[];
  const aim=typeof v?.aim==='string'?v.aim.trim().replace(/\s+/g,' ').slice(0,150):'';
- return {esl31:typeof Esl31==='undefined'?null:Esl31.clean(v?.esl31),learning31:typeof Learning31==='undefined'?{}:Learning31.clean(v?.learning31,Number.isFinite(v?.since)?Math.min(Date.now(),v.since):0),days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
+ return {skillOutcomes22:cleanSkillOutcomes22(v?.skillOutcomes22,v?.since),esl31:typeof Esl31==='undefined'?null:Esl31.clean(v?.esl31),learning31:typeof Learning31==='undefined'?{}:Learning31.clean(v?.learning31,Number.isFinite(v?.since)?Math.min(Date.now(),v.since):0),days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
 }
 function learningState(){
  const since=state.journal.since;
@@ -582,6 +589,7 @@ function profile(exclude='',now=Date.now()){
  const last=log.find(r=>r.ai?.usable)?.ai;
  const sound=voices[0]?.note;
  const used=usageByPhrase(log);
+ const recognized=new Set((j.learning31?.events||[]).filter(e=>e.kind==='wordchoice22'&&e.correct).map(e=>e.key));
  for(const w of deck){
   const use=used.get(normalPhrase(w.phrase));
   w.usage=wordStage(w,use);
@@ -591,7 +599,13 @@ function profile(exclude='',now=Date.now()){
   w.contexts=use?.contexts.size||0;
   w.aging=w.stage>0&&w.due<=today&&(w.lastUse==null||today-w.lastUse>=30);
   if(typeof vocabStage==='function')w.vocabStage=vocabStage(w);
+  if(typeof vocabularyEvidence22==='function')w.evidence22=vocabularyEvidence22(w,use,recognized.has(phraseText(w.phrase)));
  }
+ const personalWords22=(j.learning31?.words||[]).map(({term,...w})=>{
+  const phrase=term;
+  const evidence22=typeof vocabularyEvidence22==='function'?vocabularyEvidence22({phrase,stage:w.stage,personal:true},used.get(normalPhrase(phrase)),recognized.has(phraseText(phrase))):null;
+  return {...w,phrase,evidence22};
+ });
  deck.sort((a,b)=>a.due-b.due||b.lapses-a.lapses||Number(b.aging)-Number(a.aging)||a.key.localeCompare(b.key));
  const due=deck.filter(w=>w.due<=today).sort((x,y)=>x.due-y.due||y.lapses-x.lapses||Number(y.aging)-Number(x.aging));
  const repeated=recurring.filter(([t,v])=>!mastered.has(t)&&today-C.dayNo(v.time)<=60);
@@ -601,7 +615,7 @@ function profile(exclude='',now=Date.now()){
  const gDone=Array.isArray(g.done)?g.done.filter(n=>Number.isInteger(n)&&n>0):[];
  const gTotal=typeof unitTerms!=='undefined'&&Array.isArray(unitTerms)?unitTerms.length:145;
  const grammarStats={doneCount:gDone.length,totalUnits:gTotal,lastUnit:Number.isInteger(g.last)&&g.last>0?g.last:0,dismissedCount:Array.isArray(g.dismissed)?g.dismissed.length:0,completionRate:gTotal?Math.round(gDone.length*100/gTotal):0,recentUnits:gDone.slice(-5)};
- const result={log,deck,due,recurring,streak,best,voices,last,sound,focus,dailyObjective,days:daysCount,mastered:[...mastered],dismissedTags:[...dismissedTags],dueBrain,errors:skills.errors,skillLifecycle:skills.skillLifecycle,recentTopics,grammarStats};
+ const result={log,deck,personalWords22,due,recurring,streak,best,voices,last,sound,focus,dailyObjective,days:daysCount,mastered:[...mastered],dismissedTags:[...dismissedTags],dueBrain,errors:skills.errors,skillLifecycle:skills.skillLifecycle,recentTopics,grammarStats};
  result.brief=typeof conciseMemory==='function'?conciseMemory(result,false):buildBriefSummary(result,false);
  if(skills.brain&&!useSnap&&!exclude)setBrainCache10(log,now,skills.brain);
  profileCache={key:cacheKey,value:result};
@@ -645,7 +659,7 @@ function tutor(){
  const p=profile(),j=state.journal;
  p.route=curriculum(p);
  const history=j.levels.map(e=>esc(e.level)+' · '+fmt(e.time)+' '+new Date(e.time).getFullYear());
- const deck=p.deck.slice(0,phraseCount).map((w,i)=>line(w.phrase,w.usage+(w.contextVerdict==='fits'?' · Context checked':w.contextVerdict==='revise'?' · Revise usage':'')+(w.aging?' · Refresh in context':'')+(w.lapses?' · '+w.lapses+' recall resets':'')+' · '+(w.due<=C.dayNo(Date.now())?'Due now':'Review in '+(w.due-C.dayNo(Date.now()))+' days'),'book','recall',i,pil(w.stage+'/7'))).join('');
+ const deck=p.deck.slice(0,phraseCount).map((w,i)=>line(w.phrase,vocabularyStages22[wordEvidence22(w).stage][0]+(w.contextVerdict==='fits'?' · Context checked':w.contextVerdict==='revise'?' · Revise usage':'')+(w.aging?' · Refresh in context':'')+(w.lapses?' · '+w.lapses+' recall resets':'')+' · '+(w.due<=C.dayNo(Date.now())?'Due now':'Review in '+(w.due-C.dayNo(Date.now()))+' days'),'book','recall',i,pil(w.stage+'/7'))).join('');
  const step=C.levels.indexOf(state.level);
  const milestone=[3,7,14,30,60,100,180,365].find(n=>n>p.days);
  return header('Tutor memory')+
@@ -664,7 +678,7 @@ function tutor(){
  (p.last?.strength?'<p><b>Strength</b> · '+esc(p.last.strength)+'</p>':'')+
  (p.sound?'<p><b>Voice note</b> · '+esc(p.sound.observation)+'</p>':'')+
  (p.voices.length>1?'<details><summary>Earlier pronunciation notes</summary>'+p.voices.slice(1).map(r=>'<p><b>'+fmt(r.time)+'</b> · '+esc(r.note.observation)+'</p>').join('')+'</details>':''),'chart')+
- fold('phrases','Phrase reviews',p.deck.length+' saved · '+p.due.length+' due',(deck?btn('recallTest','Test recall','link','book')+'<small>Recognised means saved. Recalled means you rated a recall successful. Applied means a later transcript contains the phrase. Active means a match in two different unaided speaking tasks on different days. Retained requires a gap of at least three weeks. Mastered requires five recalls and three different contexts over at least a month. Matches cannot verify meaning. Two more checks after 60 and 90 days extend the review cycle to 7/7. Your next review depends on how it went.</small>'+list(deck)+(p.deck.length>phraseCount?btn('morePhrases','Show more phrases','link'):''):box('Useful phrases from saved coaching reports will appear here.')),'book'))+
+ fold('phrases','Phrase reviews',p.deck.length+' saved · '+p.due.length+' due',(deck?btn('recallTest','Test recall','link','book')+'<small>Speaking evidence comes from transcript matches. A match alone cannot confirm meaning or natural usage. The seven review intervals follow your recall ratings.</small>'+list(deck)+(p.deck.length>phraseCount?btn('morePhrases','Show more phrases','link'):''):box('Useful phrases from saved coaching reports will appear here.')),'book'))+
  section('Privacy')+group(sharingOptions()+
  fold('memorySummary','What your tutor remembers','Preview your learning summary','<p class="transcript">'+esc(p.brief)+'</p><small>Stored on this phone. Your history stays with Cadence when you change models.</small>','book')+
  fold('fresh','Reset tutor memory','Start a fresh learning profile',btn('clearMemory','Start a fresh learning profile','link negative'),'refresh'));
@@ -674,11 +688,10 @@ function recall(i){
  const includesAnswer=value=>!!(value&&recallMask32(w.phrase)?.test(value));
  const cue=practiceCue32(w);
  const context=[question32(w.sessionId,w.source),w.topic].find(value=>value&&!includesAnswer(value));
- const usage=includesAnswer(w.usage)?'':w.usage;
- sheet('Recall in context',eyebrow((usage?usage+' · ':'')+w.stage+'/7')+(context?'<small>'+esc(context)+'</small>':'')+
+ sheet('Recall in context',vocabularyBadge22(wordEvidence22(w))+(context?'<small>'+esc(context)+'</small>':'')+
   '<p>Which expression fits this context?</p><div class="quote">'+esc(cue)+'</div>'+btn('wordQuiz33','Multiple choice','btn alt','tick','deck:'+i)+btn('wordLive33','Gemini Live','btn','mic','deck:'+i)+
  '<details><summary>Reveal the phrase</summary><div class="quote">'+esc(w.phrase)+'</div>'+(w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+(w.example?'<p>'+esc(w.example)+'</p>':'')+wordDetail32(w)+btn('hearPhrase','Listen','link','sound',i)+
- (w.due<=C.dayNo(Date.now())?btn('good','I used it independently','btn','tick',i)+btn('again','Review tomorrow','btn alt','refresh',i):'')+'</details>');
+ (w.due<=C.dayNo(Date.now())?btn('good','I used it independently','btn','tick',i)+btn('again','Review tomorrow','btn alt','refresh',i):'')+'</details>',btn('saveBankWord22','Add to collection','link','book',i));
 }
 function gradePhrase(i,grade){
  const w=profile().deck[i],day=C.dayNo(Date.now());

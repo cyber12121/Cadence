@@ -21,7 +21,7 @@ function partnerChoice(){
 }
 const validChoice=(choices,v,fallback='')=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(choices,v)?v:fallback;
 function preferences(v={}){
- return {feedbackView:['Quick','Detailed'].includes(v?.feedbackView)?v.feedbackView:'Balanced',font31:[100,112,125,150].includes(v?.font31)?v.font31:100,sounds:v?.sounds!==false,haptics:v?.haptics!==false,captions20:v?.captions20!==false,liveTape20:v?.liveTape20===true,deviceAccent:v?.deviceAccent===true,theme:validChoice({system:1,light:1,dark:1},v?.theme,'system'),testedGoogle:v?.testedGoogle===true,advanced:v?.advanced===true,callCap:cap8(v?.callCap),reportCap:cap8(v?.reportCap),style:styleKey(v?.style),minutes:[30,45,60].includes(v?.minutes)?v.minutes:15,voice:validChoice(partners,v?.voice),accent:validChoice(accents,v?.accent),
+ return {topicSeconds:[60,180,300,600].includes(v?.topicSeconds)?v.topicSeconds:600,topicPrep:v?.topicPrep===true,feedbackView:['Quick','Detailed'].includes(v?.feedbackView)?v.feedbackView:'Balanced',font31:[100,112,125,150].includes(v?.font31)?v.font31:100,sounds:v?.sounds!==false,haptics:v?.haptics!==false,captions20:v?.captions20!==false,liveTape20:v?.liveTape20===true,deviceAccent:v?.deviceAccent===true,theme:validChoice({system:1,light:1,dark:1},v?.theme,'system'),testedGoogle:v?.testedGoogle===true,advanced:v?.advanced===true,callCap:cap8(v?.callCap),reportCap:cap8(v?.reportCap),style:styleKey(v?.style),minutes:[30,45,60].includes(v?.minutes)?v.minutes:15,voice:validChoice(partners,v?.voice),accent:validChoice(accents,v?.accent),
   tempo:validChoice(tempos,v?.tempo,'auto'),pause:validChoice(pauses,v?.pause,'auto'),
   reader:typeof v?.reader==='string'?v.reader.slice(0,180):'',rate:[.8,.93,1,1.1].includes(v?.rate)?v.rate:.93};
 }

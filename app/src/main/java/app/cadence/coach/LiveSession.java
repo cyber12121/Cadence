@@ -246,6 +246,9 @@ final class LiveSession {
             }catch(RuntimeException ignored){} // Optional on Android hardware.
             byte[] block=new byte[IN*2/25]; // 40 ms mono PCM16, little-endian on Android
             boolean ready=false;
+            // Manual turn mode connects the speaker first. Capture starts only on Speak.
+            synchronized(this){if(muted&&!closed)ready=true;}
+            if(ready)emit("ready",true);
             while(!closed){
                 int generation;
                 synchronized(this){
