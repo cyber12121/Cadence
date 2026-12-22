@@ -1,0 +1,71 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\PROGRA~1\\PYTHON~1\\python.exe \"C:\\Users\\panda\\.codex\\hooks\\windows-launcher.py\" --baked-root \"C:\\Users\\panda\\.codex\" -- \"hooks/sessionstart_runner.py\" \"token-optimizer/scripts/windows-launcher\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\PROGRA~1\\PYTHON~1\\python.exe \"C:\\Users\\panda\\.codex\\hooks\\windows-launcher.py\" --baked-root \"C:\\Users\\panda\\.codex\" -- \"hooks/userpromptsubmit_runner.py\" \"token-optimizer/scripts/windows-launcher\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\PROGRA~1\\PYTHON~1\\python.exe \"C:\\Users\\panda\\.codex\\hooks\\windows-launcher.py\" --baked-root \"C:\\Users\\panda\\.codex\" --env \"TOKEN_OPTIMIZER_NO_UPDATED_TOOL_OUTPUT=1\" --env \"TOKEN_OPTIMIZER_HOOK_SILENT=1\" -- \"hooks/posttooluse_runner.py\" \"token-optimizer/scripts/windows-launcher\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\PROGRA~1\\PYTHON~1\\python.exe \"C:\\Users\\panda\\.codex\\hooks\\windows-launcher.py\" --baked-root \"C:\\Users\\panda\\.codex\" --env \"TOKEN_OPTIMIZER_HOOK_SILENT=1\" -- \"hooks/stop_runner.py\" \"token-optimizer/scripts/windows-launcher\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\PROGRA~1\\PYTHON~1\\python.exe \"C:\\Users\\panda\\.codex\\hooks\\windows-launcher.py\" --baked-root \"C:\\Users\\panda\\.codex\" -- \"skills/token-optimizer/scripts/codex_hook_bridge.py\" \"subagent-start\" \"token-optimizer/scripts/windows-launcher\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\PROGRA~1\\PYTHON~1\\python.exe \"C:\\Users\\panda\\.codex\\hooks\\windows-launcher.py\" --baked-root \"C:\\Users\\panda\\.codex\" --env \"TOKEN_OPTIMIZER_HOOK_SILENT=1\" -- \"skills/token-optimizer/scripts/codex_hook_bridge.py\" \"subagent-stop\" \"token-optimizer/scripts/windows-launcher\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editorial: Practice — Field Journal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'paper': '#FAF7F2',
+            'paper-card': '#FFFFFF',
+            'paper-muted': '#F2ECE1',
+            'ink': '#1A1917',
+            'ink-muted': '#645E55',
+            'forest': '#1B4332',
+            'forest-soft': '#E7F0EB',
+            'terracotta': '#B45309',
+            'rule': '#E2DDD3',
+          },
+          fontFamily: {
+            'serif': ['"Newsreader"', 'Georgia', 'serif'],
+            'sans': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-paper text-ink font-sans antialiased">
+  <div class="max-w-[390px] mx-auto min-h-screen flex flex-col bg-paper pb-24">
+
+    <!-- Editorial Masthead -->
+    <header class="px-5 pt-5 pb-3 border-b border-rule">
+      <span class="font-mono text-[11px] uppercase tracking-wider text-ink-muted">Field Journal</span>
+      <h1 class="font-serif text-[30px] leading-[36px] font-semibold text-ink tracking-tight">Practice</h1>
+    </header>
+
+    <main class="flex-1 px-5 pt-4 flex flex-col gap-5">
+
+      <!-- Search Bar -->
+      <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-md bg-paper-card border border-rule focus-within:border-forest transition-colors">
+        <span class="material-symbols-outlined text-ink-muted text-[20px] shrink-0" aria-hidden="true">search</span>
+        <input
+          id="practice-search-input"
+          type="search"
+          placeholder="Find an activity or setting"
+          aria-label="Find an activity or setting"
+          class="w-full bg-transparent border-0 p-0 text-sm text-ink placeholder:text-ink-muted focus:ring-0"
+        >
+      </div>
+
+      <!-- Featured 2-Column Action Cards -->
+      <section class="grid grid-cols-2 gap-3" aria-label="Featured practice modes">
+        <a href="../practice/Practice.html" class="rounded-lg bg-forest text-white p-4 flex flex-col justify-between gap-4 hover:opacity-95 transition-opacity">
+          <div class="flex items-center justify-between">
+            <span class="w-9 h-9 rounded-md bg-white/15 inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">graphic_eq</span>
+            </span>
+            <span class="material-symbols-outlined text-[18px] text-white/80" aria-hidden="true">arrow_forward</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="font-serif text-[18px] leading-[22px] font-semibold">Live speaking</span>
+            <span class="text-xs text-white/80">Talk with Gemini</span>
+          </div>
+        </a>
+
+        <a href="../session-report-summary/SessionReportSummary.html" class="rounded-lg bg-forest-soft text-forest border border-rule p-4 flex flex-col justify-between gap-4 hover:border-forest transition-colors">
+          <div class="flex items-center justify-between">
+            <span class="w-9 h-9 rounded-md bg-paper-card border border-rule inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shuffle</span>
+            </span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="font-serif text-[18px] leading-[22px] font-semibold">Surprise me</span>
+            <span class="text-xs text-forest/80">Random or custom topic</span>
+          </div>
+        </a>
+      </section>
+
+      <!-- Quick-Launch Rectangular Chips -->
+      <section class="flex flex-wrap gap-2" aria-label="Quick drills">
+        <a href="../practice/Practice.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-forest-soft border border-rule text-forest text-sm font-semibold hover:border-forest transition-colors">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mic</span>
+          <span>Pronunciation</span>
+        </a>
+        <a href="../practice/Practice.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-forest-soft border border-rule text-forest text-sm font-semibold hover:border-forest transition-colors">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">graphic_eq</span>
+          <span>Shadowing</span>
+        </a>
+        <a href="../session-report-words/SessionReportWords.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-forest-soft border border-rule text-forest text-sm font-semibold hover:border-forest transition-colors">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+          <span>Review due word</span>
+        </a>
+      </section>
+
+      <!-- Practice by Skill -->
+      <section class="flex flex-col gap-2.5" aria-label="Practice by skill">
+        <h2 class="font-serif text-[20px] leading-[26px] font-semibold text-ink">Practice by skill</h2>
+
+        <div class="rounded-lg bg-paper-card border border-rule divide-y divide-rule">
+          <a href="../practice/Practice.html" class="skill-row p-3.5 flex items-center gap-3.5 hover:bg-paper-muted/50 transition-colors">
+            <span class="w-10 h-10 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
+            </span>
+            <div class="flex flex-col min-w-0 flex-1">
+              <span class="font-serif text-[16px] font-semibold text-ink">Speaking</span>
+              <span class="text-xs text-ink-muted">Conversation, role-play and solo drills</span>
+            </div>
+            <span class="material-symbols-outlined text-ink-muted text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="../practice/Practice.html" class="skill-row p-3.5 flex items-center gap-3.5 hover:bg-paper-muted/50 transition-colors">
+            <span class="w-10 h-10 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">graphic_eq</span>
+            </span>
+            <div class="flex flex-col min-w-0 flex-1">
+              <span class="font-serif text-[16px] font-semibold text-ink">Listening</span>
+              <span class="text-xs text-ink-muted">Listening clips, shadowing and sounds</span>
+            </div>
+            <span class="material-symbols-outlined text-ink-muted text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="../concept-editorial-notebook/ConceptEditorialNotebook.html" class="skill-row p-3.5 flex items-center gap-3.5 hover:bg-paper-muted/50 transition-colors">
+            <span class="w-10 h-10 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_book</span>
+            </span>
+            <div class="flex flex-col min-w-0 flex-1">
+              <span class="font-serif text-[16px] font-semibold text-ink">Grammar</span>
+              <span class="text-xs text-ink-muted">Grammar lessons and mistake repair</span>
+            </div>
+            <span class="material-symbols-outlined text-ink-muted text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="../session-report-words/SessionReportWords.html" class="skill-row p-3.5 flex items-center gap-3.5 hover:bg-paper-muted/50 transition-colors">
+            <span class="w-10 h-10 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">forum</span>
+            </span>
+            <div class="flex flex-col min-w-0 flex-1">
+              <span class="font-serif text-[16px] font-semibold text-ink">Vocabulary</span>
+              <span class="text-xs text-ink-muted">Saved words, recall and upgrades</span>
+            </div>
+            <span class="material-symbols-outlined text-ink-muted text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+
+        <!-- Assessments & Custom Practice -->
+        <a href="../practice/Practice.html" class="skill-row rounded-lg bg-paper-card border border-rule p-3.5 flex items-center gap-3.5 hover:border-forest transition-colors">
+          <span class="w-10 h-10 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">track_changes</span>
+          </span>
+          <span class="font-serif text-[16px] font-semibold text-ink flex-1">Assessments &amp; custom practice</span>
+          <span class="material-symbols-outlined text-ink-muted text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+        </a>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-paper-card border-t border-rule z-20 px-2 py-2">
+      <ul class="grid grid-cols-4 gap-1">
+        <li>
+          <a href="../today/Today.html" class="flex flex-col items-center gap-1 py-1 text-ink-muted hover:text-ink">
+            <span class="w-14 h-8 rounded-md inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span></span>
+            <span class="text-xs font-medium">Today</span>
+          </a>
+        </li>
+        <li>
+          <a href="../editorial-practice/EditorialPractice.html" aria-current="page" class="flex flex-col items-center gap-1 py-1">
+            <span class="w-14 h-8 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">menu_book</span></span>
+            <span class="text-xs font-semibold text-forest">Practice</span>
+          </a>
+        </li>
+        <li>
+          <a href="../editorial-progress-overview/EditorialProgressOverview.html" class="flex flex-col items-center gap-1 py-1 text-ink-muted hover:text-ink">
+            <span class="w-14 h-8 rounded-md inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">bar_chart</span></span>
+            <span class="text-xs font-medium">Progress</span>
+          </a>
+        </li>
+        <li>
+          <a href="../settings-voice-feedback/SettingsVoiceFeedback.html" class="flex flex-col items-center gap-1 py-1 text-ink-muted hover:text-ink">
+            <span class="w-14 h-8 rounded-md inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span></span>
+            <span class="text-xs font-medium">Settings</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var input = document.getElementById('practice-search-input');
+      if (!input) return;
+      input.addEventListener('input', function () {
+        var q = input.value.trim().toLowerCase();
+        document.querySelectorAll('.skill-row').forEach(function (row) {
+          var text = row.textContent.toLowerCase();
+          row.hidden = q.length > 0 && text.indexOf(q) === -1;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

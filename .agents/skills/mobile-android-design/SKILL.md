@@ -1,6 +1,6 @@
 ---
 name: mobile-android-design
-description: Master Material Design 3 and Jetpack Compose patterns for building native Android apps. Use when designing Android interfaces, implementing Compose UI, or following Google's Material Design guidelines.
+description: "Design native Android interfaces using Material Design 3 and Jetpack Compose."
 ---
 
 # Android Mobile Design

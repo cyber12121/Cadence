@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editorial: Progress — History — Field Journal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'paper': '#FAF7F2',
+            'paper-card': '#FFFFFF',
+            'paper-muted': '#F2ECE1',
+            'ink': '#1A1917',
+            'ink-muted': '#645E55',
+            'forest': '#1B4332',
+            'forest-soft': '#E7F0EB',
+            'terracotta': '#B45309',
+            'rule': '#E2DDD3',
+          },
+          fontFamily: {
+            'serif': ['"Newsreader"', 'Georgia', 'serif'],
+            'sans': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-paper text-ink font-sans antialiased">
+  <div class="max-w-[390px] mx-auto min-h-screen flex flex-col bg-paper pb-24">
+
+    <!-- Editorial Masthead -->
+    <header class="px-5 pt-5 pb-3 flex items-center justify-between border-b border-rule">
+      <div class="flex flex-col">
+        <span class="font-mono text-[11px] uppercase tracking-wider text-ink-muted">Field Journal</span>
+        <h1 class="font-serif text-[30px] leading-[36px] font-semibold text-ink tracking-tight">Progress</h1>
+      </div>
+      <a href="../concept-editorial-notebook/ConceptEditorialNotebook.html" aria-label="Search history" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-paper-card text-ink border border-rule hover:bg-paper-muted transition-colors">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+      </a>
+    </header>
+
+    <main class="flex-1 px-5 pt-4 flex flex-col gap-4">
+
+      <!-- Segmented Switcher: Overview / Mistakes / History -->
+      <div role="tablist" aria-label="Progress sections" class="grid grid-cols-3 gap-1 p-1 rounded-md bg-paper-muted border border-rule">
+        <a href="../editorial-progress-overview/EditorialProgressOverview.html" role="tab" aria-selected="false" class="rounded-md py-2 text-xs font-semibold text-ink-muted hover:text-ink text-center transition-colors">Overview</a>
+        <a href="../concept-editorial-notebook/ConceptEditorialNotebook.html" role="tab" aria-selected="false" class="rounded-md py-2 text-xs font-semibold text-ink-muted hover:text-ink text-center transition-colors">Mistakes</a>
+        <button type="button" role="tab" aria-selected="true" class="rounded-md py-2 text-xs font-semibold bg-paper-card text-forest border border-rule shadow-sm">History</button>
+      </div>
+
+      <!-- Session History Heading + Select -->
+      <div class="flex items-center justify-between pt-1">
+        <h2 class="font-serif text-[22px] leading-[28px] font-semibold text-ink">Session history</h2>
+        <button id="btn-select-mode" type="button" class="text-sm font-semibold text-forest hover:underline">Select</button>
+      </div>
+
+      <!-- Category Underline Tabs -->
+      <div class="border-b border-rule">
+        <div role="tablist" aria-label="History categories" class="flex items-center gap-5">
+          <button type="button" role="tab" data-cat="speaking" aria-selected="true" class="hist-tab pb-2 text-xs font-semibold border-b-2 border-forest text-forest">Speaking</button>
+          <button type="button" role="tab" data-cat="shadowing" aria-selected="false" class="hist-tab pb-2 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink">Shadowing</button>
+          <button type="button" role="tab" data-cat="sound-pairs" aria-selected="false" class="hist-tab pb-2 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink">Sound pairs</button>
+          <button type="button" role="tab" data-cat="all" aria-selected="false" class="hist-tab pb-2 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink">All</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Yesterday Session Group -->
+      <details open class="rounded-lg bg-paper-card border border-rule group">
+        <summary class="list-none cursor-pointer px-4 py-3.5 flex items-center justify-between">
+          <span class="font-mono text-[11px] uppercase tracking-wider text-ink-muted tabular-nums">YESTERDAY · 1 SESSION</span>
+          <span class="material-symbols-outlined text-ink-muted text-[20px] transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+        </summary>
+        <div class="border-t border-rule divide-y divide-rule">
+          <a href="../session-report-summary/SessionReportSummary.html" class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-paper-muted/50 transition-colors">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-serif text-[16px] font-semibold text-ink">Coffee</span>
+              <span class="text-xs text-ink-muted">ESL discussion</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-mono text-xs text-ink-muted tabular-nums">06:14</span>
+              <span class="material-symbols-outlined text-ink-muted text-[18px]" aria-hidden="true">chevron_right</span>
+            </div>
+          </a>
+        </div>
+      </details>
+
+      <!-- Speaking Journal -->
+      <a href="../session-report-summary/SessionReportSummary.html" class="rounded-lg bg-paper-card border border-rule p-4 flex items-center gap-3.5 hover:border-forest transition-colors">
+        <span class="w-10 h-10 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">graphic_eq</span>
+        </span>
+        <div class="flex flex-col flex-1 min-w-0">
+          <span class="font-serif text-[16px] font-semibold text-ink">Speaking journal</span>
+          <span class="text-xs text-ink-muted">1 today · Listen and review</span>
+        </div>
+        <span class="material-symbols-outlined text-ink-muted text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+      </a>
+
+      <!-- Exams and Reports -->
+      <a href="../session-report-summary/SessionReportSummary.html" class="rounded-lg bg-paper-card border border-rule p-4 flex items-center gap-3.5 hover:border-forest transition-colors">
+        <span class="w-10 h-10 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">flag</span>
+        </span>
+        <span class="font-serif text-[16px] font-semibold text-ink flex-1">Exams and reports</span>
+        <span class="material-symbols-outlined text-ink-muted text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+      </a>
+
+    </main>
+
+    <!-- Fixed Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-paper-card border-t border-rule z-20 px-2 py-2">
+      <ul class="grid grid-cols-4 gap-1">
+        <li>
+          <a href="../today/Today.html" class="flex flex-col items-center gap-1 py-1 text-ink-muted hover:text-ink">
+            <span class="w-14 h-8 rounded-md inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span></span>
+            <span class="text-xs font-medium">Today</span>
+          </a>
+        </li>
+        <li>
+          <a href="../editorial-practice/EditorialPractice.html" class="flex flex-col items-center gap-1 py-1 text-ink-muted hover:text-ink">
+            <span class="w-14 h-8 rounded-md inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_book</span></span>
+            <span class="text-xs font-medium">Practice</span>
+          </a>
+        </li>
+        <li>
+          <a href="../editorial-progress-history/EditorialProgressHistory.html" aria-current="page" class="flex flex-col items-center gap-1 py-1">
+            <span class="w-14 h-8 rounded-md bg-forest-soft text-forest inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">bar_chart</span></span>
+            <span class="text-xs font-semibold text-forest">Progress</span>
+          </a>
+        </li>
+        <li>
+          <a href="../settings-voice-feedback/SettingsVoiceFeedback.html" class="flex flex-col items-center gap-1 py-1 text-ink-muted hover:text-ink">
+            <span class="w-14 h-8 rounded-md inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span></span>
+            <span class="text-xs font-medium">Settings</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var histTabs = document.querySelectorAll('.hist-tab');
+      histTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          histTabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('border-forest', 'text-forest', 'font-semibold');
+            t.classList.add('border-transparent', 'text-ink-muted', 'font-medium');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('border-forest', 'text-forest', 'font-semibold');
+          tab.classList.remove('border-transparent', 'text-ink-muted', 'font-medium');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
