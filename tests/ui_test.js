@@ -13,15 +13,15 @@ const cases={
  pipIntro:'Meet Pip',pipGame:'Odd sound out',pipStress:'brel',pipGap:'One possible answer',pipChart:'Six skills',pipWords:'Word by word',
  focus22:'Your next step',words22:'as a result',empty22:'Ask for vocabulary',details22:'Detailed feedback',vocabBank22:'Find a word or phrase',retry22:'Find vocabulary',
  captionPicker:'Test with sample',savedPicker:'Test with sample',captionSetup:'gemini-demo-live',captionConsent:'Change caption model',savedConsent:'Change transcription model',
- lab21:'Sound pairs',choose21:'Record one word',sound21:'Sound check',video21:'Video immersion',shadow21:'Video shadowing',bundle21:'Include 1 recording',caption20:'Live captions',journal20:'Speaking journal',daily20:'Daily report',consent20:'Review your day',take20:'Transcript',packs10:'Start practice test',quiz10:'Practice test',score10:'Test review',brain10:'Learning strategy',recall10:'Delayed review',bench10:'C2 · 1 / 4',report10:'Median reply delay',story10:'Your first episode',think10:'Listen once',health10:'Local restore points',models10:'nvidia/nemotron-3-ultra-550b-a55b',
- start8:'Getting started',month8:'30-day plan',recover8:'Review captions',caps8:'Monthly limits',privacy8:'Privacy on this phone',setD8:'Type the missing',network8:'Live captions',evidence8:'Summary',flag8:'Flag and exclude',partial8:'Partial',clip8:'Play selected clip',examiner8:'Examiner feedback',
- hour7:'Your 60-minute lesson',plan7:'Your 45-minute lesson',studio7:'Contrastive stress',drill7:'Listen, repeat',advanced7:'Evidence and synthesis',map7:'My skill profile',month7:'Monthly assessment',setC7:'What reservation',resume7:'Edit the context',repair7:'Practise this mistake',
+ lab21:'Sound pairs',choose21:'pronRecord',sound21:'Acoustic match estimate',video21:'Video immersion',shadow21:'Video shadowing',bundle21:'Include 1 recording',caption20:'Live captions',journal20:'Speaking journal',daily20:'Daily report',consent20:'Review your day',take20:'Transcript',packs10:'Start practice test',quiz10:'Practice test',score10:'Test review',brain10:'Learning strategy',recall10:'Delayed review',bench10:'C2 · 1 / 4',report10:'Median reply delay',story10:'Your first episode',think10:'Listen once',health10:'Local restore points',models10:'nvidia/nemotron-3-ultra-550b-a55b',
+ start8:'Getting started',month8:'30-day plan',recover8:'Review captions',caps8:'Monthly limits',privacy8:'Privacy on this phone',setD8:'Type the missing',network8:'Live captions',evidence8:'Summary',flag8:'Flag and exclude',partial8:'todayRevision',clip8:'Play selected clip',examiner8:'Examiner feedback',
+ hour7:'todayRevision',plan7:'todayRevision',studio7:'Contrastive stress',drill7:'pronRecord',advanced7:'Evidence and synthesis',map7:'My skill profile',month7:'Monthly assessment',setC7:'What reservation',resume7:'Edit the context',repair7:'Practise this mistake',
  labs:'Salary negotiation',liveListen:'Live listening',hiddenPassage:'Reveal partner captions',weekPlan:'Weekly review',weekSheet:'Send summary',
  examGap:'Type the missing',examTimed:'remaining',examDialog:'What concern is implied',
  route:'Next seven days',targeted:'Past regrets',targetReview:'Could you do this independently?',
  examRead:'translation',examUsage:'Use of English',examWrite:'Your answer',examWritten:'Self-review',
  examHub:'Mini mocks',examPaper:'What disappointed',examScore:'Listening review',examTalk:'Start speaking mock',
- voiceSetup:'Conversation voice',challenges:'Negotiation',listening:'Listen first',quiz:'Listening check',skillMap:'Speaking and listening',weekly:'Live check',longPlan:'Your 30-minute lesson',deepGrammar:'Open exercises',usage:'Live previews',checkReport:'Fluency · audio',
+ voiceSetup:'Conversation voice',challenges:'Negotiation',listening:'Listen first',quiz:'Listening check',skillMap:'Speaking and listening',weekly:'Live check',longPlan:'todayRevision',deepGrammar:'Open exercises',usage:'Live previews',checkReport:'Fluency · audio',
  coachPreview:'phrases · 5',coachReport:'No recurring mistakes',coachPlan:'4 exercises',coachRewrites:'C2 example',coachWords:'call ahead',coachPatterns:'2 reports',coachSounds:'2 targets',
  geminiReport:'Review for Gemini',geminiConsent:'Send to Gemini',feedbackForm:'Copy prompt',feedbackPreview:'Save and use for practice',feedbackSaved:'Study unit 5',feedbackNote:'Saved in Progress',
  shadow:'Shadowing',debate:'Debate',check:'Level check',placement:'Find my level',review:'Repair a mistake',retell:'Show story',switch:'Switch audiences',vocab:'Active vocabulary',upgrade:'Sentence upgrade',
@@ -29,12 +29,12 @@ const cases={
  adaptive:'Guided Q&amp;A',ownTopic:'I’ll speak first',summaryTopic:'Summarise in your own words',ownDebate:'Summarise both sides',
  book:'Murphy grammar',lesson5:'Past Simple',ex5:'data-answer',
  models:'Import models',modelReply:'What did you learn today?',
- monthly:'Monthly speaking task',monthReport:'Monthly result',auto:'Back up now',sounds:'Check in Gemini Live',word:'Pronunciation check',
+ monthly:'Monthly speaking task',monthReport:'Monthly result',auto:'Back up now',sounds:'soundPractice',word:'Listen to Coach, then repeat.',
  tutor:'Your level journey',recall:'Recall in context',sharing:'Preview learning summary',plain:'Export readable text?',
  home:'Set up live speaking',levels:'Your starting point',live:'Start live call',call:'Finish &amp; review',
  liveSmall:'Natural',callSmall:'Live captions',draft:'Save to Progress',recap:'Skip to review',
  finished:'Your practice plan',consent:'See the exact text',settings:'Data and backup',
- practice:'Live speaking',setup:'Start preparation',record:'Time remaining',report:'Past tense',progress:'Grammar bank',returning:'More from today'
+ practice:'Live speaking',setup:'Start preparation',record:'Time remaining',report:'Past tense',progress:'Weekly report',returning:'todayRevision'
 };
 for(const [name,expected] of Object.entries(cases)){
  const elements={},listeners={};
@@ -49,7 +49,10 @@ for(const [name,expected] of Object.entries(cases)){
  for(const file of [path.join(__dirname,'device.js'),...scripts,path.join(__dirname,'screens.js')]){
   vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
  }
- if(name==='settings')assert.match(elements.app.innerHTML,/Cadence Live · Android · 30\.0/);
+ if(name==='settings'){
+  const version=fs.readFileSync(path.join(__dirname,'../app/build.gradle'),'utf8').match(/versionName\s+['"]([^'"]+)/)[1];
+  assert.ok(elements.app.innerHTML.includes('Cadence Live \u00b7 Android \u00b7 '+version));
+ }
  const output=elements.app.innerHTML+(elements.layer?.innerHTML||'')+(elements.reader?.innerHTML||'');
  assert.ok(output.includes(expected),name+' missing '+expected);
  assert.doesNotMatch(output,/undefined|NaN|<script|auth_tokens\/|nvapi-|sk-or-/);
@@ -153,11 +156,12 @@ for(const [name,expected] of Object.entries(cases)){
   assert.match(output,/id="findInput"/);
   assert.equal(output.includes('Recent activities'),vm.runInContext('state.log.length>0',ctx));
   assert.match(vm.runInContext("(()=>{const log=state.log;try{state.log=[{mode:'topic'}];return practiceHomeBody()}finally{state.log=log}})()",ctx),/Recent activities/);
-  for(const cat of ['Speaking','Listening','Grammar','Vocabulary','Assessments &amp; custom practice'])assert.ok(output.includes(cat),cat);
+  for(const cat of ['Speaking','Listening','Grammar','Vocabulary'])assert.ok(output.includes(cat),cat);
+  assert.ok(!output.includes('Assessments &amp; custom practice')&&!output.includes('Speaking studio')&&!output.includes('Speaking journal'));
   assert.ok(!output.includes('Video and audio')&&!output.includes('Packs · '));
   const allItems=vm.runInContext('practiceCategories.flatMap(([id])=>categoryItems(id).map(x=>x.a+":"+x.v))',ctx);
   assert.equal(new Set(allItems).size,allItems.length,'every activity appears once across categories');
-  assert.ok(allItems.includes('mode:conversation')&&allItems.includes('lab21:')&&allItems.includes('shadow39:')&&allItems.includes('coach21:')&&allItems.includes('twisterHub21:')&&allItems.includes('bank22:')&&allItems.includes('exams:')&&allItems.includes('file10:')&&allItems.includes('journal20:'));
+  assert.ok(allItems.includes('mode:conversation')&&allItems.includes('lab21:')&&!allItems.includes('shadow39:')&&allItems.includes('coach21:')&&allItems.includes('twisterHub21:')&&allItems.includes('bank22:')&&allItems.includes('exams:')&&allItems.includes('file10:')&&allItems.includes('journal20:'));
   assert.ok(!allItems.includes('video21:')&&!allItems.includes('roleLab:listen')&&!allItems.includes('clip8:')&&!allItems.includes('mode:retell'));
  }
  if(name==='progress'){
@@ -168,6 +172,8 @@ for(const [name,expected] of Object.entries(cases)){
     state.journal.since=0;
     state.log=[0,1,2].map(i=>({id:'day'+i,mode:'live',time:now-i*86400000,note:{observation:'sound'+i},
      ai:{usable:true,corrections:[{kind:'grammar',tag:'Past tense',said:'go'+i,better:'went'+i}],phrases:['word'+i,'two words'+i]}}));
+    const allDatesViews=progressMistakeTabs.map(([key])=>{progressMistakeTab=key;mistakeDay36=null;return yesterdayMistakes36(now)});
+    mistakeDay36=C.dayNo(now)-1;
     const views=progressMistakeTabs.map(([key])=>{progressMistakeTab=key;return yesterdayMistakes36(now)});
     mistakeDay36=C.dayNo(now)-2;
     progressMistakeTab='phrases';
@@ -179,12 +185,13 @@ for(const [name,expected] of Object.entries(cases)){
     act('answerDay36',String(single.options.indexOf(single.answer)));const result=$('layer').innerHTML;
     act('practiceDay36');
     return [...views,grammarMistakeRows36(state.log).join(''),historicalFix36('history:0:day2').better,
-     past,detail,result,dayRound36.questions.map(q=>q.category+'='+q.answer).join('/'),liveTarget,liveTask.noHistory,call];
+     past,detail,result,dayRound36.questions.map(q=>q.category+'='+q.answer).join('/'),liveTarget,liveTask.noHistory,call,allDatesViews];
    }finally{state.log=log;state.journal.since=since;progressMistakeTab='grammar';mistakeDay36=null;dayRound36=null}
   })()`,ctx);
   ['went','word','two words','sound'].forEach((label,i)=>{
    assert.ok(sample[i].includes(label+'1'));
    assert.ok(!sample[i].includes(label+'0')&&!sample[i].includes(label+'2'));
+   assert.ok(sample[13][i].includes(label+'0')&&sample[13][i].includes(label+'1')&&sample[13][i].includes(label+'2'));
   });
   assert.match(sample[4],/went0.*went1.*went2/);assert.equal(sample[5],'went2');
   assert.match(sample[6],/Practice now/);
@@ -218,7 +225,8 @@ for(const [name,expected] of Object.entries(cases)){
   assert.equal(run('state.journal.reviews[0].key'),'take7:grade');
  }
  if(name==='returning'){
-  assert.match(output,/data-a="allSessions"/);
+  assert.match(output,/todayRevision/);
+  assert.doesNotMatch(output,/moreSteps|moreToday|pipToday|resume7|studioStrip/);
   const foundNv=vm.runInContext("findMarkup('NVIDIA')",ctx);
   assert.match(foundNv,/NVIDIA API key/);
   const found=vm.runInContext("findMarkup('OpenRouter')",ctx);

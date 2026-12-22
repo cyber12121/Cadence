@@ -24,7 +24,10 @@ const Progress31=(()=>{
   }
   return counts;
  };
- const seconds=r=>r.mode==='live'?r.seconds||0:r.voice||0;
+ const safeSec=v=>typeof v==='number'&&Number.isFinite(v)&&v>0?Math.min(86400,v):0;
+ const liveSeconds=r=>r.mode==='live'?safeSec(r.seconds):0;
+ const speechSeconds=r=>r.mode==='live'?0:safeSec(r.voice);
+ const seconds=r=>liveSeconds(r)+speechSeconds(r);
  const details=(title,body,description='',open=false)=>'<details class="progress31Fold"'+(open?' open':'')+'><summary><b>'+title+'</b>'+
   (description?'<small>'+description+'</small>':'')+'</summary><div class="progress31Body">'+body+'</div></details>';
  const subheading=title=>'<h3>'+title+'</h3>';
@@ -37,12 +40,13 @@ const Progress31=(()=>{
  }
  function skillSamples(rows){
   const keys=Object.keys(C.skills);
-  const rated=rows.filter(r=>!r.incomplete&&!r.edited).map(r=>({time:r.time,levels:keys.map(k=>rating(r,k))}))
+  const rated=rows.filter(r=>!r.incomplete&&!r.edited).map(r=>({source:r,time:r.time,levels:keys.map(k=>rating(r,k))}))
    .filter(r=>r.levels.some(Boolean));
   const full=rated.filter(r=>r.levels.every(Boolean));
   const current=full[0]||rated[0];
-  const previous=current&&(
-   full.find(r=>r.time<current.time)||rated.find(r=>r.time<current.time));
+  const previous=current&&rated.find(r=>r.time<current.time&&C.comparable(current.source,r.source)&&
+   r.levels.every((level,i)=>!!level===!!current.levels[i]));
+
   return {keys,current,previous};
  }
  function radar(rows){
@@ -70,13 +74,18 @@ const Progress31=(()=>{
   const date=r=>new Date(r.time).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
   const improved=previous?keys.filter((_,i)=>current.levels[i]&&previous.levels[i]&&
    C.levels.indexOf(current.levels[i])>C.levels.indexOf(previous.levels[i])):[];
+  const targets=previous?keys.filter((key,i)=>key!=='clarity'&&current.levels[i]&&
+   C.levels.indexOf(current.levels[i])<=C.levels.indexOf(previous.levels[i])):[];
+  targets.sort((a,b)=>C.levels.indexOf(current.levels[keys.indexOf(a)])-C.levels.indexOf(current.levels[keys.indexOf(b)]));
+  const next=targets.length?'Next practice · '+C.skills[targets[0]]+'. '+C.advice[targets[0]]:
+   previous?'Try the same task type on a fresh topic without hints.':'Complete two unassisted samples at the same level and in the same mode to compare ratings.';
   const label=current?(current.levels.every(Boolean)?'Latest complete sample':'Latest partial sample')+' · '+date(current):
    'Complete a speaking assessment to see your estimates.';
   const data='<table class="progress31RadarData"><thead><tr><th scope="col">Skill</th><th scope="col">Latest</th>'+
    (previous?'<th scope="col">Earlier</th>':'')+'</tr></thead><tbody>'+
    keys.map((key,i)=>'<tr><th scope="row">'+(i+1)+'. '+C.skills[key]+'</th><td>'+(current?.levels[i]||'—')+'</td>'+
     (previous?'<td>'+(previous.levels[i]||'—')+'</td>':'')+'</tr>').join('')+'</tbody></table>';
-  return details('Six skills',
+  return details('Six skills','<p>'+esc(next)+'</p>'+
    (improved.length?'<small>'+label+'</small>':'')+(previous?'<small>Earlier '+(previous.levels.every(Boolean)?'complete':'partial')+' sample · '+date(previous)+'</small>':'')+
    '<div class="progress31Radar">'+chart+data+'</div>'+
    '<small>Practice estimates · A1 at the inner ring, C2 at the edge. A dash means unassessed.</small>'+
@@ -110,19 +119,21 @@ const Progress31=(()=>{
   const activity=offset=>{
    const takes=range(rows,offset),exercises=range(practice,offset);
    return [
-    takes.length,Math.round(takes.reduce((total,r)=>total+seconds(r),0)/60),
+    takes.length,
+    Math.round(takes.reduce((total,r)=>total+liveSeconds(r),0)/60),
+    Math.round(takes.reduce((total,r)=>total+speechSeconds(r),0)/60),
     dayCounts(takes,exercises).size,exercises.length,takes.filter(r=>r.ai?.usable).length
    ];
   };
   const current=activity(0),previous=activity(days);
-  const labels=['Speaking sessions','Practice minutes','Active days','Exercise attempts','Coaching reports'];
+  const labels=['Speaking sessions','Live call minutes','Estimated recorded speech (min)','Active days','Exercise attempts','Coaching reports'];
   const table='<table class="progress31Report"><thead><tr><th scope="col">Activity</th><th scope="col">This period</th>'+
    '<th scope="col">Previous</th></tr></thead><tbody>'+labels.map((label,i)=>'<tr><th scope="row">'+label+
    '</th><td>'+current[i]+'</td><td>'+previous[i]+'</td></tr>').join('')+'</tbody></table>';
   return details(days===7?'Weekly report':'Monthly report',table+
    '<small>Previous period · '+formatDay(today-2*days+1)+' – '+formatDay(today-days)+'</small>'+
-   '<small>Practice minutes include Live call time and estimated recorded speech.</small>',
-   formatDay(today-days+1)+' – '+formatDay(today)+' · '+countLabel(current[2],'active day'),open);
+   '<small>Live call time includes both speakers and pauses. Estimated recorded speech covers solo takes only.</small>',
+   formatDay(today-days+1)+' – '+formatDay(today)+' · '+countLabel(current[3],'active day'),open);
  }
 
  function heatmap(counts,today){
@@ -150,8 +161,8 @@ const Progress31=(()=>{
   }
   let solo=0,live=0;
   for(const r of rows){
-   if(r.mode==='live')live=Math.max(live,r.seconds||0);
-   else solo=Math.max(solo,r.voice||0);
+   if(r.mode==='live')live=Math.max(live,liveSeconds(r));
+   else solo=Math.max(solo,speechSeconds(r));
   }
   const peak=[...dayCounts(practice).values()].reduce((max,n)=>Math.max(max,n),0);
   return details('Personal records',
@@ -281,11 +292,11 @@ const Progress31=(()=>{
   const counts=dayCounts(known,exercises);
   const choices=(state.journal.learning31?.events||[]).filter(e=>e.kind==='repairquiz').slice(-10);
   const due=choices.length?C.errors(learningState()).filter(e=>!e.strictMastered&&e.due<=today).length:0;
-  const summary=choices.length?box(eyebrow('Correction practice')+'<b>'+choices.filter(e=>e.correct).length+' of '+choices.length+' recent choices correct</b><small>Recognition only · '+due+' corrections due</small>'):'';
-  return '<div class="progress31">'+period(known,exercises,today,7,true)+radar(filtered)+summary+
+  const summary=choices.length?details('Correction practice',box('<b>'+choices.filter(e=>e.correct).length+' of '+choices.length+' recent choices correct</b><small>Recognition only · '+due+' corrections due</small>'),choices.filter(e=>e.correct).length+'/'+choices.length):'';
+  return '<div class="progress31">'+period(known,exercises,today,7,true)+radar(filtered)+
    details('Practice reports',period(known,exercises,today,30)+heatmap(counts,today))+
    details('Grammar, words and pronunciation',grammarTree(p)+wordProgress(p)+pronunciation(filtered)+completion(exercises))+
-   details('Goals and achievements',challenges(known,exercises,today)+achievements(known)+personalRecords(known,exercises,counts))+'</div>';
+   details('Goals and achievements',challenges(known,exercises,today)+achievements(known)+personalRecords(known,exercises,counts))+summary+'</div>';
  }
 
  return {view,action:()=>false};

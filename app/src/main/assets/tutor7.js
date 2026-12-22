@@ -168,8 +168,7 @@ function compareSound(r){
  const old=learningState().log.find(t=>t.soundKey===r.soundKey&&t.time<r.time&&canPlay(t));
  return box(eyebrow('Pronunciation studio')+'<p>'+esc(lesson[3])+'</p>'+
   btn('hearSound7','Listen again','link','sound')+(old?playBtn(old,'Compare earlier take'):'')+
-  '<small>Keep audio for future comparisons. Gemini Live can listen to a fresh attempt when you start a call.</small>'+
-  btn('coachSound7','Try with Gemini Live','link','mic'));
+  '<small>Keep audio for future comparisons.</small>');
 }
 function resumeButton(r){
  if(!r||r.flagged||r.mode!=='live'||r.check||r.role||r.time<=state.journal.since)return '';
@@ -200,12 +199,6 @@ function tutorAction(a,v){
   startSoundLesson(+v);
  }else if(a==='hearSound7'&&item?.mode==='shadow'){
   send('speak',{text:item.text});
- }else if(a==='coachSound7'&&item?.mode==='shadow'){
-  const drill=soundLessons.find(s=>s[0]===item.soundKey);
-  if(drill){
-   const focus=/stress|rhythm|link|intonation|thought/i.test(drill[0])?3:/th|r and l|sound|vowel/i.test(drill[0])?2:1;
-   clearSound();startVoice28(focus,drill[2]);liveLevel=item.level||state.level;render(false);
-  }
  }else if(a==='resume7')resumePreview(v);
  else if(a==='resumeSetup7'&&$('resumeNotes')){
   const row=learningState().log.find(r=>r.id===v);

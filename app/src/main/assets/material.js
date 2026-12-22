@@ -66,9 +66,8 @@ function categoryItems(cat){
  ];
  if(cat==='listen')return [
   {title:'Sound pairs',sub:'Compare 18 word pairs offline',icon:'sound',a:'lab21',v:''},
-  {title:'Shadowing coach',sub:C.modes.shadow[1],icon:C.modes.shadow[2],a:'shadow39',v:''},
-  {title:'Pronunciation coach',sub:'Offline shadowing, sound pairs & optional Gemini',icon:'sound',a:'coach21',v:''},
-  {title:'Tongue twisters',sub:'Offline ZIPA drills & optional Gemini Live',icon:'sound',a:'twisterHub21',v:''},
+  {title:'Pronunciation coach',sub:'Shadowing, sounds and rhythm',icon:'sound',a:'coach21',v:''},
+  {title:'Tongue twisters',sub:'Practise tricky sounds offline',icon:'sound',a:'twisterHub21',v:''},
   ...soundLessons.map(([label,pair],i)=>({title:label,sub:pair,icon:'sound',a:'soundLesson7',v:String(i)}))
  ];
  if(cat==='grammar')return [
@@ -101,7 +100,7 @@ function recentActivities(){
  };
  for(const r of state.log){
   if(target21(r.phone21))add('Sound pairs','Minimal pairs','lab21');
-  else if(r.role==='sound')add('Pronunciation','Gemini Live','voice28');
+  else if(r.role==='sound')add('Pronunciation','Offline practice','coach21');
   else if(r.esl23?.kind==='grammar')add('Grammar coach','Guided questions','grammar28');
   else if(r.esl23)add('ESL discussion','Guided questions','mode','conversation');
   else if(typed28(r))add('Text practice','Written response','type28');
@@ -216,15 +215,15 @@ function applyAccent(){
   }
  }catch(e){/* An older Android build keeps the bundled palette. */}
 }
-const themeChoices={system:'System',light:'Light',dark:'Dark'};
+const themeChoices={system:'System',light:'Light',dark:'Dark',focus:'Calm'};
 function themeKey(v){return validChoice(themeChoices,v,'system')}
 function resolvedNight(systemNight){
  const mode=themeKey(state?.prefs?.theme);
- return mode==='dark'?true:mode==='light'?false:!!systemNight;
+ return mode==='dark'?true:mode==='light'||mode==='focus'?false:!!systemNight;
 }
 function themeControl(){
  const mode=themeKey(state?.prefs?.theme);
- return '<div class="themeSetting"><span class="themeLabel"><b>Theme</b><small>Follow your phone or choose Light or Dark</small></span>'+
+ return '<div class="themeSetting"><span class="themeLabel"><b>Theme</b><small>System, Light, Dark, or Calm (ADHD-friendly, low glare)</small></span>'+
   '<div class="segControl themeSeg" role="group" aria-label="Theme">'+
   Object.entries(themeChoices).map(([k,label])=>'<button data-a="themeMode" data-v="'+k+'" aria-pressed="'+(mode===k)+'">'+label+'</button>').join('')+
   '</div></div>';
@@ -233,7 +232,7 @@ function setThemeMode(mode){
  const next=themeKey(mode);
  if(!savePreferences({theme:next}))return;
  const osNight=typeof window!=='undefined'&&window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)').matches:false;
- D?.command?.('setTheme',JSON.stringify({theme:next}));
+ D?.command?.('setTheme',JSON.stringify({theme:next==='focus'?'light':next}));
  setNight(D?.isNight?.()??osNight);
  const group=$('app')?.querySelector?.('.themeSeg');
  if(group)for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===next));

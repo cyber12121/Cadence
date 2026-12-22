@@ -584,10 +584,11 @@ function closeBook(back=false){
  if(!reading)return;
  if(back&&reading.loop){reading.loop=null;if(reading.n||reading.fromList)return showBook(reading.n,reading.part||0);return closeBook(false)}
  if(back&&reading.n&&reading.fromList)return showBook();
- const scroll=reading.scroll;reading=null;
+ const scroll=reading.scroll,dayDrill=reading.dayDrill;reading=null;
  document.body.classList.remove('reading');$('reader').innerHTML='';
  if(page!=='report')render(false);
  window.scrollTo(0,scroll);
+ if(dayDrill)DayFlow.resumeDrill();
 }
 
 // Original concise micro-checks used when a unit has no bank in skills10.
@@ -977,6 +978,6 @@ function grammarQuiz36(action,key,e,report){
  const finish=(next?btn('choice32','Next mistake','btn','arrow',next):btn('dismiss','Done','btn','tick'))+
   btn('liveFix33','Try with Gemini Live','link','mic',key);
  sheet(right?'Correct':'Review your answer',eyebrow(heading)+prompt+'<ul class="choiceResults33">'+results+'</ul>'+
-  (e.why?'<p>'+esc(e.why)+'</p>':'')+(round.index===2?'<b>'+round.score+' of 3 correct</b>':''),
+  (e.why?'<p>'+esc(e.why)+'</p>':'')+(round.index===2?'<b>'+round.score+' of 3 correct</b><small>Multiple-choice checks recognition only. Speak it in a new situation for independent evidence.</small>':''),
   round.index<2?btn('nextQuiz36','Next question','btn','arrow',key):finish);
 }

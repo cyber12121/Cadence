@@ -61,7 +61,7 @@ const Studio=(()=>{
  }
  function hub(){
   sheet('Speaking studio',resume()+drills.adaptive()+section('Coaching')+list(
-   line('Pronunciation coach','Offline shadowing, sound pairs & optional Gemini','sound','coach21',''))+
+   line('Pronunciation coach','Shadowing and sound pairs','sound','coach21',''))+
    section('Sound games')+list(
    gameLine('match','Listen and choose the word','ear')+gameLine('odd','Find the different word in a trio','shuffle'))+
    drills.menu()+btn('studioIntro','Meet Pip','link','arrow'));
@@ -119,8 +119,7 @@ const Studio=(()=>{
      '<div class="tools">'+[0,1].map(i=>btn('studioHear',esc(pairWords[i]),'soft','sound',i)).join('')+'</div>'+
      (!intro?'<p>'+score+' of '+(n+1)+' matched</p>':''):''),
    (done?btn('studioNext',intro?'Choose my level':last?'Play again':'Next round','btn','arrow')+
-    btn('studioSay','Practise “'+esc(pairWords[side])+'”','btn alt','mic')+
-    btn('studioGameLive','Compare with Gemini Live','link','sound'):'')+btn('studioOpen','All activities','link'));
+    btn('studioSay','Practise “'+esc(pairWords[side])+'”','btn alt','mic'):'')+btn('studioOpen','All activities','link'));
  }
  // A note belongs to one specific occurrence. Never derive sound judgments from captions.
  function words(r){
@@ -165,7 +164,7 @@ const Studio=(()=>{
    (target>=0?btn('choosePhone21','Check /'+esc(note.sound.expected)+'/ against /'+esc(note.sound.heard)+'/ offline','btn alt','sound',target):'')+
    btn('studioRetry','Retry in context','btn','mic')+
    btn('studioIsolate','Practise just this word','btn alt','mic',i)+
-   btn('studioWordLive','Practise word with Gemini Live','link','sound',i)+btn('dismiss','Back to words','link'));
+   btn('studioWordOffline','Practise this word','link','sound',i)+btn('dismiss','Back to words','link'));
  }
  function say(text){clearSound();send('speak',{text})}
  function action(a,v){
@@ -193,16 +192,10 @@ const Studio=(()=>{
     break;
    case 'studioHear':say(pairs21[round.pair][+v]);break;
    case 'studioSay':startPhone21(round.pair*2+round.side);break;
-   case 'studioGameLive':
-    if(round){const pairWords=pairs21[round.pair];hide();clearSound();startVoice28(2,pairWords[0]+' and '+pairWords[1]);}
-    break;
-   case 'studioWordLive':{
+   case 'studioWordOffline':{
     const n=words(item)[+v];if(n){hide();clearSound();startVoice28(1,token(n.word));}
     break;
    }
-   case 'studioLive':
-    if(/^[0-4]$/.test(String(v||''))){hide();clearSound();startVoice28(Number(v));return true;}
-    return drills.action(a,v);
    case 'studioNext':
     if(round?.answer==null)break;
     clearSound();

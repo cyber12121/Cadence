@@ -28,12 +28,36 @@ if not keyfile.exists():
     run(jdk/('keytool'+exe),'-genkeypair','-keystore',keyfile,'-storepass:file',password,'-alias','cadence','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=Cadence Personal Android')
 
 aapt=tools/('aapt2'+exe)
-settings=(root/'app/build.gradle').read_text(encoding='utf8')
-package=re.search(r"applicationId '([^']+)'",settings)[1]
-version_name=re.search(r"versionName '([^']+)'",settings)[1]
-version_code=re.search(r"versionCode (\d+)",settings)[1]
-if package!='app.cadence.coach.live' or ('Cadence Live · Android · '+version_name) not in (src/'assets/app.js').read_text(encoding='utf8'):
+settings_path=root/'app/build.gradle'
+app_js_path=src/'assets/app.js'
+orig_settings_bytes=settings_path.read_bytes()
+orig_app_js_bytes=app_js_path.read_bytes()
+orig_settings=orig_settings_bytes.decode('utf8')
+orig_app_js=orig_app_js_bytes.decode('utf8')
+package=re.search(r"applicationId '([^']+)'",orig_settings)[1]
+old_version_name=re.search(r"versionName '([^']+)'",orig_settings)[1]
+old_version_code=re.search(r"versionCode (\d+)",orig_settings)[1]
+old_ver_marker='Cadence Live · Android · '+old_version_name
+if package!='app.cadence.coach.live' or old_ver_marker not in orig_app_js:
     raise ValueError('Check the Live package and the version displayed in Settings')
+def bump_version_name(name):
+    parts=name.split('.')
+    if not parts[-1].isdigit():
+        raise ValueError('Cannot auto-bump non-numeric versionName: '+name)
+    parts[-1]=str(int(parts[-1])+1)
+    return '.'.join(parts)
+version_name=bump_version_name(old_version_name)
+version_code=str(int(old_version_code)+1)
+new_settings=re.sub(r"(versionCode )\d+",rf"\g<1>{version_code}",orig_settings,count=1)
+new_settings=re.sub(r"(versionName ')[^']+(')",rf"\g<1>{version_name}\g<2>",new_settings,count=1)
+new_app_js=orig_app_js.replace(old_ver_marker,'Cadence Live · Android · '+version_name,1)
+settings_path.write_bytes(new_settings.encode('utf8'))
+try:
+    app_js_path.write_bytes(new_app_js.encode('utf8'))
+except BaseException:
+    settings_path.write_bytes(orig_settings_bytes)
+    raise
+print(f'Version bumped: {old_version_name} ({old_version_code}) -> {version_name} ({version_code})',flush=True)
 FIXED_TIME=(1980,1,1,0,0,0)
 EXCLUDED_DIRS={'.git','.cadence-signing','build','.gradle','__pycache__','node_modules'}
 EXCLUDED_SUFFIXES={'.p12','.jks','.keystore','.key','.apk','.aab','.zip','.log'}
@@ -110,45 +134,54 @@ def package_apk(d):
     run(tools/('zipalign'+exe),'-c','4',out)
     return out
 
-with tempfile.TemporaryDirectory(dir=build) as t:
-    d=Path(t)
-    classes=d/'classes';classes.mkdir()
-    with zipfile.ZipFile(ort) as runtime:
-        runtime.extract('classes.jar',d)
-    run(jdk/('javac'+exe),'-source','8','-target','8','-Xlint:-options','-encoding','UTF-8','-classpath',d/'classes.jar','-bootclasspath',str(android)+os.pathsep+str(tools/'core-lambda-stubs.jar'),'-d',classes,*sorted((src/'java').rglob('*.java')),*sorted((src.parent/'sdk'/'java').rglob('*.java')))
-    run(java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','26','--lib',android,'--output',d,d/'classes.jar',*sorted(classes.rglob('*.class')))
-    run(aapt,'compile','--dir',src/'res','-o',d/'resources.zip')
-    apk=package_apk(d)
-    destination=build/apk.name
-    if destination.exists():
-        def signer(file):
-            data=subprocess.check_output([java,'-jar',tools/'lib/apksigner.jar','verify','--print-certs',file],text=True)
-            return re.search(r'certificate SHA-256 digest: ([a-fA-F0-9]{64})',data)[1]
-        if signer(destination)!=signer(apk):
-            raise ValueError('Signing certificate changed. The existing Live APK was preserved.')
-    with zipfile.ZipFile(apk) as bundle:
-        tracks = [v for v in bundle.infolist() if v.filename.startswith('assets/listening/') and v.filename.endswith('.mp3')]
-        if len(tracks) != 96 or any(v.compress_type != zipfile.ZIP_STORED for v in tracks):
-            raise ValueError('Offline playback requires 96 uncompressed listening files')
-        for asset in (src/'assets').rglob('*'):
-            if asset.is_file() and bundle.read(asset.relative_to(src).as_posix())!=asset.read_bytes():
-                raise ValueError('Asset differs from project: '+asset.name)
-    out=apk.replace(destination)
-    apk_hash=hashlib.sha256(out.read_bytes()).hexdigest()
-    print(out,apk_hash)
-    source_zip=build/f'Cadence-Live-{version_name}-source.zip'
-    staged_zip=d/source_zip.name
-    source_count=write_source_zip(staged_zip,version_name,keys)
-    zip_out=staged_zip.replace(source_zip)
-    zip_hash=hashlib.sha256(zip_out.read_bytes()).hexdigest()
-    print(zip_out,f'({source_count} files)',zip_hash)
-    downloads=Path(os.environ['CADENCE_DOWNLOADS_DIR']).expanduser().resolve() if os.environ.get('CADENCE_DOWNLOADS_DIR') else Path.home()/'Downloads'
-    dl_apk=downloads/out.name
-    dl_zip=downloads/zip_out.name
-    copy_atomic(out,dl_apk)
-    copy_atomic(zip_out,dl_zip)
-    if hashlib.sha256(dl_apk.read_bytes()).hexdigest()!=apk_hash:
-        raise ValueError('Copied APK checksum mismatch: '+str(dl_apk))
-    if hashlib.sha256(dl_zip.read_bytes()).hexdigest()!=zip_hash:
-        raise ValueError('Copied source zip checksum mismatch: '+str(dl_zip))
-    print('Copied to Downloads:',dl_apk,'and',dl_zip)
+try:
+    with tempfile.TemporaryDirectory(dir=build) as t:
+        d=Path(t)
+        classes=d/'classes';classes.mkdir()
+        with zipfile.ZipFile(ort) as runtime:
+            runtime.extract('classes.jar',d)
+        run(jdk/('javac'+exe),'-source','8','-target','8','-Xlint:-options','-encoding','UTF-8','-classpath',d/'classes.jar','-bootclasspath',str(android)+os.pathsep+str(tools/'core-lambda-stubs.jar'),'-d',classes,*sorted((src/'java').rglob('*.java')),*sorted((src.parent/'sdk'/'java').rglob('*.java')))
+        run(java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','26','--lib',android,'--output',d,d/'classes.jar',*sorted(classes.rglob('*.class')))
+        run(aapt,'compile','--dir',src/'res','-o',d/'resources.zip')
+        apk=package_apk(d)
+        destination=build/apk.name
+        if destination.exists():
+            def signer(file):
+                data=subprocess.check_output([java,'-jar',tools/'lib/apksigner.jar','verify','--print-certs',file],text=True)
+                return re.search(r'certificate SHA-256 digest: ([a-fA-F0-9]{64})',data)[1]
+            if signer(destination)!=signer(apk):
+                raise ValueError('Signing certificate changed. The existing Live APK was preserved.')
+        with zipfile.ZipFile(apk) as bundle:
+            tracks = [v for v in bundle.infolist() if v.filename.startswith('assets/listening/') and v.filename.endswith('.mp3')]
+            if len(tracks) != 96 or any(v.compress_type != zipfile.ZIP_STORED for v in tracks):
+                raise ValueError('Offline playback requires 96 uncompressed listening files')
+            for asset in (src/'assets').rglob('*'):
+                if asset.is_file() and bundle.read(asset.relative_to(src).as_posix())!=asset.read_bytes():
+                    raise ValueError('Asset differs from project: '+asset.name)
+        out=apk.replace(destination)
+        apk_hash=hashlib.sha256(out.read_bytes()).hexdigest()
+        print(out,apk_hash)
+        source_zip=build/f'Cadence-Live-{version_name}-source.zip'
+        staged_zip=d/source_zip.name
+        source_count=write_source_zip(staged_zip,version_name,keys)
+        zip_out=staged_zip.replace(source_zip)
+        zip_hash=hashlib.sha256(zip_out.read_bytes()).hexdigest()
+        print(zip_out,f'({source_count} files)',zip_hash)
+        keep_zips=3
+        for old_zip in sorted(build.glob('Cadence-Live-*-source.zip'),key=lambda p:p.stat().st_mtime,reverse=True)[keep_zips:]:
+            old_zip.unlink(missing_ok=True)
+        downloads=Path(os.environ['CADENCE_DOWNLOADS_DIR']).expanduser().resolve() if os.environ.get('CADENCE_DOWNLOADS_DIR') else Path.home()/'Downloads'
+        dl_apk=downloads/out.name
+        dl_zip=downloads/zip_out.name
+        copy_atomic(out,dl_apk)
+        copy_atomic(zip_out,dl_zip)
+        if hashlib.sha256(dl_apk.read_bytes()).hexdigest()!=apk_hash:
+            raise ValueError('Copied APK checksum mismatch: '+str(dl_apk))
+        if hashlib.sha256(dl_zip.read_bytes()).hexdigest()!=zip_hash:
+            raise ValueError('Copied source zip checksum mismatch: '+str(dl_zip))
+        print('Copied to Downloads:',dl_apk,'and',dl_zip)
+except BaseException:
+    settings_path.write_bytes(orig_settings_bytes)
+    app_js_path.write_bytes(orig_app_js_bytes)
+    print(f'Build failed; restored version to {old_version_name} ({old_version_code})',flush=True)
+    raise

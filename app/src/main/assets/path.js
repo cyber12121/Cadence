@@ -182,7 +182,10 @@ function listenReview(r){
   return '<p>'+esc(q[k])+'</p>'+(answered?'<b>'+(choices[i]?'Correct · ':'Answer · ')+esc(q[k+1])+'</b>':
    '<div class="choices">'+order.map(right=>btn('listenAnswer',esc(q[k+(right?1:2)]),'choice','',i+'-'+Number(right))).join('')+'</div>');
  }).join('');
- return box(eyebrow('Listening check')+body+(choices.every(x=>typeof x==='boolean')&&choices.length===2?
+ return box(eyebrow('Listening check')+body+
+  btn('shadowRetell','Shadow this story','soft','sound')+
+  '<small>Echo the passage aloud for an offline ZIPA pronunciation check.</small>'+
+  (choices.every(x=>typeof x==='boolean')&&choices.length===2?
   dataLine('Answer key',choices.filter(Boolean).length+' / 2')+'<details><summary>Read the passage</summary><p>'+esc(q[0])+'</p></details>':'')+
   (r.focusKey==='listening'?reviewStatus(r)+(r.usedHint||r.parent||!r.listened||r.voice<10?'<small>For scheduled review, listen and speak for ten seconds on a fresh attempt without revealing the text.</small>':''):
    r.usedHint||r.parent||!r.listened||r.voice<5?'<small>For an independent result, listen and speak for five seconds on a first attempt without revealing the text.</small>':''));

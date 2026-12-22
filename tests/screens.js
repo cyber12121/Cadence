@@ -120,7 +120,7 @@ function snap(){
   state.log=[r];go('practice');
   if(view==='hour7'||view==='plan7'){act('minutes',view==='hour7'?60:45);go('home');if($('moreSteps'))$('moreSteps').open=true}
   if(view==='studio7'){act('openCat','listen');$('sounds7').open=true}
-  if(view==='advanced7'){act('openCat','speak');$('lifeLab').open=true}
+  if(view==='advanced7'){act('live');act('liveRoles24')}
   if(view==='drill7')act('soundLesson7',3);
   if(view==='month7'||view==='setC7'){act('exams');act('paperForm','2');$('monthPapers').open=true;if(view==='setC7')act('mockListen')}
   if(view==='resume7'){act('history',r.id);act('resume7',r.id)}
@@ -129,7 +129,7 @@ function snap(){
  }else if(['labs','liveListen','hiddenPassage','weekPlan','weekSheet','examGap','examTimed','examDialog','route','targeted','targetReview','examRead','examUsage','examWrite','examWritten','examHub','examPaper','examScore','examTalk','voiceSetup','challenges','listening','quiz','skillMap','weekly','longPlan','deepGrammar','usage','checkReport'].includes(view)){
   saveLevel('B2');googleReady=true;
   if(['labs','liveListen','hiddenPassage'].includes(view)){
-   go('practice');act('openCat','speak');$('lifeLab').open=true;$('lifeLab').scrollIntoView?.();
+   go('live');act('liveRoles24');
    if(view!=='labs')act('roleLab','listen');
    if(view==='hiddenPassage'){
     act('startLive');call.configured=true;call.send=()=>{};call.native({id:call.id,type:'ready'});

@@ -112,7 +112,16 @@ try{
  }
  if(fixture==='practice'){
   check(document.querySelectorAll('.catCard').length===4,'four categories');
-  find('[data-a=openCat][data-v=exams]').click();check(find('[data-a=exams]')&&!$('sounds7'),'exams filter');
+  check(!find('[data-a=openCat][data-v=exams]')&&find('[data-a=coach21]'),'pronunciation shortcut and four skill categories');
+  find('[data-a=openCat][data-v=speak]').click();
+  check(find('[data-a=mode][data-v=debate]')&&find('[data-a=roleLab][data-v=interview]'),'valuable speaking items visible');
+  check(!find('[data-a=path40]')&&!$('lifeLab')&&!$('soloDrills24'),'redundant speaking items removed');
+  checkSize();go('practice');
+  find('[data-a=openCat][data-v=grammar]').click();
+  check(find('[data-a=grammarBank36]')&&!find('[data-a=transfer40]')&&!$('sounds7'),'grammar simplified');
+  go('practice');find('[data-a=openCat][data-v=vocab]').click();
+  check(find('[data-a=bank22]')&&!find('[data-a=transfer40]'),'vocab simplified');
+  go('practice');find('[data-a=openCat][data-v=grammar]').click();
   find('[data-a=practiceHome]').click();
   find('[data-a=openCat][data-v=listen]').click();check($('sounds7')&&!find('[data-a=exams]'),'listen filter');
   $('sounds7').open=true;
@@ -193,9 +202,7 @@ try{
   check(state.prefs.style==='colleague'&&state.prefs.voice==='Aoede'&&state.prefs.pause==='patient','voice settings not saved');
  }
  if(fixture==='hour7'||fixture==='plan7'){
-  check(document.querySelectorAll('#daily [data-a=slot]').length===7,'missing expanded plan');
-  find('#daily [data-a=slot][data-v="6"]').click();
-  check(lesson.mode==='vocab','last step unavailable');
+  check(find('.dayCard')&&find('#todayRevision'),'daily plan and revision');
  }
  if(fixture==='month7'){
   find('[data-a=monthStart][data-v="reading"]').click();
@@ -211,13 +218,10 @@ try{
   find('[data-a=startPlan8]').click();check(page==='setup','plan navigation');
  }
  if(fixture==='network8')check(find('#mute').disabled&&find('#micState').textContent.includes('paused'),'microphone not paused');
- if(fixture==='partial8')check(find('[data-a=slot]').textContent.includes('Retry'),'partial step action');
+ if(fixture==='partial8')check(find('.dayCard')&&find('#todayRevision'),'daily plan and revision');
  if(fixture==='recover8'){find('[data-a=restore8]').click();check(page==='report','no draft');}
  if(fixture==='longPlan'){
-  check(document.querySelectorAll('#daily [data-a=slot]').length===6,'missing lesson steps');
-  $('moreToday').open=true;
-  find('[data-a=minutes][data-v="15"]').click();
-  check(document.querySelectorAll('#daily [data-a=slot]').length===4,'short plan unavailable');
+  check(find('.dayCard')&&find('#todayRevision'),'daily lesson and optional revision');
  }
  if(fixture==='book'){
   find('#bookBands [data-v="C2"]').click();
@@ -303,7 +307,9 @@ try{
    checkSize();
   }
   find('[data-a=progressSeg][data-v=overview]').click();
-  find('[data-a=grammarBank36]').click();checkSize();
+  find('#nav [data-v=practice]').click();
+  find('[data-a=openCat][data-v=grammar]').click();
+  find('[data-a=grammarBank36]').click();check(find('.sheet')?.textContent.includes('Grammar bank'),'grammar bank from Practice');checkSize();
  }
  if(fixture==='vocabBank22'){
   const field=find('#filterWords22');field.value='connection';field.dispatchEvent(new Event('input',{bubbles:true}));
@@ -331,8 +337,17 @@ try{
   check(page==='live'&&liveTask.own?.title.includes('colleague'),'personalised role-play');
  }
  if(fixture==='returning'){
-  $('moreToday').open=true;checkSize();
-  find('[data-a=allSessions]').click();
+  check(find('.dayCard')&&find('#todayRevision'),'today revision visible');
+  check(!find('#moreSteps')&&!find('[data-a=resume7]')&&!find('.studioStrip'),'removed continue and 15m lesson from today');
+  find('#dayAgenda summary').click();checkSize();
+  find('[data-a=dayPrefs]').click();checkSize();
+  find('#dayMinutes').value='60';find('[data-a=daySave]').click();
+  check(find('#dayAgenda').querySelectorAll('li').length===7,'seven daily activities');
+  find('#dayRevision summary').click();
+  find('[data-a=todayRevTab][data-v=recent]').click();checkSize();
+  find('#nav [data-v=progress]').click();
+  find('[data-a=progressSeg][data-v=history]').click();
+  find('[data-a=histFilter][data-v=all]').click();
   check($('sessionHistory')&&historyFilter==='all'&&find('[data-a=history]'),'history link');
  }
  if(fixture==='catalog'){
@@ -351,8 +366,8 @@ try{
    const actions=[];
    function visit(node){if(node?.handle)actions.push(node);for(const child of node?.kids||[])visit(child)}
    visit(native.body);
-   check(actions.some(n=>n.label==='Record one word'),'Compose action label');
-   const listen=actions.find(n=>n.label?.includes('sheep')&&n.tone==='soft');
+   check(actions.some(n=>n.label==='Record take'),'Compose action label');
+   const listen=actions.find(n=>n.label==='Coach');check(listen,'Coach playback available');
    if(listen){window.uiAction21(listen.handle,null,true);check(calls.at(-1)[0]==='speak','native event binding')}
   }
  }

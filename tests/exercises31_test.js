@@ -26,7 +26,8 @@ const act=(a,v='')=>assert.ok(studio.action('studio'+a,String(v)),a);
 const current=()=>saved.events.at(-1);
 act('Open');assert.match(output,/Adaptive drill/);assert.match(output,/listen-4/);
 assert.match(output,/Pronunciation coach/);
-act('Live','1');assert.deepEqual(liveCall,{focus:1,target:undefined});assert.ok(hidden>0);
+assert.doesNotMatch(output,/optional Gemini/);
+assert.equal(studio.action('studioLive','1'),false);
 delta=1;act('Open');assert.match(output,/listen-6/);
 act('Due','odd-7');assert.equal(saved.draft.pair,7);
 for(let j=0;j<5;j++){
@@ -59,25 +60,24 @@ for(const kind of ['rapid','link','stress','picture','story','life','debate','so
  act('Lesson',kind);assert.match(studio.resume(),/Continue practice/);
  if(kind==='link'){act('Phrase','0');assert.equal(calls.at(-1).v.text,'Pick it up')}
  if(['sound','link','stress'].includes(kind)){
-  assert.match(output,/Practise with Gemini Live/);
-  act('Live',kind+'-0');
-  assert.equal(liveCall.focus,kind==='sound'?2:3);
-  assert.ok(liveCall.target.length>0);
+  assert.doesNotMatch(output,/Practise with Gemini Live/);
+  assert.equal(studio.action('studioLive',kind+'-0'),false);
  }
  act('Record');if(kind==='rapid')assert.equal(lesson.seconds,10);
- if(['sound','link','stress'].includes(kind))assert.match(studio.selfCheck(lesson),/Practise with Gemini Live/);
+ if(['sound','link','stress'].includes(kind))assert.doesNotMatch(studio.selfCheck(lesson),/Practise with Gemini Live/);
  if(['picture','sound'].includes(kind))assert.match(studio.visual(lesson),/role="img"/);
  studio.completed({...lesson,voice:0});assert.equal(saved.draft.i,0);
  studio.completed({...lesson,voice:5});assert.equal(saved.draft.i,1);
  assert.equal(current().correct,null);assert.equal(current().kind,kind);
 }
 act('Game','match');act('Play');act('Pick',saved.draft.key);
-assert.match(output,/Compare with Gemini Live/);
-act('GameLive');assert.equal(liveCall.focus,2);assert.match(liveCall.target,/ and /);
+assert.doesNotMatch(output,/Compare with Gemini Live/);
+assert.equal(studio.action('studioGameLive',''),false);
 context.item={id:'test',mode:'shadow',seconds:90,text:'need',ai:{usable:true,shadow:true,word_notes:[
  {index:'1',word:'need',heard:'Distinct',status:'clear',start_ms:'33100',end_ms:'33600'}]}};
 studio=load();act('Clip',0);assert.equal(calls.at(-1).v.from21,33100);assert.equal(calls.at(-1).v.to21,33600);
-act('Word',0);assert.match(output,/Practise word with Gemini Live/);
-act('WordLive',0);assert.deepEqual(liveCall,{focus:1,target:'need'});
+act('Word',0);assert.match(output,/Practise this word/);
+assert.doesNotMatch(output,/Gemini Live/);
+act('WordOffline',0);assert.deepEqual(liveCall,{focus:1,target:'need'});
 assert.ok(calls.every(c=>['play','speak'].includes(c.a)));
 console.log('Studio practice, resume, learning events and long replay checks passed');

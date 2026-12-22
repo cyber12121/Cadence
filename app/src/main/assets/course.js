@@ -57,7 +57,7 @@ const dayNo=t=>{let d=new Date(t);return Date.UTC(d.getFullYear(),d.getMonth(),d
 const suggest=state=>{
  let reports=state.log.filter(r=>r.ai&&r.ai.usable);
  let estimates=reports.filter(r=>r.mode!=='geminiChat').slice(0,6);
- let worst=Object.keys(skills).map(s=>{let v=estimates.map(r=>levels.indexOf(r.ai.levels[s])).filter(n=>n>=0);return [s,v.length?v.reduce((a,b)=>a+b)/v.length:99]}).sort((a,b)=>a[1]-b[1]);
+ let worst=Object.keys(skills).map(s=>{let v=estimates.map(r=>levels.indexOf(r.ai.levels?.[s])).filter(n=>n>=0);return [s,v.length?v.reduce((a,b)=>a+b)/v.length:99]}).sort((a,b)=>a[1]-b[1]);
  let weak=worst[0][1]===99?'coherence':worst[0][0];
  let last=reports[0];
  return {weak,tip:last&&last.ai.focus ||advice[weak],drill:last&&last.ai.drill||'',mode:({fluency:'topic',accuracy:'upgrade',clarity:'shadow',coherence:'retell',interaction:'conversation',range:'vocab'})[weak]};
@@ -138,7 +138,7 @@ function normalizePhrase(value){
 }
 // Keep explicit style preferences visible without adding them to mistake history.
 function optionalWording(c){
- if(c.kind==='grammar')return false;
+ if(c.kind==='style'||c.kind==='optional')return true;
  return /^(?:optional(?: wording| improvement| alternative)?|style|stylistic(?: preference| improvement)?|naturalness|more natural(?: phrasing)?|word choice \(optional\))$/i.test((c.tag||'').trim())||
   /^(?:optional\b|both (?:are|versions are) correct\b|your (?:original|sentence|wording) (?:is|was) (?:also )?(?:correct|natural)\b)/i.test((c.why||'').trim());
 }
@@ -182,8 +182,9 @@ function errors(state){
    const wait=[1,3,7,14,30][Math.min(dates,4)];
    const lastGoodAt=p?.lastGoodAt||0,lastFailAt=p?.lastFailAt||0;
    const strictMastered=wins>=3&&contexts>=2&&(!lastFailAt||lastGoodAt>lastFailAt);
+   const needsFreshContext=!strictMastered&&wins>=2&&contexts<2;
    const stage=classifySkillStage({count:1,dates,contexts,wins,guided:p?.guided||0,repaired:p?.repaired||0,fails:p?.fails||0,spanDays,lastGoodAt,lastFailAt,lastCorrAt:r.time||0,strictMastered});
-   result.push({...x,sessionId:r.id,tag,attempts:p?.count||0,wins,dates,contexts,guidedCount:p?.guided||0,repairedCount:p?.repaired||0,failCount:p?.fails||0,lastSeen:Math.max(r.time||0,p?.lastAt||0),lastGoodAt,lastFailAt,spanDays,strictMastered,stage,mastered:wins===3,
+   result.push({...x,sessionId:r.id,tag,attempts:p?.count||0,wins,dates,contexts,guidedCount:p?.guided||0,repairedCount:p?.repaired||0,failCount:p?.fails||0,lastSeen:Math.max(r.time||0,p?.lastAt||0),lastGoodAt,lastFailAt,spanDays,strictMastered,needsFreshContext,stage,mastered:strictMastered,
      due:dayNo(p?.ratedAt||r.time)+wait,drill:r.ai.drill});
   }
   if(r.repair){
@@ -238,8 +239,14 @@ function participation(r){
     !r.grade&&!r.usedHint&&!r.parent)return {done:false,why:'Rate your attempt.',review:true};
  return {done:true,why:''};
 }
-function schedule(state,now=Date.now(),phrase=''){
- const focus=suggest(state),due=errors(state).find(e=>e.due<=dayNo(now));
+// One ordering for the daily plan, Progress and the speaking challenge.
+// Filter first so sorting never changes the notebook's source indices.
+function dueCorrections(rows,today){
+ return rows.filter(e=>!e.strictMastered&&!e.mastered&&e.due<=today)
+  .sort((a,b)=>(b.failCount||0)-(a.failCount||0)||a.due-b.due);
+}
+function schedule(state,now=Date.now(),phrase='',evidence=errors(state)){
+ const focus=suggest(state),due=dueCorrections(evidence,dayNo(now))[0];
  const task=focus.drill||['shadow','topic'].includes(focus.mode)?'drill':focus.mode;
  const plan=[
   {mode:'shadow',seconds:120,title:'Sound warm-up'},
@@ -307,9 +314,10 @@ function lesson(state,mode,opts={}){
  return {mode,prompt,heading,text,hint,question,repair,seconds:opts.seconds||m[3],slot:Number.isInteger(opts.slot)?opts.slot:-1,level:state.level,prep:mode==='topic'?30:0,usedHint:false,turn:0,context:'',parent:'',...opts.override};
 }
 function stats(ai,seconds){
- let words=(ai.transcript.match(/[a-z]+(?:['’-][a-z]+)*/gi)||[]).length;
- let fillers=(ai.transcript.match(/\b(um+|uh+|erm+|er+)\b/ig)||[]).length;
- return {words,fillers,pace:seconds>0?Math.round(words*60/seconds):0};
+ const text=typeof ai?.transcript==='string'?ai.transcript:'';
+ let words=(text.match(/[a-z]+(?:['’-][a-z]+)*/gi)||[]).length;
+ let fillers=(text.match(/\b(um+|uh+|erm+|er+)\b/ig)||[]).length;
+ return {words,fillers,pace:Number.isFinite(seconds)&&seconds>0?Math.round(words*60/seconds):0};
 }
 const clean=(s,n=700)=>typeof s==='string'?s.trim().slice(0,n):'';
 // Imported notes contain coaching suggestions, never transcript or scoring evidence.
@@ -413,7 +421,7 @@ function collectPractice(r,v){
   if(!said||!better||tagKey(said)===tagKey(better)||seen.has(key))continue;
   seen.add(key);
   const correction={said,better,why:clean(x.why),tag:clean(x.tag,60)||'Expression'};
-  if(['grammar','usage'].includes(x.kind))correction.kind=x.kind;
+  if(['grammar','usage','style','optional'].includes(x.kind))correction.kind=x.kind;
   if(x.practice)correction.practice=clean(x.practice,220);
   if(x.impact==='high')correction.impact='high';
   if(typeof x.repeats==='string'&&x.repeats.trim())correction.repeats=x.repeats.split('|').slice(0,4).map(s=>clean(s,160)).filter(Boolean).join('|');
@@ -467,6 +475,7 @@ function groundQuotes(r,turns){
   (' '+tidy(u.quote).replace(/[^a-z0-9']+/g,' ')+' ').includes(' '+tidy(u.phrase).replace(/[^a-z0-9']+/g,' ').trim()+' '));
  if(r.nextPractice&&!genuine(r.nextPractice.quote))delete r.nextPractice;
  r.corrections=r.corrections.filter(c=>{
+  if(c.repeats)c.repeats=c.repeats.split('|').filter(genuine).join('|');
   // Sentence-ending punctuation is often supplied by the review rather than the caption.
   const said=c.said.replace(/[.!?]+$/,'');
   if(genuine(c.said))return true;
@@ -503,6 +512,15 @@ function estimate(r){
  return nums.length>=5?levels[nums[Math.floor((nums.length-1)/2)]]:'';
 }
 const required=3,rubric='8.0';
+function comparable(a,b){
+ const eligible=r=>r?.ai?.usable&&!r.flagged&&!r.edited&&!r.incomplete&&!r.usedHint&&!r.memoryUsed&&
+  !r.ai.tooShortForLevel&&r.ai.confidence!=='low'&&!r.textReview20;
+ return !!(eligible(a)&&eligible(b)&&a.mode===b.mode&&a.level===b.level&&a.ai.rubric===b.ai.rubric&&
+  (a.provider||a.ai.provider)===(b.provider||b.ai.provider)&&
+  (a.reportedModel||a.reportModel)===(b.reportedModel||b.reportModel)&&a.coaching===b.coaching&&a.mock?.kind===b.mock?.kind&&
+  !!a.mock===!!b.mock&&!!a.check===!!b.check&&!!a.audioReview23===!!b.audioReview23&&
+  !!a.ai.grammarOnly===!!b.ai.grammarOnly&&!!a.parent===!!b.parent);
+}
 function assess(r){
  const index=levels.indexOf(r.level),target=levels[Math.min(5,index+1)];
  const live=r.mode==='live',issues=[],ratings={};
@@ -560,6 +578,6 @@ function assessmentWindow(state){
 function passes(state){
  return state.level==='C2'?[]:assessmentWindow(state).filter(x=>x.passed).map(x=>x.r);
 }
-return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,skillKey,cleanPhrase,normalizePhrase,optionalWording,classifySkillStage,estimate,passes,repeatedAnswer,assessmentWindow,assess,required,rubric};
+return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,dueCorrections,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,skillKey,cleanPhrase,normalizePhrase,optionalWording,classifySkillStage,estimate,passes,repeatedAnswer,assessmentWindow,comparable,assess,required,rubric};
 })();
 if(typeof module!=='undefined')module.exports=Course;

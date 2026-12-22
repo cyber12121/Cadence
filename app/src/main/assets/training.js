@@ -19,7 +19,7 @@ function reportSteps(r){
  ];
 }
 function dailyPlan(p=profile()){
- const plan=C.schedule(learningState(),Date.now(),p.due[0]?.phrase);
+ const plan=C.schedule(learningState(),Date.now(),p.due[0]?.phrase,p.errors);
  const report=p.log.find(r=>r.ai?.usable);
  if(report){
   const steps=reportSteps(report);
@@ -77,11 +77,14 @@ function nextStep(r){
   '<p>'+esc(plan[next].title)+' · '+short(plan[next].seconds)+'</p>'+(next===r.slot?'<small>'+esc(C.participation(r).why)+'</small>':'')+btn('slot',label,'btn alt','arrow',next));
 }
 function masteryCard(){
- const all=C.errors(learningState()),mastered=all.filter(e=>e.mastered);
- const rows=all.map((e,i)=>({e,i})).sort((a,b)=>Number(a.e.mastered)-Number(b.e.mastered));
- const entries=rows.map(({e,i})=>line(e.tag,e.better,'refresh','notebook',i,pil(e.mastered?'Mastered':e.wins+' / 3')));
+ const all=C.errors(learningState()),mastered=all.filter(e=>e.strictMastered);
+ const rows=all.map((e,i)=>({e,i})).sort((a,b)=>Number(a.e.strictMastered)-Number(b.e.strictMastered));
+ const entries=rows.map(({e,i})=>{
+  const badge=e.strictMastered?'Mastered':e.needsFreshContext?'New situation':e.wins+' / 3';
+  return line(e.tag,e.better,'refresh','notebook',i,pil(badge));
+ });
  return fold('mastery','Mistake mastery',mastered.length+' of '+all.length+' mastered',
-  (entries.length?'<small>Recall checks are spaced 1, 3, 7 and 14 days apart. Three independent practice days count as self-rated mastery. A new mistake restarts the cycle.</small>'+
+  (entries.length?'<small>Recall checks are spaced 1, 3, 7 and 14 days apart. Mastery requires 3 independent review days across at least 2 different situations. A new mistake restarts the cycle.</small>'+
    list(entries.slice(0,5).join(''))+(entries.length>5?'<details><summary>More corrections</summary>'+list(entries.slice(5).join(''))+'</details>':''):
    box('Save a language report to start practising your corrections.')),'refresh');
 }
@@ -114,8 +117,7 @@ function soundCard(){
     (last.note.practice?'<div class="quote">'+esc(last.note.practice)+'</div>':'')+
     dataLine('Practice recordings',t.takes.length)+
     (attempt?'<small>Recent self-ratings, oldest first</small><p>'+graded.slice(0,4).reverse().map(x=>fmt(x.time)+' · '+(x.grade==='good'?'Clear':'Retry')).join('<br>')+'</p>':'')+
-    '<div class="tools">'+btn('soundExample','Listen','soft','sound',i)+btn('soundPractice','Practise','soft','mic',i)+'</div>'+
-    (t.label.length<=90?btn('wordCall','Check in Gemini Live','link','chat',i):'')+'</details>';
+    '<div class="tools">'+btn('soundExample','Listen','soft','sound',i)+btn('soundPractice','Practise','soft','mic',i)+'</div>'+'</details>';
  }).join('');
  return fold('tracker','Pronunciation tracker',sounds.length+(sounds.length===1?' target':' targets'),
   (body?'<small>Open a word or phrase to compare voice notes and rate your own recordings.</small>'+body+
@@ -253,16 +255,21 @@ function cleanSkillOutcomes22(rows,since=0){
   .map(({key,time,independent,hinted,failed})=>({key,time,independent,hinted,failed}));
 }
 function saveSkillOutcomes22(m,attempts){
- const summary={key:skillKey22(m),time:Date.now(),independent:0,hinted:0,failed:0};
- for(const a of attempts.slice(-1000)){
+ const summaries=new Map();
+ for(const a of attempts){
+  const key=skillKey22(a?.target36||m);
+  if(!summaries.has(key))summaries.set(key,{key,time:Date.now(),independent:0,hinted:0,failed:0});
+  const summary=summaries.get(key);
+  if(summary.independent+summary.hinted+summary.failed>=1000)continue;
   if(typeof a?.correct!=='boolean')continue;
   if(!a.correct)summary.failed++;
   else if(a.hinted===false)summary.independent++;
   else summary.hinted++;
  }
  const j=state.journal,old=j.skillOutcomes22||[];
- if(!cleanSkillOutcomes22([summary],j.since).length)return false;
- j.skillOutcomes22=[...old.slice(-1499),summary];
+ const rows=[...summaries.values()];
+ if(!rows.length||cleanSkillOutcomes22(rows,j.since).length!==rows.length)return false;
+ j.skillOutcomes22=[...old,...rows].slice(-1500);
  if(persist())return true;
  j.skillOutcomes22=old;return false;
 }

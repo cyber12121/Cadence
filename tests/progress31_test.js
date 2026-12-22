@@ -48,6 +48,9 @@ run(`
 const all=run('allProgress()'),week=run('weekProgress()');
 assert.match(all,/Latest complete sample/);
 assert.match(all,/Earlier complete sample/);
+assert.doesNotMatch(run("Progress31.view([b,{...c,mode:'live'}],summaries)"),/Earlier complete sample/);
+assert.doesNotMatch(run("Progress31.view([b,{...c,usedHint:true}],summaries)"),/Earlier complete sample/);
+assert.match(run("Progress31.view([b,{...c,ai:progressRatings('B2')}],summaries)"),/Next practice/);
 assert.doesNotMatch(week,/Earlier partial sample/);
 assert.match(all,/<th scope="row">1\. Fluency<\/th><td>B2<\/td><td>B1<\/td>/);
 const partial=run('Progress31.view([a,flagged],summaries)');
@@ -79,3 +82,20 @@ run('state.journal.since=progressNow;state.journal.learning31={events:[]}');
 assert.match(run('allProgress()'),/First voice<\/b><small>Earned/);
 assert.match(run('allProgress()'),/Finish an exercise to see it here/);
 console.log('PASS: progress reports, evidence boundaries, radar gaps, retention, goals and history-independent date filters');
+
+run(`state.log=Array.from({length:1200},(_,i)=>progressRow(500+i,1,{prompt:i===502?'Find this train':'Work'}));
+historySize=5;historyFilter='all';historySearch='';`);
+assert.equal(run('historyPage().visible.length'),50);
+assert.match(run('historyPage().more'),/1150 left/);
+assert.equal(run("historySearch='train';historyPage().visible[0].prompt"),'Find this train');
+assert.equal(run("historyGroups(historyPage().visible,Date.now()).includes('Find this train')"),true);
+
+const elapsed=performance.now();
+run(`let pageCalls=0;
+ D.loadPage=(size,offset)=>{pageCalls++;return JSON.stringify(state.log.slice(offset,offset+size))};
+ const loadedHistory=loadProfile(JSON.stringify({indexed:true}));`);
+assert.equal(run('loadedHistory.log.length'),1200);
+assert.equal(run('pageCalls'),13);
+const loaded=performance.now();
+const pageLength=run("historySearch='';historyGroups(historyPage().visible,Date.now()).length");
+console.log('Synthetic 1200 rows, 13 bridge reads (ms)',(loaded-elapsed).toFixed(1),'first 50 rendered (ms)',(performance.now()-loaded).toFixed(1),'HTML chars',pageLength);

@@ -129,9 +129,7 @@ const Learning31=(()=>{
  }
  const prompts={gentle:'Name a favourite activity. Say one thing you like about it.',auto:'Describe one of your interests. Explain how you started and give a friend one tip.',stretch:'Defend an opinion about a hobby. Address a counterargument and suggest a compromise.'};
  function nextSpeaking32(p){
-  const errors=C.errors(learningState()).filter(e=>!e.strictMastered&&e.due<=day());
-  errors.sort((a,b)=>b.failCount-a.failCount||a.due-b.due);
-  const e=errors[0],w=p.due.find(x=>x.contextVerdict==='revise'||x.lapses)||p.due[0];
+  const e=C.dueCorrections(p.errors||C.errors(learningState()),day())[0],w=p.due[0];
   if(!e&&!w)return null;
   const prompt=e?.practice||e?.drill||w?.practice||'Describe a recent decision, explain why you made it and give an example.';
   return {e,w,prompt};
@@ -142,7 +140,7 @@ const Learning31=(()=>{
   let step;
   if(p.dueBrain.length)step=line('Check '+p.dueBrain[0].tag,'A correction is due for a delayed check.','refresh','recall10',p.dueBrain[0].key);
   else if(due&&!d.draft)step=line(labels[due.kind],due.stage?'Check what you remember after a break.':due.hinted?'Last time you used a hint. Try without one.':'Try a previous challenge again after a break.','refresh','studioDue',due.id);
-  else if(p.due.length)step=line('Recall “'+p.due[0].phrase+'”','This phrase is due for review.','book','recall',0);
+  else if(p.due.length)step=line('Recall “'+p.due[0].phrase+'”','This phrase is due for review.','book','recall',p.deck.findIndex(w=>w.key===p.due[0].key));
   else if(d.words.some(w=>w.due<=day()))step=line('Review your dictionary','A word you saved is due today.','book','card31',d.words.findIndex(w=>w.due<=day()));
   else if(d.interests)step=line('Talk about '+d.interests,'A short speaking prompt based on your interests.','mic','topic31');
   else if(p.log.some(r=>r.episode?.choice&&validEpisode10(r.episode))){

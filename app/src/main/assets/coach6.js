@@ -148,7 +148,10 @@ function weeklyData(p,now=Date.now()){
   const counts=new Map();
   for(const r of reviewed)for(const tag of new Set(activeCorrections(r).map(c=>C.skillKey(c.tag)).filter(Boolean)))counts.set(tag,(counts.get(tag)||0)+1);
   const repeatedGrammar=Object.fromEntries([...counts].filter(([,n])=>n>=2));
-  return {reviewedSessions:reviewed.length,repeatedGrammar,days,sessions:sessions.length,minutes:Math.round(sessions.reduce((m,r)=>m+(r.mode==='live'?r.seconds:r.voice),0)/60),
+  const safeSec=v=>typeof v==='number'&&Number.isFinite(v)&&v>0?Math.min(86400,v):0;
+  const liveMinutes=Math.round(sessions.filter(r=>r.mode==='live').reduce((m,r)=>m+safeSec(r.seconds),0)/60);
+  const speechMinutes=Math.round(sessions.filter(r=>r.mode!=='live').reduce((m,r)=>m+safeSec(r.voice),0)/60);
+  return {reviewedSessions:reviewed.length,repeatedGrammar,days,sessions:sessions.length,minutes:liveMinutes+speechMinutes,liveMinutes,speechMinutes,
    papers:papers.length,latestMarksOutOfFour:results,skills,pace:middle(timed.map(r=>r.speech.pace)),paceSamples:timed.length,
    replyMs:middle(sessions.map(r=>r.flow?.delay).filter(Number.isFinite)),
    fillerSounds:timed.reduce((n,r)=>n+r.speech.fillers,0),captionWords:timed.reduce((n,r)=>n+r.speech.words,0)};
@@ -183,9 +186,9 @@ function weekCard(p){
  const compare=(name,key,suffix='')=>dataLine(name,(b[key]??'—')+' → '+(c[key]??'—')+suffix);
  const listSkills=Object.keys(focusLabels).filter(k=>b.skills[k]||c.skills[k]);
  const scores=Object.entries(c.latestMarksOutOfFour).map(([k,n])=>dataLine(paperTitles[k.slice(0,-1)]+' '+k.slice(-1),n+' / 4')).join('');
- return fold('weekReview','Weekly review',data.level+' · '+c.days+(c.days===1?' active day · ':' active days · ')+c.minutes+' min',
-  '<small>Previous seven days → last seven days, including today. Practice time counts Live calls and recorded speech at this level.</small>'+
-  weeklyPractice22(p)+compare('Active days','days')+compare('Practice minutes','minutes')+compare('Sessions','sessions')+compare('Papers','papers')+
+ return fold('weekReview','Weekly review',data.level+' · '+c.days+(c.days===1?' active day':' active days')+(c.speechMinutes?' · '+c.speechMinutes+'m speech':'')+(c.liveMinutes?' · '+c.liveMinutes+'m live':''),
+  '<small>Previous seven days → last seven days, including today. Live call time (both speakers) is kept separate from estimated recorded speech.</small>'+
+  weeklyPractice22(p)+compare('Active days','days')+compare('Estimated recorded speech','speechMinutes',' min')+compare('Live call time','liveMinutes',' min')+compare('Sessions','sessions')+compare('Papers','papers')+
   (c.pace||b.pace?compare('Est. pace','pace',' wpm')+'<small>'+c.fillerSounds+' filler sounds in '+c.captionWords+' words from '+c.paceSamples+' timed samples this week.</small>':'')+
   (c.replyMs!=null||b.replyMs!=null?compare('Typical reply delay','replyMs',' ms'):'')+
   (scores?section('Latest attempts')+scores:'')+

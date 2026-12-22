@@ -37,6 +37,11 @@ vm.runInContext('('+function(){
  const restored=validateBackup(saved);
  assert.equal(restored.journal.skillOutcomes22.length,4);
  assert.equal(cleanSkillOutcomes22([{key:'unit:1',time:Date.now(),independent:-1,failed:0,hinted:0}]).length,0);
+ const beforeWord=skillStats22(word),beforeTag=skillStats22(tag);
+ assert.ok(saveSkillOutcomes22(tag,[{target36:word,correct:true,hinted:false},{target36:tag,correct:false},{target36:tag,correct:true,hinted:true}]));
+ assert.equal(skillStats22(word).independent,beforeWord.independent+1);
+ assert.equal(skillStats22(tag).failed,beforeTag.failed+1);
+ assert.equal(skillStats22(tag).sessions,beforeTag.sessions+1);
  const old=state.journal.skillOutcomes22;
  const save=D.save;D.save=()=>false;
  assert.equal(saveSkillOutcomes22(tag,[{correct:false}]),false);

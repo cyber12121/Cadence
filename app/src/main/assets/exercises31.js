@@ -183,7 +183,7 @@ function Exercises31(names,banks,emphasis){
   if(!d)return '';
   const {kind:k,i}=d,active=read(draft());
   const next=i+1<banks[k].length?btn('studioLesson',k==='story'?'Next episode':'Next prompt','link','arrow',k+'-'+(i+1)):all();
-  if(!isForm(k))return box(eyebrow(names[k])+(isShadow(k)?btn('studioLive','Practise with Gemini Live','link','sound',k+'-'+i):'')+next);
+  if(!isForm(k))return box(eyebrow(names[k])+next);
   return box(eyebrow('Compare your take')+compare(k,i)+btn('studioExample','Hear example','soft','sound',k+'-'+i)+
    (active?.kind===k&&active.i===i?mark(k,i):'')+next);
  }
@@ -228,7 +228,6 @@ function Exercises31(names,banks,emphasis){
    (k==='rapid'?'<small>You have 10 seconds once recording starts.</small>':'')+chunks+example+
    (shadow||hinted?playback('Hear example'):form?btn('studioReveal','Show example','soft','book'):''),
    btn('studioRecord',shadow?'Shadow this line':form?'Record my sentence':k==='rapid'?'Try a 10-second reply':'Record my response','btn','mic')+
-   (shadow?btn('studioLive','Practise with Gemini Live','link','sound',k+'-'+i):'')+
    (!form?btn('studioDone','I practised aloud','link','tick'):'')+footer(d));
  }
  function update(d){
@@ -252,18 +251,6 @@ function Exercises31(names,banks,emphasis){
  }
  const normalize=s=>s.toLowerCase().replace(/[.,?!]/g,'').replace(/\s+/g,' ').trim();
  function action(a,v){
-  if(a==='studioLive'){
-   const match=/^(sound|link|stress)-(\d+)$/.exec(v);
-   if(match){
-    const [,k,n]=match,i=Number(n);
-    if(valid(k,i)){
-     const focus=k==='sound'?2:3;
-     const target=k==='sound'?shapes[i][1]+' — '+textFor(k,i):textFor(k,i);
-     hide();clearSound();startVoice28(focus,target);
-    }
-   }
-   return true;
-  }
   if(['studioLesson','studioDue','studioExample'].includes(a)){
    const match=/^([a-z]+)(?:-(\d+))?$/.exec(v);
    if(!match)return true;

@@ -181,12 +181,12 @@ function reconcileSkills(log,now=Date.now()){
   }
  }
  const mastered=new Set();
- for(const e of rawErrors)if(e.mastered)mastered.add(e.tag);
+ for(const e of rawErrors)if(e.strictMastered===true)mastered.add(e.tag);
  for(const [tag,t] of brainByTag){
   const mAt=masteredAt.get(tag)||0,fAt=failedRepairAt.get(tag)||0,cAt=latestCorrAt.get(tag)||0;
   if(mastered.has(tag)&&(t.lastFail||0)>mAt){
    mastered.delete(tag);
-  }else if(t.solid&&fAt<=(t.last||0)&&t.r.time>=cAt){
+  }else if(t.solid&&t.contexts?.size>=2&&fAt<=(t.last||0)&&t.r.time>=cAt){
    mastered.add(tag);
   }
  }
@@ -195,7 +195,8 @@ function reconcileSkills(log,now=Date.now()){
  const errors=rawErrors.map(e=>{
   const t=brainByTag.get(e.tag);
   const m=mastered.has(e.tag);
-  const reopened=!!(e.mastered&&!m&&t)||!!t?.reopened;
+  const wasStrict=!!e.strictMastered;
+  const reopened=!!(wasStrict&&!m&&t)||!!t?.reopened;
   const count=Math.max(corrCount.get(e.tag)||1,t?.count||0);
   const dates=Math.max(e.dates||0,t?.uses?.size||0);
   const contexts=Math.max(e.contexts||0,t?.contexts?.size||0);
@@ -209,17 +210,18 @@ function reconcileSkills(log,now=Date.now()){
    count,dates,contexts,wins:e.wins||0,guided:e.guidedCount||0,repaired:e.repairedCount||0,
    fails,brainStage,brainUses,spanDays:e.spanDays||0,
    lastGoodAt,lastFailAt,lastCorrAt,reopened,
-   failedAfterMastery:e.mastered&&!m,wasMastered:e.mastered||!!t?.masteredByError
+   failedAfterMastery:wasStrict&&!m,wasMastered:wasStrict||!!t?.masteredByError,
+   strictMastered:m&&contexts>=2&&(!lastFailAt||lastGoodAt>lastFailAt)
   });
   const due=reopened&&t?Math.min(e.due,t.due):(t?Math.min(e.due,t.due):e.due);
   skillLifecycle.push({
    tag:e.tag,key:skillKeyOf(e.tag),stage,count,dates,contexts,wins:e.wins||0,due,lastSeen,
    evidence:{dates,contexts,guided:e.guidedCount||0,repaired:e.repairedCount||0,fails,brainStage,brainUses,spanDays:e.spanDays||0,lastGoodAt,lastFailAt,reopened}
   });
-  if(e.mastered&&!m&&t){
-   return {...e,mastered:false,reopened:true,stage,due:Math.min(e.due,t.due)};
+  if(wasStrict&&!m&&t){
+   return {...e,mastered:false,strictMastered:false,reopened:true,stage,due:Math.min(e.due,t.due)};
   }
-  return m===e.mastered&&stage===e.stage?e:{...e,mastered:m,stage};
+  return m===e.mastered&&m===e.strictMastered&&stage===e.stage?e:{...e,mastered:m,strictMastered:m,stage};
  });
  skillLifecycle.sort((a,b)=>(stageOrder[a.stage]??9)-(stageOrder[b.stage]??9)||a.due-b.due||b.count-a.count);
  const dueBrain=brain?brain.due.filter(t=>!mastered.has(t.tag||canonicalSkillTag(typeof skillTags10!=='undefined'&&skillTags10[t.key]||t.key))):[];
@@ -498,7 +500,9 @@ function journal(v={}){
  const levels=Array.isArray(v?.levels)?v.levels.filter(e=>C.levels.includes(e?.level)&&Number.isFinite(e.time)&&e.time>0&&e.time<=Date.now()+86400000).map(e=>({level:e.level,time:e.time})):[];
  const reviews=Array.isArray(v?.reviews)?v.reviews.filter(e=>/^[a-f0-9]{32}:(?:[0-7]|d[a-f0-9]{1,8})$/.test(e?.key)&&Number.isInteger(e.day)&&e.day>0&&e.day<=C.dayNo(Date.now())+1&&Number.isInteger(e.stage)&&e.stage>=0&&e.stage<=7).map(({key,day,stage,lapses})=>({key,day,stage,lapses:Number.isInteger(lapses)?Math.min(999,Math.max(0,lapses)):0})):[];
  const aim=typeof v?.aim==='string'?v.aim.trim().replace(/\s+/g,' ').slice(0,150):'';
- return {skillOutcomes22:cleanSkillOutcomes22(v?.skillOutcomes22,v?.since),esl31:typeof Esl31==='undefined'?null:Esl31.clean(v?.esl31),learning31:typeof Learning31==='undefined'?{}:Learning31.clean(v?.learning31,Number.isFinite(v?.since)?Math.min(Date.now(),v.since):0),days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
+ return {language:typeof DayLanguage==='undefined'?{}:DayLanguage.clean(v?.language),
+  dayDifficulty:['easy','right','hard'].includes(v?.dayDifficulty)?v.dayDifficulty:'',
+  dayLesson:typeof DayFlow==='undefined'?null:DayFlow.clean(v?.dayLesson),skillOutcomes22:cleanSkillOutcomes22(v?.skillOutcomes22,v?.since),esl31:typeof Esl31==='undefined'?null:Esl31.clean(v?.esl31),learning31:typeof Learning31==='undefined'?{}:Learning31.clean(v?.learning31,Number.isFinite(v?.since)?Math.min(Date.now(),v.since):0),days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
 }
 function learningState(){
  const since=state.journal.since;
@@ -698,7 +702,7 @@ function gradePhrase(i,grade){
  if(!w||w.due>day)return;
  const old=state.journal.reviews,stage=grade==='good'?Math.min(7,w.stage+1):0;
  state.journal.reviews=old.filter(e=>e.key!==w.key).concat({key:w.key,day,stage,lapses:Math.min(999,w.lapses+Number(!stage&&w.stage>0))});
- if(!persist()){state.journal.reviews=old;return}
+ if(!persist()){state.journal.reviews=old;return false}
  hide();render(false);toast(spacing[stage]===1?'Review tomorrow.':'Next review in '+spacing[stage]+' days.');
 }
 function periodSummary(log){

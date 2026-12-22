@@ -47,7 +47,7 @@ function persist(action='change'){
  const oldDays=state.journal.days20;
  if(oldDays?.length)state.journal.days20=currentDays20();
  if(!saveJournal(action)){state.journal.days20=oldDays;feel('warn');toast('Unable to save changes. Check device storage.');return false}return true}
-function hide(){pendingHistoryDelete=[];if(typeof Esl31!=='undefined'&&!Esl31.leave())return;feedbackDraft=null;shareReport=false;consent=null; $('layer').innerHTML='';document.body.classList.remove('modal');if(returnFocus||$('app').inert)setModalFocus(false) }
+function hide(){if(typeof SpeakingPractice40!=='undefined')SpeakingPractice40.clear();pendingHistoryDelete=[];if(typeof Esl31!=='undefined'&&!Esl31.leave())return;feedbackDraft=null;shareReport=false;consent=null; $('layer').innerHTML='';document.body.classList.remove('modal');if(returnFocus||$('app').inert)setModalFocus(false) }
 function sheet(title,body,actions=''){
  if(!$('layer').innerHTML)returnFocus=document.activeElement;
  $('layer').innerHTML=`<div class="veil"><section class="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="row sheetHead"><h2>${esc(title)}</h2>${circle('dismiss','Close','close')}</div>${body}${actions}</section></div>`;
@@ -68,35 +68,99 @@ function saveLevel(n){
  return true;
 }
 function levelPicker(){
- sheet('Your starting point',`<p>Choose the description that feels comfortable. You can adjust it after the speaking check.</p><div class="levels">${C.levels.map((l,i)=>btn('level',`<b>${l}</b>${C.aims[i]}`,'level '+(state.level===l&&state.setup?'chosen':''),'',l)).join('')}</div>`,btn('mode','Take a speaking assessment','btn alt','mic','placement'))
+ sheet('Your starting point',`<p>Choose a practice level that feels comfortable to set your exercises. This is not a CEFR assessment — take the optional speaking check for an estimate.</p><div class="levels">${C.levels.map((l,i)=>btn('level',`<b>${l}</b>${C.aims[i]}`,'level '+(state.level===l&&state.setup?'chosen':''),'',l)).join('')}</div>`,btn('mode','Take optional speaking assessment','btn alt','mic','placement')+btn('mode','Try a warm-up (no key)','link','play','topic'))
+}
+let todayRevTab='srs';
+function todayRevisionData(now=Date.now()){
+ const today=C.dayNo(now);
+ const allErrors=C.errors(learningState());
+ const srs=allErrors.map((e,idx)=>({e,idx})).filter(({e})=>!e.strictMastered&&e.due<=today);
+ const recentRows=learningState().log.filter(r=>Number.isFinite(r.time)&&r.time<=now&&now-r.time<=86400000);
+ const recent=recentRows.flatMap(r=>grammarMistakes36(r).map(({fix,index})=>({r,fix,index})));
+ return {srs,recent,allErrors};
+}
+function todayRevisionPanel(now=Date.now()){
+ const {srs,recent}=todayRevisionData(now);
+ const active=todayRevTab==='recent'?'recent':'srs';
+ const isSrs=active==='srs';
+ const items=isSrs?srs:recent;
+ const tabs='<div class="segControl segTwo todayRevTabs" role="tablist" aria-label="Revision">'+
+  '<button type="button" role="tab" data-a="todayRevTab" data-v="srs" aria-selected="'+isSrs+'" aria-pressed="'+isSrs+'">SRS'+(srs.length?' · '+srs.length:'')+'</button>'+
+  '<button type="button" role="tab" data-a="todayRevTab" data-v="recent" aria-selected="'+!isSrs+'" aria-pressed="'+!isSrs+'">Last 24h'+(recent.length?' · '+recent.length:'')+'</button></div>';
+ const actions=items.length?'<div class="todayRevActions">'+
+  btn('todayRevQuiz','Practice now','btn alt','book')+
+  btn('todayRevLive','Practise all with Gemini Live','btn nbLiveCta','mic')+'</div>':'';
+ const rows=isSrs?
+  srs.map(({e,idx})=>{
+   const status=e.needsFreshContext?'New situation':e.wins?e.wins+'/3':'Due now';
+   return '<button class="nbEntry" data-a="notebook" data-v="'+idx+'">'+
+    '<div class="nbEntryBody"><div class="nbLine isBetter">'+ic('refresh')+'<span class="nbBetter">'+esc(e.better||e.tag)+'</span></div>'+
+    '<div class="nbLine isNote"><span class="nbNote">'+esc(e.tag)+' · '+esc(status)+'</span></div></div>'+ic('right')+'</button>';
+  }).join(''):
+  recent.map(({r,fix,index})=>grammarNotebookRow36(r,fix,index)).join('');
+ const murphyUnits=(()=>{
+  if(!grammarIndex.length||typeof chapterForCorrection!=='function')return [];
+  const seen=new Set(),out=[];
+  const sources=isSrs?srs.map(({e})=>[e,e.sessionId||'']):recent.map(({r,fix})=>[fix,r.id||'']);
+  for(const [fix,sid] of sources){
+   const u=chapterForCorrection(fix,sid);
+   if(!u||seen.has(u.id)||state.grammar?.dismissed?.includes(u.key))continue;
+   seen.add(u.id);out.push(u);
+   if(out.length>=3)break;
+  }
+  return out;
+ })();
+ const murphyBlock=murphyUnits.length?
+  '<div class="todayMurphy">'+section('Suggested grammar')+
+  list(murphyUnits.map(u=>line(murphyTitle(u.id),'Unit '+u.id+(u.canonicalTag?' · '+u.canonicalTag:''),'book','unit',u.id)).join(''))+'</div>':'';
+ const empty=isSrs?
+  '<div class="emptyState nbEmpty"><b>Nothing due for SRS right now.</b>'+(recent.length?btn('todayRevTab','Check Last 24h','link','arrow','recent'):'<small>New corrections repeat on a 1, 3, 7, 14 and 30 day schedule.</small>')+'</div>':
+  '<div class="emptyState nbEmpty"><b>No mistakes in the last 24 hours.</b><small>Complete a speaking review to add new items here.</small></div>';
+ return '<section class="todayRevision" id="todayRevision" aria-label="Revision">'+tabs+actions+
+  (rows?'<div class="list nbList todayRevList">'+rows+'</div>':empty)+murphyBlock+'</section>';
+}
+function startTodayRevQuiz(now=Date.now()){
+ const {srs,recent}=todayRevisionData(now);
+ const fixes=todayRevTab==='recent'?recent.map(x=>x.fix):srs.map(x=>x.e);
+ const questions=fixes.filter(f=>f?.said&&f?.better&&f.said!==f.better).map(fix=>({...grammarQuestions36(fix)[0],category:'Grammar',explanation:fix.why}));
+ if(!questions.length)return toast('No mistakes ready to practise.');
+ dayRound36={questions,index:0,answered:false,score:0};
+ showDayQuestion36();
+}
+function startTodayRevLive(now=Date.now()){
+ const {srs,recent}=todayRevisionData(now);
+ const fixes=todayRevTab==='recent'?recent.map(x=>x.fix):srs.map(x=>x.e);
+ const seen=new Set();
+ const targets=fixes.map(f=>cleanMistake28(f)).filter(m=>{
+  if(!m||!m.better)return false;
+  const key=JSON.stringify([m.practiceType||'grammar',m.said,m.better]).toLowerCase();
+  if(seen.has(key))return false;
+  seen.add(key);return true;
+ });
+ if(!targets.length)return toast('No mistakes ready to practise.');
+ startRound36(targets);
 }
 function home(){
- const memory=profile();
- memory.route=curriculum(memory);
- const plan=dailyPlan(memory),done=plan.filter(t=>t.done).length;
- const order=lessonOrder(plan),slot=order.find(i=>!plan[i].done)??-1,first=!state.setup,step=plan[slot];
+ const first=!state.setup;
  const date=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
- const title=first?'Find your level':step?C.modes[step.mode][0]:'Lesson complete';
- const detail=first?'Take a 3-minute speaking check.':step?step.title+' · '+(step.partial||short(step.seconds)):'You finished today’s lesson.';
- const action=first?btn('mode','Start assessment','btn lime','mic','placement'):step?
-  btn('slot',step.reviewId?'Finish review':step.partial?'Retry activity':done?'Continue lesson':'Start lesson','btn lime','play',slot):btn('go','Explore practice','btn lime','arrow','practice');
- const stepRow=i=>{const x=plan[i];return line(C.modes[x.mode][0],x.title+' · '+(x.partial?'Partial · '+x.partial:short(x.seconds)),x.done?'tick':C.modes[x.mode][2],'slot',i,x.done?pil('Done'):ic('right',17))};
- const lesson=fold('moreSteps','Your '+state.prefs.minutes+'-minute lesson',order.length+' activities',list(order.map(stepRow).join('')),'clock');
- const road=roadmap(memory),activePlan=!!state.journal.program;
  const recovery=recoveredDraft?group('<div id="recoverToday" class="foldBody"><b>Interrupted conversation</b><small>Review your saved draft</small>'+recoveryCard()+'</div>'):'';
- const resumeConversation=resumeButton(state.log.find(r=>resumeButton(r)));
- const moreBody=(first?shortcuts():'')+lessonLength()+
-  (first?'':extraReview(memory.route,plan))+
-  list(line('30-day plan',activePlan?'Day '+(road.index+1)+' · '+road.title:'Build a daily routine','clock','openPlan8')+
-   (state.log.length?line('All sessions','View full session history','clock','allSessions'):'')+
-   line('Tutor memory',memory.due.length?memory.due.length+' due for review':'Goals, phrases and pronunciation','target','tutor')+bookRow());
- return `<header class="brand"><span class="wordmark"><span class="mark">${ic('sound',23)}</span>Cadence</span><span class="rowHead">${circle('openFind','Find','search')}${btn('chooseLevel',(first?'Set level':state.level)+ic('right',16),'levelchip')}</span></header>
- <div class="panes"><div class="pane">${recovery}<article class="hero welcome">${wave()}<div class="heroTop">${eyebrow(esc(date))}<span>${first?'A1 – C2':done+' of '+plan.length+' done'}</span></div>
- <h1>${esc(title)}</h1><p>${esc(detail)}</p>${first?'':'<div class="progress8" aria-hidden="true">'+order.map(i=>'<i class="'+(plan[i].done?'full8':plan[i].partial?'some8':'')+'"></i>').join('')+'</div>'}${action}</article>
- ${first?'':nextLiveTarget22()+shortcuts()}${Studio.resume()}${resumeConversation}${first?Studio.strip(true):''}${Companion31.quota()}
+ if(first){
+  const moreBody=shortcuts()+lessonLength()+
+   list(line('30-day plan','Build a daily routine','clock','openPlan8')+
+    (state.log.length?line('All sessions','View full session history','clock','allSessions'):'')+
+    line('Tutor memory','Goals, phrases and pronunciation','target','tutor')+bookRow());
+  return `<header class="brand"><span class="wordmark"><span class="mark">${ic('sound',23)}</span>Cadence</span><span class="rowHead">${circle('openFind','Find','search')}${btn('chooseLevel','Set level'+ic('right',16),'levelchip')}</span></header>
+ <div class="panes"><div class="pane">${recovery}<article class="hero welcome"><div class="heroTop">${eyebrow(esc(date))}<span>A1 – C2</span></div>
+ <h1>Find your level</h1><p>Take an optional 3-minute speaking check or start offline.</p>${btn('mode','Start assessment','btn lime','mic','placement')}</article>
+ ${Studio.strip(true)}${Companion31.quota()}
  </div><div class="pane">
- ${first?startGuide8():''}
- <div class="group" id="daily">${lesson}${first?'':Learning31.today(memory)}${fold('moreToday','More from today','Lesson length, 30-day plan and memory',moreBody,'book')}</div></div></div>`;
+ ${startGuide8()}
+ <div class="group" id="daily">${fold('moreToday','More from today','Lesson length, 30-day plan and memory',moreBody,'book')}</div></div></div>`;
+ }
+ return `<header class="brand"><span class="wordmark"><span class="mark">${ic('sound',23)}</span>Cadence</span><span class="rowHead">${circle('openFind','Find','search')}${btn('chooseLevel',state.level+ic('right',16),'levelchip')}</span></header>
+ <div class="panes"><div class="pane">${recovery}${DayView.card(DayFlow.plan())}
+ ${Companion31.quota()}
+ </div><div class="pane">${fold('dayRevision','More revision','Due words and recent mistakes',todayRevisionPanel(),'book')}</div></div>`;
 }
 function shortcuts(){
  return `<div class="shortcuts">
@@ -105,13 +169,14 @@ function shortcuts(){
 }
 function practiceHomeBody(){
  const cards=practiceCategories.filter(([id])=>id!=='exams').map(([id,title,sub,icon])=>{
-  return '<button class="catCard" data-a="openCat" data-v="'+id+'"><span class="bubble">'+ic(icon)+'</span><div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div></button>';
+  return '<button class="catCard nbSkillRow" data-a="openCat" data-v="'+id+'"><span class="bubble">'+ic(icon)+'</span><div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div>'+ic('right',18)+'</button>';
  }).join('');
  const due=profile().deck.findIndex(w=>w.due<=C.dayNo(Date.now()));
+ const resumeHtml=resumeButton(state.log.find(r=>resumeButton(r)))+Studio.resume();
  return practiceLaunchers()+
-  '<div class="tools">'+btn('coach21','Pronunciation','soft','mic')+btn('shadow39','Shadowing','soft','sound')+
-  (due>=0?btn('recall','Review due word','soft','book',due):'')+'</div>'+section('Practice by skill')+'<div class="catGrid">'+cards+'</div>'+
-  '<div class="practiceExtras">'+line('Assessments & custom practice','','target','openCat','exams')+line('Speaking journal','','clock','day20')+line('Speaking studio','','sound','studioOpen')+'</div>'+
+  '<div class="tools nbQuickChips">'+btn('coach21','Pronunciation','soft','mic')+
+  (due>=0?btn('recall','Review a word','soft','book',due):'')+'</div>'+section('Practice by skill')+'<div class="catGrid nbSkillList">'+cards+'</div>'+
+  (resumeHtml?'<div class="practiceContinue">'+section('Continue')+resumeHtml+'</div>':'')+
   (state.log.length?more22('recentPractice','Recent activities',recentActivities()):'');
 }
 function latestGrammarDrill(rows){
@@ -127,27 +192,30 @@ function practiceCategoryView(cat){
  const row=x=>line(x.title,x.sub,x.icon,x.a,x.v);
  let body='';
  if(cat==='speak'){
-  const roles=Object.entries(roleLab).filter(([id])=>!advancedRoles[id]&&!['listen','sound'].includes(id)).map(([id,[t,d]])=>line(t,d,'chat','roleLab',id)).join('');
-  const stories=stories10.map(([t,scenes],i)=>line(t,'Episode '+(journey10(i).step+1)+' of '+scenes.length,'chat','story10',i)).join('');
-  const advanced=Object.entries(advancedRoles).map(([id,[t,d]])=>line(t,d,'chat','roleLab',id)).join('');
-  const soloRows=[
-   line(C.modes.debate[0],C.modes.debate[1],C.modes.debate[2],'mode','debate'),
-   line(C.modes.switch[0],C.modes.switch[1],C.modes.switch[2],'mode','switch'),
-   line('More ways to practise','Negotiation, explaining and more','target','challenges'),
-   ...thinking10.map(([t],i)=>line(t,'Speak without preparation','mic','think10',i))
-  ].join('');
-  body=list(line('Natural conversation','Follow the other speaker','chat','live')+categoryItems('speak').slice(0,2).map(row).join(''))+
-   group(fold('lifeLab','Role-plays & stories','Simulations, multi-part stories and C1–C2 tasks',
-     section('Real-world simulations')+roles+section('Story practice')+stories+section('Advanced · C1–C2')+advanced,'chat')+
-    fold('soloDrills24','Solo drills & debates','Debate, switch audiences and spontaneous prompts',soloRows,'mic'));
+  const examItems=categoryItems('exams');
+  const assessmentRows=examItems.slice(0,4).map(row).join('');
+  body=list(line('Natural conversation','Follow the other speaker','chat','live')+
+   categoryItems('speak').slice(0,2).map(row).join('')+
+   line(C.modes.debate[0],C.modes.debate[1],C.modes.debate[2],'mode','debate')+
+   line('Job interview','Practise a real interview with follow-ups','chat','roleLab','interview'))+
+   group(fold('speakAssessments','Assessments & checks','Practice exams, speaking checks and placement',assessmentRows,'flag'));
  }else if(cat==='listen'){
   const items=categoryItems('listen');
   const top=items.slice(0,4).map(row).join('');
   const mediaDrills=items.slice(4).map(row).join('');
-  body=section('Listening practice')+list(top)+group(fold('sounds7','Sound lessons','12 targeted sound and stress drills',mediaDrills,'sound'));
+  const soundGames=list(
+   line('Sound match','Listen and choose the word','ear','studioGame','match')+
+   line('Odd sound out','Find the different word in a trio','shuffle','studioGame','odd'));
+  const shadowDrills=list(
+   line('Shadowing','Listen, echo and compare your sounds offline','sound','shadow39')+
+   line('Use your own sentence','Type or paste text and practise it with ZIPA','book','custom39'));
+  body=section('Listening practice')+list(top)+shadowDrills+group(
+   fold('sounds7','Sound lessons','12 targeted sound and stress drills',mediaDrills,'sound')+
+   fold('listenGames','Sound games','Listen-and-choose ear training',soundGames,'ear'));
  }else if(cat==='grammar'){
   const items=categoryItems('grammar');
-  body=latestGrammarDrill(learningState().log)+list(items.map(row).join('')+line('Text practice','Type or paste an answer','book','type28'));
+  body=latestGrammarDrill(learningState().log)+list(items.map(row).join('')+line('Text practice','Type or paste an answer','book','type28'))+
+   group(fold('customPacks24','Custom JSON packs','Optional topic packs',packActivities(),'book'));
  }else if(cat==='exams'){
   const items=categoryItems('exams');
   body=tutorOverview28(profile())+section('Assessment')+list(items.slice(0,3).map(row).join(''))+
@@ -161,9 +229,9 @@ function practiceCategoryView(cat){
 }
 function practice(){
  if(practiceCat)return practiceCategoryView(practiceCat);
- return '<h1>Practice</h1>'+
-  '<div class="searchPill">'+ic('search',20)+'<input type="search" id="findInput" aria-label="Find activities and settings" placeholder="Find an activity or setting" value="'+esc(findQuery)+'"></div>'+
-  '<div id="practiceBody">'+(findQuery.trim()?findMarkup(findQuery):practiceHomeBody())+'</div>';
+ return '<div class="nbPractice"><div class="nbMasthead"><div class="nbTitleWrap"><h1>Practice</h1></div></div>'+
+  '<div class="searchPill">'+ic('search',20)+'<input type="search" id="findInput" aria-label="Find activities and settings" placeholder="Search activities and settings" value="'+esc(findQuery)+'"></div>'+
+  '<div id="practiceBody">'+(findQuery.trim()?findMarkup(findQuery):practiceHomeBody())+'</div></div>';
 }
 function googleKeyButtons(){
  return btn('googleKey',googleReady?'Replace Google key':'Add Google API key','btn','lock')+
@@ -215,6 +283,7 @@ function topicTools(t,extra=''){
   (t.own?btn('clearTopic','Use a suggestion','soft','shuffle'):extra)+'</div>';
 }
 function sourceNotes(t){
+ if(t.dayStep&&t===liveTask&&t.text)return '<div class="card"><b>Practice details sent to Google</b>'+t.text.split('\n').map(line=>'<p>'+esc(line)+'</p>').join('')+'</div>';
  return t.own&&t.text?'<details class="topicNotes"'+(t.resume?' open':'')+'><summary>'+(t.resume?'Context to send to Google':'Read passage or notes')+'</summary><p class="transcript">'+esc(t.text)+'</p></details>':'';
 }
 function pool23(kind=liveKind23,cat=liveCat23){
@@ -301,6 +370,7 @@ function soloPractice(){
    heading:esl?(esl.kind==='grammar'?'Grammar role-play':esl.category):'Solo role-play',episode:liveTask.episode,own,text:liveTask.text||'',level:liveLevel,
    esl23:esl?{id:esl.id,kind:esl.kind,title:esl.title,category:esl.category}:null
  }});
+ if(liveTask.dayStep){DayFlow.bind(lesson,'live');lesson.text='';lesson.seconds=Math.min(180,lesson.seconds);lesson.transfer40=true;render(false)}
 }
 
 function callOptionsFold24(){
@@ -349,7 +419,7 @@ function liveScreen(){
    (liveTask.mock&&!closing?mockCard():'')+
    (!liveTask.mock&&!closing&&liveTask.seconds?'<small id="liveAim" class="liveAim"></small>':'')+
    '<div class="row liveHeading">'+eyebrow('Live captions')+'<small>'+esc(call.lesson?.eslTopic?.category||state.goal)+'</small></div>'+
-   (liveTask.role==='listen'&&!closing?btn('showListening',call.showText?'Hide partner captions':'Reveal partner captions','link'):'')+
+   ((liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!closing?btn('showListening',call.showText?'Hide partner captions':'Reveal partner captions','link'):'')+
    '<div class="liveCaptions"><div class="card"><b>Gemini</b><p id="theirWords"></p></div>'+
    '<div class="card"><b>You</b><p id="myWords"></p></div></div>'+
    (!closing&&!liveTask.check?'<div class="liveHelp" role="group" aria-label="Ask your partner for help">'+
@@ -359,6 +429,7 @@ function liveScreen(){
    '<div class="sessionActions controls liveControls">'+(closing?btn('hangup','Skip to review','btn alt','arrow'):
     (call.lesson.manualTurn28?'<button class="btn alt" id="liveTurn28" data-a="liveTurn28">Speak</button>':'<button class="btn alt" data-a="mute" id="mute"></button>')+btn('finishCall',liveTask.noHistory?'Finish':'Finish &amp; review','btn','tick'))+'</div>';
  }
+ if(liveTask.dayStep)return DayFlow.preview(liveTask);
  if(liveTask.role==='mistake')return mistakeSetup28();
  if(liveTask.role==='sound')return voiceSetup28();
  const own=liveTask.own,esl=own?null:activeEslTopic23();
@@ -372,12 +443,12 @@ function liveScreen(){
   '<h1>'+esc(own?.title||esl?.title||C.scenes[state.goal][liveScene])+'</h1>'+
   (esl?'<small>'+(esl.kind==='grammar'?'Grammar-only feedback at the end':'Review your answers at the end')+' · '+esl.questions.length+' questions</small><p class="quote">'+esc(esl.questions[0])+'</p>':'')+'</article>'+
   (liveTask.mock?mockSetup():liveTask.check?checklist():liveTask.role?roleSetup():liveTask.episode?episodeSetup10():
-   topicTools(liveTask,esl?btn('browseLive23',liveCat23?esc(liveCat23):'Choose category','soft','book')+btn('nextScene','Shuffle','soft','shuffle'):btn('liveRoles24','Role-plays & stories','soft','chat')+btn('nextScene','Shuffle','soft','shuffle'))+
+   (liveTask.dayStep?'':topicTools(liveTask,esl?btn('browseLive23',liveCat23?esc(liveCat23):'Choose category','soft','book')+btn('nextScene','Shuffle','soft','shuffle'):btn('liveRoles24','Role-plays & stories','soft','chat')+btn('nextScene','Shuffle','soft','shuffle')))+
    (esl?eslModes31(esl)+'<details class="card" id="liveQs23"><summary>Questions ('+esl.questions.length+') · Start #'+(esl.startQ+1)+'</summary><small>Tap any question to ask it first. Gemini asks one at a time.</small>'+
     ensureLiveItem23().questions.map((q,qi)=>'<button type="button" class="liveQItem" data-a="pickQ23" data-v="'+qi+'" aria-pressed="'+(qi===esl.startQ)+'"><span>'+(qi+1)+'. '+esc(q)+'</span></button>').join('')+'</details>':'')+
    sourceNotes(liveTask)+
   (liveTask.adaptive?'<div class="adaptive"><p>'+(esl?'Gemini asks your topic questions one at a time in order and waits for your answer before moving on.':'Gemini adapts to what you say. Ask questions or take the lead.')+'</p>'+(liveTask.seconds?pil('Aim for '+short(liveTask.seconds)):'')+(esl?'':btn('solo','Record solo offline','link','mic'))+'</div>':'')+
-  (esl?'':callOptionsFold24()))+
+  (esl||liveTask.dayStep?'':callOptionsFold24()))+
   (!liveTask.check&&!liveTask.mock&&!liveTask.role?liveTurnOption28():'')+
   tapeSwitch28()+
   (liveTask.check||liveTask.mock?line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup'):'')+
@@ -404,7 +475,8 @@ function updateCall(connected=false){
  const elapsed=Math.floor(((call.finishedAt||call.reconnecting||Date.now())-call.since)/1000);
  $('callTime').textContent=clock(elapsed);
  if(!call.closing&&!liveTask.mock&&liveTask.seconds&&$('liveAim')){
-  $('liveAim').textContent=elapsed>=liveTask.seconds?'Time goal reached. Wrap up when ready.':clock(liveTask.seconds-elapsed)+' to your time goal';
+  const batch=call.lesson?.batch36,n=call.practiceChecks?.size||0;
+  $('liveAim').textContent=batch?(n>=batch.length?'Round complete. End call to review.':category36(batch[n])+' / '+(n+1)+' of '+batch.length):elapsed>=liveTask.seconds?'Time goal reached. Wrap up when ready.':clock(liveTask.seconds-elapsed)+' to your time goal';
  }
  if(!call.closing&&!liveTask.check){
   const waiting=!call.captions.output||call.pendingTurn||call.speaking||call.manualSpeaking||Date.now()<call.helpAfter;
@@ -432,7 +504,7 @@ function updateCall(connected=false){
   mute.dataset.muted=String(call.muted);
   mute.innerHTML=ic('mic',19)+(call.muted?'Unmute':'Mute');
  }
- for(const [id,value] of [['theirWords',liveTask.role==='listen'&&!call.showText&&!call.closing?'Listen for the main idea.':call.captions.output||'Waiting for Gemini…'],['myWords',call.captions.input||'Your words will appear here.']]){
+ for(const [id,value] of [['theirWords',(liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!call.showText&&!call.closing?'Listen for the main idea.':call.captions.output||'Waiting for Gemini…'],['myWords',call.captions.input||'Your words will appear here.']]){
   const el=$(id);
   if(el.textContent!==value){el.textContent=value;el.scrollTop=el.scrollHeight}
  }
@@ -461,7 +533,7 @@ function startLive(test,model=state.liveModel,prompt='',sample=''){
  const esl=test||liveTask.own||liveTask.check||liveTask.mock||liveTask.role||liveTask.episode?null:activeEslTopic23();
  if(esl&&liveTask.limit31)esl.questions=esl.questions.slice(0,liveTask.limit31);
  call=new GeminiLive({test,model,command:send,
-  lesson:test?null:{coaching10:liveTask.check||liveTask.noHistory||!state.studio.enabled?'':state.studio.prompt,prefs:state.prefs,word:liveWord,memory:!esl&&!liveTask.check&&!liveTask.noHistory&&shareCall&&shareable()?conciseMemory(profile(),false):'',mode:['sound','mistake'].includes(liveTask.role)?'instant':esl||liveTask.check||liveTask.role||state.prefs.style==='examiner'?'end':state.coaching,level:liveLevel,goal:state.goal,...liveTask,eslTopic:esl,scene:liveTask.own?.title||esl?.title||C.scenes[state.goal][liveScene]},
+  lesson:test?null:{coaching10:liveTask.dayStep||liveTask.check||liveTask.noHistory||!state.studio.enabled?'':state.studio.prompt,prefs:state.prefs,word:liveWord,memory:!esl&&!liveTask.check&&!liveTask.noHistory&&shareCall&&shareable()?conciseMemory(profile(),false):'',mode:['sound','mistake'].includes(liveTask.role)?'instant':esl||liveTask.check||liveTask.role||state.prefs.style==='examiner'?'end':state.coaching,level:liveLevel,goal:state.goal,...liveTask,eslTopic:esl,scene:liveTask.own?.title||esl?.title||C.scenes[state.goal][liveScene]},
   update:updateCall,onLevel:updateMicLevel,ended:(message,session)=>{
    call=null;shareCall=false;shareReport=false;
    if(test&&(prompt||sample)){
@@ -506,48 +578,31 @@ function startLive(test,model=state.liveModel,prompt='',sample=''){
  call.start();
 }
 function inlineShadow(l){
- return l.mode==='shadow'&&!target21(l.phone21)&&!l.video21&&!l.localClip&&!l.own&&!l.prep;
-}
-function shadowSession(l,active){
- const cloud=cloudChoice20?.lesson===l;
- const label=cloud?'Record with Gemini captions':'Record offline take';
- const status=active?(paused?'Paused':'Recording'):'Shadowing';
- const action=active?'finish':'start';
- const mic='<button class="pronMicBig21" data-a="'+action+'" aria-label="'+(active?'Finish recording':label)+'">'+ic(active?'stop':'mic',28)+'</button>';
- const tools=active?'<div role="status">'+status+' <span id="time">'+clock(l.seconds-(met?.seconds||0))+'</span></div>'+
-  '<small id="vadHint">'+(paused?'Paused':'Listening for your voice')+'</small>'+
-  '<div id="waveform">'+Array.from({length:36},()=>'<i></i>').join('')+'</div>'+recordCaption20():
-  '<div class="tools">'+btn('hear','Listen','soft','sound')+btn('cycleRate21',pronRate21+'\u00d7','soft')+'</div>';
- return (active?'<header>'+circle('abort','End session','close')+'<b>Shadowing</b><span class="stub"></span></header>':header('Shadowing'))+
-  '<div class="sessionBody"><div class="pronHero21 shadowStage39">'+(l.soundKey?'<p>'+esc(l.prompt)+'</p>':'')+'<h1 class="prompt">'+esc(l.text||l.prompt)+'</h1>'+tools+'</div>'+
-  (active?'':pronFinishControl()+more22('listenOptions39','Practice options',listen39(l.text||l.prompt)+captionChoice20(l)+
-   btn('shadowLive','Practise with Gemini Live','link','sound')+btn('type28','Type instead','link','book')))+
-  '</div><div class="sessionActions shadowControls39"><div class="pronMicRow21">'+mic+'</div><b>'+(active?'Finish':label)+'</b>'+
-  (active?btn('pause',paused?'Resume':'Pause','link',paused?'play':'pause'):'<small>'+(cloud?'Gemini captions for this take only':'ZIPA checks sounds on this device')+'</small>')+'</div>';
+ return l.mode==='shadow'&&!target21(l.phone21)&&!!l.text&&!l.prep;
 }
 function setup(){
- if(inlineShadow(lesson))return shadowSession(lesson,false);
+ if(lesson.mode==='shadow'&&!target21(lesson.phone21))return pronStage(lesson,"ready");
  if(target21(lesson.phone21))return soundSetup21(lesson);
  const l=lesson,m=C.modes[l.mode],assessment=['placement','check','monthly'].includes(l.mode);
- const surprise=l.mode==='topic'&&!l.own&&!l.video21&&!l.localClip&&!l.esl23;
- const livePractice=!surprise&&!assessment&&l.mode!=='shadow';
+ const surprise=!l.dayStep&&l.mode==='topic'&&!l.own&&!l.video21&&!l.localClip&&!l.esl23;
+ const livePractice=!l.transfer40&&!surprise&&!assessment&&l.mode!=='shadow';
  const times=[...new Set([1,3,5,10,l.seconds/60])].sort((a,b)=>a-b);
  return header(l.video21?l.heading:m[0])+`<div class="sessionBody"><div class="intro">${eyebrow(esc(l.heading)+' &nbsp; / &nbsp; '+(l.mode==='placement'?'A1 – C2':l.mode==='check'?'No hints':l.level))}
  <h1 class="prompt">${esc(l.prompt)}</h1>${Studio.visual(l)}
  ${l.text&&!l.own?`<div class="quote">${l.mode==='retell'&&!showText?'Listen before you look at the story.':Studio.emphasis(l.text)}</div>`:''}
  <div class="tools">${btn('hear',l.text&&['retell','shadow'].includes(l.mode)?'Listen':'Read aloud','soft','sound')}
- ${l.mode==='topic'&&!l.own&&!l.video21?btn('reroll','Shuffle','soft','shuffle'):l.mode==='retell'?btn('reveal',showText?'Hide story':'Show story','soft','book'):''}</div>${l.mode==='shadow'?more22('listenOptions39','Speed and phrase practice',speedBar21()+listen39(l.text||l.prompt)):''}</div>`+
- (['topic','debate'].includes(l.mode)&&!l.video21?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
+ ${!l.dayStep&&l.mode==='topic'&&!l.own&&!l.video21?btn('reroll','Shuffle','soft','shuffle'):l.mode==='retell'?btn('reveal',showText?'Hide story':'Show story','soft','book'):''}</div>${l.mode==='shadow'?more22('listenOptions39','Phrase practice',listen39(l.text||l.prompt)):''}</div>`+
+ (['topic','debate'].includes(l.mode)&&!l.dayStep&&!l.video21?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
  videoLink21(l)+(l.localClip?clipControls8(l):'')+
  (l.unit>=1&&l.unit<=murphyCount()?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(murphyTitle(l.unit))+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
  (surprise?more22('topicTiming','Topic and timer \u00b7 '+short(l.seconds)+(l.prep?' + 30s prep':''),`<div class="option" ${l.mode==='topic'&&!l.own?'':'hidden'}><label for="theme">Topic</label><select id="theme">${['',...C.themes].map(t=>`<option ${theme===t?'selected':''} value="${esc(t)}">${t||'All topics'}</option>`).join('')}</select></div>
  ${section('Speaking time')}<div class="choices">${times.map(n=>btn('duration',n+' min','choice '+(n*60===l.seconds?'selected':''),'',n)).join('')}</div>
  <button class="switchline" role="switch" aria-checked="${!!l.prep}" data-a="prep">30 seconds to prepare<span class="switch ${l.prep?'yes':''}"></span></button>`):
- `<div class="note">${ic('clock')}<div><b>${livePractice?'Choose a time goal':'Up to '+short(l.seconds)}</b><p>${l.mode==='monthly'?'Use the same story each month. Tap Follow-up question after one minute.':assessment?'Answer in your own words, then tap Follow-up question.':l.mode==='shadow'?'Listen at your pace, record offline and check sounds with ZIPA. Gemini Live is optional.':livePractice?'Practise with Gemini Live for immediate feedback.':l.mode==='conversation'?'Record your side of the exchange and listen back.':guidedFix22(l)?'Use captions to compare the wording, or listen back.':esc(C.suggest(learningState()).tip)}</p></div></div>`)+
- (l.mode==='shadow'?pronFinishControl():'')+(livePractice?'':captionChoice20(l))+(l.mode==='shadow'?btn('shadowLive','Practise with Gemini Live (Optional)','link','sound'):surprise?btn('lessonLive33','Practise with Gemini Live','link','mic'):'')+(assessment||target21(l.phone21)?'':btn('type28','Type instead','link','book'))+`</div><div class="sessionActions">${livePractice?btn('lessonLive33','Practise with Gemini Live','btn','mic'):btn('start',l.prep?'Start preparation':assessment?'Start recorded assessment':l.mode==='shadow'?'Record offline take':'Start recording','btn','mic')}<small>${livePractice?'Preview what Google receives before starting. Live drills are not saved.':l.mode==='shadow'?'ZIPA checks sounds offline · Gemini optional':cloudChoice20?.lesson===l?'Gemini Live captions · This take only':device20()?'On-device captions · Check after recording':'Listen back or add a transcript afterwards'}</small></div>`
+ `<div class="note">${ic('clock')}<div><b>${livePractice?'Choose a time goal':'Up to '+short(l.seconds)}</b><p>${l.transfer40?'Answer in your own words. You can review your recording afterwards.':l.mode==='monthly'?'Use the same story each month. Tap Follow-up question after one minute.':assessment?'Answer in your own words, then tap Follow-up question.':l.mode==='shadow'?'Listen at your pace, record offline and check sounds with ZIPA. Gemini Live is optional.':livePractice?'Practise with Gemini Live for immediate feedback.':l.mode==='conversation'?'Record your side of the exchange and listen back.':guidedFix22(l)?'Use captions to compare the wording, or listen back.':esc(C.suggest(learningState()).tip)}</p></div></div>`)+
+ (l.mode==='shadow'?pronFinishControl():'')+(livePractice?'':captionChoice20(l))+(surprise?btn('lessonLive33','Practise with Gemini Live','link','mic'):'')+(assessment||l.dayStep||target21(l.phone21)?'':btn('type28','Type instead','link','book'))+`</div><div class="sessionActions">${livePractice?btn('lessonLive33','Practise with Gemini Live','btn','mic'):btn('start',l.prep?'Start preparation':assessment?'Start recorded assessment':l.mode==='shadow'?'Record offline take':'Start recording','btn','mic')}<small>${livePractice?'Preview what Google receives before starting. Live drills are not saved.':cloudChoice20?.lesson===l?'Gemini Live captions · This take only':device20()?'On-device captions · Check after recording':'Listen back or add a transcript afterwards'}</small></div>`
 }
 function recordScreen(){
- if(inlineShadow(lesson))return shadowSession(lesson,true);
+ if(!preparing&&lesson.mode==='shadow')return pronStage(lesson,"recording");
  let l=lesson;
  return `<header>${circle('abort','End session','close')}${pil(preparing?'Get ready':paused?'Paused':'Recording')}<span class="stub"></span></header><div class="sessionBody"><div class="center recording">
  ${eyebrow(esc(C.modes[l.mode][0])+' &nbsp; / &nbsp; '+short(l.seconds))}
@@ -570,6 +625,7 @@ const canPlay=r=>r&&r.audio&&D.exists(r.id);
 const playBtn=(r,title='Play answer')=>btn('play',playing===r.id?'Stop audio':title,'soft',playing===r.id?'stop':'play',r.id);
 const dataLine=(key,v)=>`<div class="data"><span>${esc(key)}</span><b>${esc(v)}</b></div>`;
 function skills(r,previous){
+ if(!C.comparable(r,previous))previous=null;
  if(r.mode==='live'&&!Object.values(r.ai.levels).some(Boolean))return box('<b>More conversation needed</b><p>Give a longer answer with an example to get language estimates. Voice qualities are assessed separately by Gemini.</p>');
  return box(Object.entries(C.skills).filter(([k])=>r.ai?.grammarOnly?k==='accuracy':(r.mode!=='live'||r.audioReview23||!['clarity','fluency'].includes(k))).map(([k,name])=>{
     let a=r.ai.levels[k],p=previous?.ai?.levels[k];
@@ -604,7 +660,9 @@ function remaining31(r){
  return {...t,questions:eslProgress31(t,r.turns).remaining};
 }
 function report(){
- const view=reportBody31();
+ if(isUnsavedTake(item))return unsavedTakeReport(item);
+ const body=reportBody31(),next=DayFlow.after(item);
+ const view=next&&body.includes('</header>')?body.replace('</header>',()=>'</header>'+next):next+body;
  return view.includes('id="review32-practice"')?view:view+remainingPanel31(item);
 }
 function remainingPanel31(r){
@@ -617,19 +675,13 @@ function reportBody31(){
  if(saved)return retryNotice22(saved);
  if(typed28(item))return typedReport28(item);
  if(isFeedback(item))return importedReport(item);
- if(target21(item.phone21))return soundResult21(item);
+ if(item.mode==='shadow'&&!(item.ai?.usable&&item.ai.shadow))return pronStage(item,'review');
  if(item.ai?.usable&&!isFeedback(item))return report22(item,state.log.find(q=>q.id!==item.id&&q.time<item.time&&q.mode===item.mode&&q.ai?.usable));
  if(item.mode==='live'&&item.role==='sound')return voiceReport28(item);
  if(item.mode==='live')return liveReport(item);
  let r=item,a=r.ai,prev=state.log.filter(q=>q.time<r.time&&q.ai?.usable).find(q=>q.mode===r.mode)||state.log.find(q=>q.time<r.time&&!isFeedback(q)&&q.ai?.usable);
  let baseline=state.log.find(q=>q.id===r.parent),est=C.estimate(r),alive=canPlay(r);
  let stat=a&&a.usable&&a.transcript?C.stats(a,r.seconds):null;
- if(r.mode==='shadow'){
-  return header('Shadowing',btn('done','Done','link'))+shadowReview39(r)+
-   (a?.focus?box(esc(a.focus)):'')+more22('takeOptions39','Playback and session options',shadowDetails39(r)+Studio.selfCheck(r)+videoLink21(r)+btn('shadow39','More shadowing','link','arrow')+
-   (alive&&!r.flagged?more22('extra39','Optional Gemini feedback',googleReady?btn('sendGoogleAudio','Check with Gemini audio (Optional)','btn alt','sound'):btn('googleKey','Add Google API key','link')):'')+
-   takeMenu20(r)+btn('remove','Delete this session','link negative'));
- }
  let feedback=coachingFeedback(r,prev);
  if((!a||!a.usable)&&alive&&r.mode==='topic'){
   const desc=r.voice<3?'The recording has very little detected speech. Check your microphone or try a quieter room.':
@@ -707,10 +759,10 @@ function historicalMistake36(key){
    line('Practise with Gemini Live','','mic','liveFix33',key)),
   btn('choice32','Practise this mistake','btn','tick',key));
 }
-let mistakeDay36=null,dayRound36=null;
+let mistakeDay36=null,dayRound36=null,historySearch='';
 function dayWords36(rows){
  return rows.flatMap(r=>r.ai?.usable&&Array.isArray(r.ai.phrases)?wordRows22(r)
-  .filter(w=>typeof w.phrase==='string'&&w.phrase.trim()).map(w=>({...w,key:w.index+':'+r.id})):[]);
+  .filter(w=>typeof w.phrase==='string'&&w.phrase.trim()).map(w=>({...w,key:w.index+':'+r.id,time:r.time})):[]);
 }
 function dayWordDetail36(key){
  const words=dayWords36(selectedMistakeRows36()),w=words.find(w=>w.key===key);
@@ -727,8 +779,19 @@ function startDayWordLive36(key){
  liveWordRecall22(w);
 }
 function selectedMistakeRows36(now=Date.now()){
- const day=mistakeDay36??(C.dayNo(now)-1);
- return learningState().log.filter(r=>Number.isFinite(r.time)&&C.dayNo(r.time)===day);
+ const ls=learningState().log.filter(r=>Number.isFinite(r.time)&&r.time<=now);
+ if(mistakeDay36===null||mistakeDay36==='all')return ls;
+ return ls.filter(r=>C.dayNo(r.time)===mistakeDay36);
+}
+function dayTargets36(rows){
+ const grammar=rows.flatMap(r=>grammarMistakes36(r).map(({fix})=>cleanMistake28(fix)));
+ const words=dayWords36(rows).map(w=>cleanMistake28({practiceType:'word',recall:true,tag:'Recall in context',better:w.phrase,why:w.meaning,practice:practiceCue32(w)}));
+ const seen=new Set();
+ return [...grammar,...words.filter(w=>!/s/.test(w.better)),...words.filter(w=>/s/.test(w.better))].filter(m=>{
+  const key=JSON.stringify([m.practiceType||'grammar',m.said,m.better]).toLowerCase();
+  if(seen.has(key))return false;
+  seen.add(key);return true;
+ });
 }
 function startDayQuiz36(key){
  const rows=selectedMistakeRows36(),words=dayWords36(rows),terms=words.map(w=>w.phrase);
@@ -737,10 +800,7 @@ function startDayQuiz36(key){
  const grammar=key?[]:rows.flatMap(r=>grammarMistakes36(r).map(({fix})=>({...grammarQuestions36(fix)[0],category:'Grammar',explanation:fix.why})));
  const vocab=(selected?[selected]:key?[]:words).map(wordQuestion);
  const groups=[grammar,vocab.filter(q=>q.category==='Vocabulary'),vocab.filter(q=>q.category==='Phrases')];
- const questions=[];
- for(let i=0;i<Math.max(...groups.map(group=>group.length));i++){
-  for(const group of groups)if(group[i])questions.push(group[i]);
- }
+ const questions=groups.flat();
  if(!questions.length)return;
  dayRound36={questions,index:0,answered:false,score:0};
  showDayQuestion36();
@@ -763,25 +823,60 @@ function showDayQuestion36(choice){
   (last?'<b>'+round.score+' of '+round.questions.length+' correct</b>':''),
   last?btn('dismiss','Done','btn','tick'):btn('nextDayQuestion36','Next question','btn','arrow'));
 }
+function grammarNotebookRow36(r,fix,index){
+ const stamp=new Date(r.time).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+ const [original,corrected]=mistakeComparison32(fix.said,fix.better);
+ return '<button class="nbEntry" data-a="historicalMistake36" data-v="history:'+index+':'+r.id+'">'+
+  '<div class="nbEntryBody">'+
+   '<div class="nbLine isBetter">'+ic('tick')+'<span class="nbBetter">'+corrected+'</span></div>'+
+   '<div class="nbLine isSaid">'+ic('close')+'<span class="nbMeta"><span class="nbDate">'+esc(stamp)+'</span> · <span class="nbSaid">'+original+'</span></span></div>'+
+  '</div>'+ic('right')+'</button>';
+}
+function notebookItemRow36(title,meta,iconName,action,val,time,kind,from){
+ const stamp=Number.isFinite(time)?new Date(time).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
+ const cls=kind?' is-'+kind:'';
+ const heading=from?'<span class="nbSwap"><span class="nbFrom">'+esc(from)+'</span> <span class="nbArrow" aria-label="to">→</span> <span class="nbTo">'+esc(title)+'</span></span>':esc(title);
+ return '<button class="nbEntry'+cls+'" data-a="'+action+'"'+(val!==undefined?' data-v="'+esc(val)+'"':'')+'>'+
+  '<div class="nbEntryBody">'+
+   '<div class="nbLine isBetter">'+ic(iconName)+'<span class="nbBetter">'+heading+'</span></div>'+
+   (stamp||meta?'<div class="nbLine isNote">'+
+    (stamp?'<span class="nbDate">'+esc(stamp)+'</span>':'')+
+    (stamp&&meta?'<span class="nbDot" aria-hidden="true">·</span>':'')+
+    (meta?'<span class="nbNote">'+esc(meta)+'</span>':'')+
+   '</div>':'')+
+  '</div>'+ic('right')+'</button>';
+}
 function yesterdayMistakes36(now){
- const today=C.dayNo(now),day=mistakeDay36??(today-1),recent=selectedMistakeRows36(now);
- const days=new Set([today,today-1,day,...learningState().log.filter(r=>Number.isFinite(r.time)).map(r=>C.dayNo(r.time))]);
- const dates=[...days].sort((a,b)=>b-a).map(d=>'<option value="'+d+'"'+(d===day?' selected':'')+'>'+
+ const today=C.dayNo(now),isAll=mistakeDay36===null||mistakeDay36==='all',day=isAll?'all':mistakeDay36;
+ const recent=selectedMistakeRows36(now);
+ const days=new Set([today,today-1,...(typeof day==='number'?[day]:[]),...learningState().log.filter(r=>Number.isFinite(r.time)&&r.time<=now).map(r=>C.dayNo(r.time))]);
+ const dates='<option value="all"'+(isAll?' selected':'')+'>All dates (actionable)</option>'+
+  [...days].sort((a,b)=>b-a).map(d=>'<option value="'+d+'"'+(d===day?' selected':'')+'>'+
   esc(d===today?'Today':d===today-1?'Yesterday':date20(d))+'</option>').join('');
- const tabs=progressMistakeTabs.map(([key,label])=>'<button data-a="progressMistake36" data-v="'+key+
-  '" aria-pressed="'+(progressMistakeTab===key)+'">'+label+'</button>').join('');
- const labels={grammar:'grammar corrections',vocabulary:'vocabulary suggestions',phrases:'phrase suggestions',pronunciation:'pronunciation notes'};
+ const grammarItems=recent.flatMap(r=>grammarMistakes36(r).map(({fix,index})=>({r,fix,index})));
  const words=dayWords36(recent);
+ const vocabItems=words.filter(w=>!/\s/.test(w.phrase.trim()));
+ const phraseItems=words.filter(w=>/\s/.test(w.phrase.trim()));
+ const pronItems=recent.flatMap(r=>(!deviceEsl31(r)&&(r.mode==='live'||r.audioReview23||r.includeVoice||r.audio)?C.notes(r):[]).map(note=>({r,note})));
+ const counts={grammar:grammarItems.length,vocabulary:vocabItems.length,phrases:phraseItems.length,pronunciation:pronItems.length};
+ const tabs=progressMistakeTabs.map(([key,label])=>'<button data-a="progressMistake36" data-v="'+key+
+  '" aria-label="'+label+' ('+counts[key]+')" aria-pressed="'+(progressMistakeTab===key)+'">'+label+(counts[key]?' · '+counts[key]:'')+'</button>').join('');
+ const labels={grammar:'grammar corrections',vocabulary:'vocabulary suggestions',phrases:'phrase suggestions',pronunciation:'pronunciation notes'};
+ const hasPractice=words.length||grammarItems.length;
  let rows;
- if(progressMistakeTab==='grammar')rows=grammarMistakeRows36(recent);
- else if(progressMistakeTab==='pronunciation')rows=recent.flatMap(r=>(!deviceEsl31(r)&&(r.mode==='live'||r.audioReview23||r.includeVoice||r.audio)?C.notes(r):[]).map(note=>
-  line(note.target||'Pronunciation note',note.observation||note.practice,'sound','history',r.id)));
- else rows=words.filter(w=>/\s/.test(w.phrase.trim())===(progressMistakeTab==='phrases')).map(w=>
-  line(w.phrase,w.source||w.meaning||w.example||'Recall in context','book','dayWordDetail36',w.key));
- return '<div class="mistakeActions"><select id="mistakeDay36" aria-label="Review day">'+dates+'</select>'+
-  (words.length||recent.some(r=>grammarMistakes36(r).length)?btn('practiceDay36','Practice now','histAction','book'):'')+'</div>'+
+ if(progressMistakeTab==='grammar')rows=grammarItems.map(({r,fix,index})=>grammarNotebookRow36(r,fix,index));
+ else if(progressMistakeTab==='pronunciation')rows=pronItems.map(({r,note})=>
+  notebookItemRow36(note.target||'Pronunciation note',note.observation||note.practice,'sound','history',r.id,r.time,'pron'));
+ else rows=(progressMistakeTab==='phrases'?phraseItems:vocabItems).map(w=>
+  notebookItemRow36(w.phrase,w.source?(w.meaning||w.example||''):(w.meaning||w.example||'Recall in context'),'book','dayWordDetail36',w.key,w.time,progressMistakeTab==='phrases'?'phrase':'vocab',w.source||''));
+ const emptyCopy=isAll?'No '+labels[progressMistakeTab]+' saved yet.':'No '+labels[progressMistakeTab]+' for this day.';
+ return '<div class="nbMistakes">'+
+  '<div class="mistakeActions"><select id="mistakeDay36" aria-label="Review date scope">'+dates+'</select>'+
+  (hasPractice?btn('practiceDay36','Practice now','nbPracticeLink','book'):'')+'</div>'+
+  (hasPractice?btn('allLive36','Practise all with Gemini Live','btn nbLiveCta','mic'):'')+
   '<div class="yesterdayMistakeTabs" role="group" aria-label="Mistake categories">'+tabs+'</div>'+
-  (rows.length?'<div class="list mistakeList">'+rows.join('')+'</div>':'<div class="emptyState"><b>No '+labels[progressMistakeTab]+' for this day.</b></div>');
+  (rows.length?'<div class="list mistakeList nbList">'+rows.join('')+'</div>':'<div class="emptyState nbEmpty"><b>'+emptyCopy+'</b>'+(isAll?'<small>Complete a speaking review to build your mistake notebook.</small>'+btn('go','Start practice','btn alt','mic','practice'):'')+'</div>')+
+  '</div>';
 }
 function progressStudyTools36(p){
  return section('Study tools')+group(line('Grammar bank','Review grammar corrections across sessions','book','grammarBank36')+
@@ -844,28 +939,6 @@ for(const event of ['pointerup','pointercancel']){
 document.addEventListener('contextmenu',e=>{
  if(e.target.closest?.('[data-history-id]'))e.preventDefault();
 });
-function progress(){
- const now=Date.now(),log=state.log.filter(r=>!filter||C.dayNo(now)-C.dayNo(r.time)<filter);
- const sessions=log.filter(r=>!r.flagged&&!isFeedback(r)&&!typed28(r));
- const duration=r=>r.mode==='live'?r.seconds:r.voice;
- const total=sessions.reduce((n,r)=>n+duration(r),0),days=new Set(sessions.map(x=>C.dateKey(x.time))).size;
- const learnerProfile=profile();
- learnerProfile.route=curriculum(learnerProfile);
- const last=sessions.find(x=>x.ai?.usable),past=sessions.filter(x=>x.ai?.usable)[1],pass=C.passes(learningState()),focus=C.suggest(learningState());
- const count=filter===7?7:filter===30?6:Math.min(8,Math.max(1,Math.ceil((1+C.dayNo(now)-C.dayNo(sessions[sessions.length-1]?.time||now))/7)));
- const size=filter===7?1:filter===30?5:Math.max(7,Math.ceil((C.dayNo(now)-C.dayNo(sessions[sessions.length-1]?.time||now)+1)/count));
- const bins=Array.from({length:count},(_,i)=>{let offset=(count-i-1)*size;return sessions.filter(r=>{let d=C.dayNo(now)-C.dayNo(r.time);return d>=offset&&d<offset+size}).reduce((a,r)=>a+duration(r),0)});
- const peak=Math.max(...bins,1);
- const graph=`<div class="graph">${bins.map((v,i)=>`<div><small>${v?Math.round(v/6)/10:'·'}</small><div class="bar"><i style="height:${100*v/peak}%"></i></div><small>${new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})}</small></div>`).join('')}</div>`;
- const learner=state.setup?state.level:'Choose a level';
- const checks=state.level!=='C2'&&(googleReady||pass.length>0);
- const segs=[['overview','Overview'],['mistakes','Mistakes'],['history','History']].map(([k,label])=>
-  '<button data-a="progressSeg" data-v="'+k+'"'+' aria-pressed="'+(progressTab===k)+'">'+label+'</button>').join('');
- const top='<div class="row"><h1>Progress</h1>'+circle('openFind','Find','search')+'</div>'+
-  '<div class="segControl" role="group" aria-label="Progress sections">'+segs+'</div>';
- if(progressTab==='mistakes'){
-  return top+'<div class="panes progressPanes"><div class="pane">'+yesterdayMistakes36(now)+skillPanel22()+'</div></div>';
- }
 function historyDayLabel(t,now){
  const diff=C.dayNo(now)-C.dayNo(t);
  if(diff===0)return 'Today';
@@ -927,47 +1000,138 @@ function historyGroups(rows,now,collapseDrills=false){
   return day(speaking.map(historyListItem).join('')+foldRows(shadows,'Shadowing')+foldRows(pairs,'Sound pairs'));
  }).join('');
 }
- if(progressTab==='history'){
-  const historyModes=new Set(['live','topic','conversation','debate','retell','switch','shadow']);
-  const allLog=state.log.filter(r=>historyModes.has(r.mode)||r.audioReview23);
-  const mainLog=historyFilter==='all'?allLog:allLog.filter(r=>historyKind(r)===historyFilter);
+function historyPage(){
+  const historyModes=new Set(['live','topic','conversation','debate','retell','switch','shadow','placement','check','monthly','drill','review','upgrade','vocab','geminiChat','text']);
+  const q=historySearch.trim().toLowerCase();
+  const matchesHistorySearch=r=>{
+   if(!q)return true;
+   const hay=[r.own?.title,r.esl23?.title,r.prompt,r.heading,r.mode==='shadow'?r.text:'',r.goal,C.modes[r.mode]?.[0]].filter(Boolean).join(' ').toLowerCase();
+   return hay.includes(q);
+  };
+  const allLog=state.log.filter(r=>!r.noHistory&&(historyModes.has(r.mode)||r.audioReview23||isFeedback(r)||typed28(r)));
+  const typedOrFilter=historyFilter==='all'?allLog:allLog.filter(r=>historyKind(r)===historyFilter);
+  const mainLog=q?typedOrFilter.filter(matchesHistorySearch):typedOrFilter;
   let end=Math.min(mainLog.length,historySize);
-  while(end<mainLog.length&&C.dateKey(mainLog[end].time)===C.dateKey(mainLog[end-1].time))end++;
+  while(end<Math.max(50,historySize)&&end<mainLog.length&&C.dateKey(mainLog[end].time)===C.dateKey(mainLog[end-1].time))end++;
   const visible=mainLog.slice(0,end);
-  const emptyLabel={all:'No sessions yet.',speaking:'No speaking sessions yet.',shadow:'No shadowing takes yet.',pairs:'No sound pair takes yet.'}[historyFilter];
+  return {q,visible,more:(mainLog.length>end?btn('moreHistory','Show more ('+(mainLog.length-end)+' left)','histMore'):'')};
+}
+function progress(){
+ const now=Date.now(),today=C.dayNo(now);
+ const segs=[['overview','Overview'],['mistakes','Mistakes'],['history','History']].map(([k,label])=>
+  '<button data-a="progressSeg" data-v="'+k+'"'+' aria-pressed="'+(progressTab===k)+'">'+label+'</button>').join('');
+ const top='<div class="row nbMasthead"><div class="nbTitleWrap"><h1>Progress</h1></div>'+circle('openFind','Find','search')+'</div>'+
+  '<div class="segControl" role="group" aria-label="Progress sections">'+segs+'</div>';
+ if(progressTab==='mistakes'){
+  return top+'<div class="panes progressPanes nbPanes"><div class="pane">'+yesterdayMistakes36(now)+skillPanel22()+'</div></div>';
+ }
+ const learnerProfile=profile();
+ learnerProfile.route=curriculum(learnerProfile);
+ if(progressTab==='history'){
+  const {q,visible,more}=historyPage();
+  const emptyLabel=q?'No sessions match “'+esc(historySearch.trim())+'”.':{all:'No sessions yet.',speaking:'No speaking sessions yet.',shadow:'No shadowing takes yet.',pairs:'No sound pair takes yet.'}[historyFilter];
   const filterBar='<div class="histFilters" role="group" aria-label="Filter history">'+
    [['speaking','Speaking'],['shadow','Shadowing'],['pairs','Sound pairs'],['all','All']].map(([k,label])=>
     `<button class="histChip ${historyFilter===k?'selected':''}" data-a="histFilter" data-v="${k}" aria-pressed="${historyFilter===k}">${label}</button>`
    ).join('')+'</div>';
+  const searchBox='<div class="searchPill histSearchPill">'+ic('search',18)+'<input type="search" id="histSearch" aria-label="Search session history by topic or title" placeholder="Search topic or title" value="'+esc(historySearch)+'"></div>';
   return top+'<div class="panes progressPanes"><div class="pane">'+
    '<div id="sessionHistory">'+section('Session history',visible.length?'<div class="histActions"><span class="histSelectionStatus" role="status"></span>'+
     '<button class="histAction histTrash" data-a="histDelete" aria-label="Delete selected sessions" hidden>'+ic('trash')+'</button>'+
-    btn('histSelect','Select','histAction')+'</div>':'')+filterBar+
-   (visible.length?historyGroups(visible,now,historyFilter==='all')+(mainLog.length>end?btn('moreHistory','Show more','histMore'):''):'<p class="histEmpty">'+emptyLabel+'</p>')+'</div></div><div class="pane histTools">'+
+    btn('histSelect','Select','histAction')+'</div>':'')+searchBox+filterBar+
+   '<div id="histListWrap">'+(visible.length?historyGroups(visible,now,historyFilter==='all'&&!q)+more:'<p class="histEmpty">'+emptyLabel+'</p>')+'</div></div></div><div class="pane histTools">'+
    accessDay20()+group(fold('historyTools','Exams and reports','',line('Practice exams','Take a mock or review results','flag','exams')+
     feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile),'flag'))+'</div></div>';
  }
- return top+'<div class="panes progressPanes"><div class="pane"><div class="filters" role="group" aria-label="Progress period">'+
-  [7,30,0].map(n=>btn('filter',n?n+' days':'All time','choice '+(filter===n?'selected':''),'',n)).join('')+'</div>'+
-  Progress31.view(sessions,learnerProfile)+
-  metrics([[sessions.length,'Sessions'],[short(total),'Practice'],[days,'Active days']])+weeklyGrammar()+group(fold('practiceTime','Practice minutes','',box(`${graph}<small>${size===1?'Live call time and estimated recorded speech.':'Each bar covers '+size+' days ending on the date shown.'}</small>`),'chart'))+
-  '</div><div class="pane">'+section('Learning')+
-  group(fold('nextLevel','Your next level',state.setup?state.level==='C2'?'C2 · Refine your speaking':state.level+' → '+next():'Choose a starting point',
-   btn('chooseLevel','Change practice level','link')+
-   box(`<div class="row"><h2>${learner} ${state.setup&&state.level!=='C2'?'→ '+next():''}</h2>${pil(checks?pass.length+' / '+C.required+' checks':state.level==='C2'?'Refine':'Self-review')}</div><p>${esc(state.setup?C.aims[C.levels.indexOf(next())]:'Pick the description that fits your speaking today.')}</p>
-   <small>${state.level==='C2'?'Practise nuance in unfamiliar situations.':!checks?'Listen back to a challenge. When you can do it comfortably, tap Change to update your practice level. No AI report needed.':'Meet all six targets in the latest three complete independent checks on different tasks and days. Choose a live check or an assessed recording. AI levels are practice estimates.'}</small>
-   ${levelActions(pass.length)}`)+
-   box(`<b>${C.skills[focus.weak]}</b><p>${esc(focus.tip)}</p>${btn('mode','Start a drill','link','arrow',focus.mode)}`),'flag')+
-   weekCard(learnerProfile)+monthlyCard()+levelPath(learnerProfile)+
-   (sessions.length?fold('reviewStats','Practice review',last?'Feedback and skill estimates':'Activity and reports',periodSummary(sessions)+(last?section('Latest skill estimates')+skills(last,past):''),'chart'):''))+progressStudyTools36(learnerProfile)+'</div></div>';
+ const validTime=r=>Number.isFinite(r?.time)&&r.time>0&&r.time<=now;
+ const safeSec=v=>typeof v==='number'&&Number.isFinite(v)&&v>0?Math.min(86400,v):0;
+ const log=state.log.filter(r=>validTime(r)&&(!filter||today-C.dayNo(r.time)<filter));
+ const sessions=log.filter(r=>!r.flagged&&!isFeedback(r)&&!typed28(r));
+ const liveTotal=sessions.filter(r=>r.mode==='live').reduce((n,r)=>n+safeSec(r.seconds),0);
+ const speechTotal=sessions.filter(r=>r.mode!=='live').reduce((n,r)=>n+safeSec(r.voice),0);
+ const days=new Set(sessions.map(x=>C.dateKey(x.time))).size;
+ const last=sessions.find(x=>x.ai?.usable),past=sessions.find(x=>x.time<last?.time&&C.comparable(last,x)),pass=C.passes(learningState()),focus=C.suggest(learningState());
+ const oldestTime=sessions.length?sessions.reduce((m,r)=>Math.min(m,r.time),now):now;
+ const spanDays=Math.max(1,1+today-C.dayNo(oldestTime));
+ const count=filter===7?7:filter===30?6:Math.min(8,Math.max(1,Math.ceil(spanDays/7)));
+ const size=filter===7?1:filter===30?5:Math.max(7,Math.ceil(spanDays/count));
+ const bins=Array.from({length:count},(_,i)=>{
+  const offset=(count-i-1)*size;
+  const rows=sessions.filter(r=>{const d=today-C.dayNo(r.time);return d>=offset&&d<offset+size});
+  const live=rows.filter(r=>r.mode==='live').reduce((a,r)=>a+safeSec(r.seconds),0);
+  const speech=rows.filter(r=>r.mode!=='live').reduce((a,r)=>a+safeSec(r.voice),0);
+  return {live,speech,total:live+speech};
+ });
+ const peak=Math.max(...bins.map(b=>b.total),1);
+ const graph=`<div class="graph">${bins.map((b,i)=>`<div aria-label="${esc(new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})+': '+(b.live?Math.round(b.live/6)/10+'m live call':'0m live call')+', '+(b.speech?Math.round(b.speech/6)/10+'m estimated speech':'0m estimated speech'))}"><small>${b.total?Math.round(b.total/6)/10:'·'}</small><div class="bar barStack">${b.live?`<i class="barLive" style="height:${100*b.live/peak}%"></i>`:''}${b.speech?`<i class="barSpeech" style="height:${100*b.speech/peak}%"></i>`:''}</div><small>${new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})}</small></div>`).join('')}</div>`;
+ const learner=state.setup?state.level:'Choose a level';
+ const checks=state.level!=='C2'&&(googleReady||pass.length>0);
+ const masteredFixes=(learnerProfile.errors||[]).filter(e=>e.strictMastered);
+ const dueFixes=C.dueCorrections(learnerProfile.errors,today);
+ const fix=dueFixes[0],word=learnerProfile.due[0];
+ // The notebook and the deck use different orderings from the due lists.
+ const fixIndex=fix?C.errors(learningState()).findIndex(e=>e.sessionId===fix.sessionId&&e.tag===fix.tag&&e.said===fix.said):-1;
+ const wordIndex=word?learnerProfile.deck.findIndex(w=>w.key===word.key):-1;
+ const nextAction=fixIndex>=0?btn('notebook','Review '+esc(fix.tag),'btn lime','tick',fixIndex):
+  wordIndex>=0?btn('recall','Recall “'+esc(word.phrase)+'”','btn lime','book',wordIndex):
+  btn('go','Start today’s lesson','btn lime','play','home');
+ let ovTitle='',ovCopy='';
+ if(!sessions.length){
+  ovTitle=filter?'No sessions in this window':'Ready for your first session';
+  ovCopy=filter?'Try switching to All time or start a short practice session.':'Complete a speaking session to track your real progress here.';
+ }else if(masteredFixes.length){
+  ovTitle=masteredFixes.length+(masteredFixes.length===1?' correction mastered':' corrections mastered');
+  ovCopy='Based on repeated practice across different situations.';
+ }else if(last&&past&&last.ai?.usable&&past.ai?.usable&&last.ai?.levels&&past.ai?.levels&&!last.edited&&!past.edited&&!last.incomplete&&!past.incomplete){
+  const validSkill=(r,k)=>!(r.ai.tooShortForLevel||r.ai.grammarOnly&&k!=='accuracy'||(['clarity','fluency'].includes(k)&&(r.textReview20||r.mode==='live'&&!r.audioReview23)));
+  const improved=Object.keys(C.skills).find(k=>{
+   if(!validSkill(last,k)||!validSkill(past,k))return false;
+   const cur=C.levels.indexOf(last.ai.levels[k]),prev=C.levels.indexOf(past.ai.levels[k]);
+   return cur>=0&&prev>=0&&cur>prev;
+  });
+  if(improved){
+   ovTitle=C.skills[improved]+' · '+past.ai.levels[improved]+' → '+last.ai.levels[improved];
+   ovCopy='Practice estimate from your latest vs earlier assessed session ('+fmt(past.time)+' → '+fmt(last.time)+').';
+  }
+ }
+ if(!ovTitle){
+  ovTitle=sessions.length+(sessions.length===1?' session':' sessions')+' · '+days+(days===1?' active day':' active days');
+  ovCopy=dueFixes.length?dueFixes.length+(dueFixes.length===1?' correction is':' corrections are')+' due for review.':
+   learnerProfile.due.length?learnerProfile.due.length+(learnerProfile.due.length===1?' phrase is':' phrases are')+' due for recall.':
+   'Keep practising across different situations to build reliable evidence.';
+ }
+ const ovHero='<article class="ovHeroCard"><h2>'+esc(ovTitle)+'</h2><p>'+esc(ovCopy)+'</p>'+nextAction+'</article>';
+ return top+'<div class="panes progressPanes nbOverview"><div class="pane">'+
+  ovHero+
+  '<div class="filters nbFilters" role="group" aria-label="Progress period">'+
+   [7,30,0].map(n=>btn('filter',n?n+' days':'All time','choice '+(filter===n?'selected':''),'',n)).join('')+
+  '</div>'+
+  '<div class="ovStats">'+
+   '<div class="ovStat"><b>'+sessions.length+'</b><small>Sessions</small></div>'+
+   '<div class="ovStat"><b>'+days+'</b><small>Active days</small></div>'+
+   '<div class="ovStat"><b>'+short(speechTotal)+'</b><small>Recorded speech ≈</small></div>'+
+   '<div class="ovStat"><b>'+short(liveTotal)+'</b><small>Live call time</small></div>'+
+  '</div>'+
+  '<div class="ovCard"><h2>Activity time</h2>'+graph+'<div class="ovLegend"><span class="ovLegSpeech">Estimated recorded speech</span><span class="ovLegLive">Live call (both speakers)</span></div><small>'+(size===1?'Solo recordings show estimated speech only. Live calls show total call time.':'Each bar covers '+size+' days ending on the date shown. Live call time is not learner speaking time.')+'</small></div>'+
+  more22('overviewMore','More reports & details',
+   Progress31.view(sessions,learnerProfile)+
+   weeklyGrammar()+
+   group(fold('nextLevel','Your next level',state.setup?state.level==='C2'?'C2 · Refine your speaking':state.level+' → '+next():'Choose a starting point',
+    btn('chooseLevel','Change practice level','link')+
+    box(`<div class="row"><h2>${learner} ${state.setup&&state.level!=='C2'?'→ '+next():''}</h2>${pil(checks?pass.length+' / '+C.required+' checks':state.level==='C2'?'Refine':'Self-review')}</div><p>${esc(state.setup?C.aims[C.levels.indexOf(next())]:'Pick the description that fits your speaking today.')}</p>
+    <small>${state.level==='C2'?'Practise nuance in unfamiliar situations.':!checks?'Listen back to a challenge. When you can do it comfortably, tap Change to update your practice level. No AI report needed.':'Meet all six targets in the latest three complete independent checks on different tasks and days. Choose a live check or an assessed recording. AI levels are practice estimates.'}</small>
+    ${levelActions(pass.length)}`)+
+    box(`<b>${C.skills[focus.weak]}</b><p>${esc(focus.tip)}</p>${btn('mode','Start a drill','link','arrow',focus.mode)}`),'flag')+
+    weekCard(learnerProfile)+levelPath(learnerProfile)+learningRoute(learnerProfile)+learnerCard(learnerProfile)))+
+  '</div></div>';
 }
 function settings(){
  const adv=!!state.prefs.advanced;
- const ver='<p class="center version">Cadence Live · Android · 30.0</p>';
+ const ver='<p class="center version">Cadence Live · Android · 30.12</p>';
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={
-   learning:['Learning',group((D.reminder31?line('Daily reminder',D.reminder31()<0?'Off':Companion31.time(D.reminder31()),'clock','remind31'):'')+fold('dailyTime','Daily lesson',state.prefs.minutes+' minutes',lessonLength(),'clock')+
+   learning:['Learning',group((D.reminder31?line('Daily reminder',D.reminder31()<0?'Off':Companion31.time(D.reminder31()),'clock','remind31'):'')+line('Daily lesson',state.prefs.minutes+' minutes · '+DayFlow.config().target+' goal','clock','dayPrefs')+
     fold('preferences','Level and goal',(state.setup?state.level:'Set level')+' · '+state.goal,
      box('<div class="row"><b>Current level</b>'+btn('chooseLevel',state.setup?state.level:'Set level','link','right')+'</div><div class="choices goals">'+options+'</div>'),'flag')+
     options10()+line('Tutor memory','Goals, history and sharing','target','tutor'))],
@@ -1007,9 +1171,8 @@ function settings(){
    line('Connections',googleReady?'Google key added':'Add Google key','mic','settingsCat','connections')+
    line('Sound and look','Sounds, haptics and colours','palette','settingsCat','sound')+
    line('Data and backup','Storage, backups and reset','lock','settingsCat','data'))+
-  section('Options')+
   group('<button class="switchline" role="switch" aria-checked="'+adv+'" data-a="toggleAdvanced"><span class="grow"><b>Advanced</b><small>Report fallbacks, limits and checks</small></span><span class="switch '+(adv?'yes':'')+'"></span></button>')+
-  (adv?section('Advanced')+list(line('Text reports and fallbacks',providerName(state.reportProvider)+(state.reportFallbacks.length?' · '+state.reportFallbacks.length+' fallbacks':''),'book','settingsCat','advanced-reports')+
+  (adv?list(line('Text reports and fallbacks',providerName(state.reportProvider)+(state.reportFallbacks.length?' · '+state.reportFallbacks.length+' fallbacks':''),'book','settingsCat','advanced-reports')+
    line('AI usage limits','Daily and monthly caps','flag','settingsCat','advanced-usage')+
    line('Connection and device checks','Microphone, storage and model tests','bolt','settingsCat','advanced-checks')):'')+
   ver;
@@ -1017,20 +1180,53 @@ function settings(){
 function loadChapterSuggestions(){
  if(grammarIndex.length||murphyPromise)return;
  if(page==='report'? !item?.ai?.corrections?.length :
-    page!=='progress'||!state.log.some(r=>r.ai?.corrections?.length))return;
+    !['progress','home'].includes(page)||!state.log.some(r=>r.ai?.corrections?.length))return;
  loadMurphy().then(()=>{
-  if(page==='report'||page==='progress')render(false);
+  if(page==='report'||page==='progress'||page==='home')render(false);
  }).catch(()=>toast('Grammar book unavailable. Open the book to retry.'));
+}
+// A recorder event changes controls inside the current exercise. Keep the
+// prompt, coach cue, header and scroll position mounted through start/pause.
+function updatePronCapture(app,html){
+ if(page!=='record'||preparing||lesson?.mode!=='shadow')return false;
+ const current=app.querySelector?.('.pronSession[data-phase="ready"],.pronSession[data-phase="recording"]');
+ if(!current||!current.querySelector?.('.psTarget'))return false;
+ const fragment=document.createElement('template');
+ fragment.innerHTML=html;
+ const next=fragment.content?.querySelector('.pronSession[data-phase="recording"]');
+ if(!next||next.dataset.itemId!==current.dataset.itemId||
+    next.querySelector('.psTarget')?.textContent!==current.querySelector('.psTarget').textContent)return false;
+ const body=current.querySelector('.psPracticeBody'),dock=current.querySelector('.psDock');
+ const status=next.querySelector('.psListening'),controls=next.querySelector('.psDock');
+ if(!body||!dock||!status||!controls)return false;
+ const target=body.querySelector('.psTargetStage');
+ if(!target)return false;
+ const options=body.querySelector('#listenOptions39');
+ if(options)options.open=false;
+ const oldStatus=body.querySelector('.psListening');
+ if(oldStatus){status.style.minHeight=oldStatus.style.minHeight;oldStatus.replaceWith(status)}
+ else {
+  const height=options?.getBoundingClientRect().height;
+  if(height)status.style.minHeight=height+'px';
+  while(target.nextElementSibling)target.nextElementSibling.remove();
+  body.append(status);
+ }
+ current.dataset.phase='recording';
+ dock.replaceChildren(...controls.childNodes);
+ return true;
 }
 function render(top=true,restoreTab=false){
  loadChapterSuggestions();
  if(document.documentElement?.dataset)document.documentElement.dataset.reading=String(state.prefs.font31||100);
  const app=$('app'),same=app.dataset.page===page;
  if(!same)rememberTab(app);
+ const practiceScroll=same&&!top?app.querySelector?.('.psPracticeBody')?.scrollTop:0;
  const expanded=same?Array.from(app.querySelectorAll?.('details[id]')||[],d=>[d.id,d.open]):[];
  const scroll=same&&!top?app.querySelector?.('.sessionBody')?.scrollTop:0;
  let screen={shadow39:shadowHub39,coach21:pronCoach21,lab21:soundLab21,twisterHub21,journal20:journalScreen20,exams:examScreen,home,tutor,practice,progress,settings,setup,live:liveScreen,record:recordScreen,report}[page];
- app.innerHTML=screen();
+ const html=screen();
+ if(updatePronCapture(app,html)){app.dataset.page=page;return}
+ app.innerHTML=html;
  app.dataset.page=page;
  if(page==='progress'&&progressTab==='history'&&app.querySelector?.('#sessionHistory'))updateHistorySelection();
  for(const [id,open] of expanded)if($(id))$(id).open=open;
@@ -1039,9 +1235,11 @@ function render(top=true,restoreTab=false){
  let full=!tabs.some(t=>t[0]===page);
  $('nav').hidden=full;
  $('nav').innerHTML=full?'':tabs.map(t=>btn('go',ic(t[2],23)+'<span>'+t[1]+'</span>','navbtn '+(page===t[0]?'active':''),'',t[0])).join('');
- app.className=full?(body?'full session':'full'):'';
+ app.className=full?(body?'full session':app.querySelector?.('.pronSession')?'full pronHost':'full'):'';
  $('nav').querySelector?.('.active')?.setAttribute('aria-current','page');
  if(body&&scroll)body.scrollTop=scroll;
+ const practiceBody=app.querySelector?.('.psPracticeBody');
+ if(practiceBody&&practiceScroll)practiceBody.scrollTop=practiceScroll;
  if(top)window.scrollTo(0,0);
  if(restoreTab)showTabPosition(page);
  for(const b of app.querySelectorAll?.('button.choice,button.level')||[])if(b.parentElement?.querySelector('button.selected,button.chosen'))b.setAttribute('aria-pressed',String(b.classList.contains('selected')||b.classList.contains('chosen')));
@@ -1056,7 +1254,10 @@ function leaveReport(keepId=''){
  if(changed)persist();
 }
 function go(p,keep='',restoreTab=false){
+ if(page==='report'&&p!=='report'&&isUnsavedTake(item))return leaveUnsavedTake();
+ if(page==='shadow39'&&p!==page&&!GuidedShadow.leave())return;
  historySelecting=false;selectedHistoryIds.clear();pendingHistoryDelete=[];
+ if(p==='coach21'||p==='practice'){pronPanel=null;pronQueue=null}
  if(page==='report'&&p!=='report')fromDay20=false;
  if(page==='setup'&&p!=='record')cloudChoice20=null;
  if(page==='setup'&&lesson?.localClip&&p!=='setup')send('forgetClip');
@@ -1158,6 +1359,7 @@ function requestGoogleAudio(){
  send('analyse',{id:item.id,provider:'google',model:q.model,context:q.context});
 }
 function noteError(s){
+ discardPronTake=false;
  upgradeJob37=null;
  const recording=started&&(page==='record'||page==='setup');
  stopCaption20();
@@ -1182,6 +1384,7 @@ function readPronLines(text){
  }
  return lines;
 }
+let readLines21=[];
 function customPronAction(a,v){
  if(a==='togglePronFinish'&&page==='setup'&&lesson?.mode==='shadow'){
   autoFinishPron=!autoFinishPron;
@@ -1191,11 +1394,11 @@ function customPronAction(a,v){
   sheet('Read aloud','<label for="pronText">Word, sentence or passage</label><textarea id="pronText" rows="4" maxlength="1600" placeholder="I think we should try again."></textarea><small>Long passages are split into short lines. Choose one to practise offline.</small>',
    btn('splitPron','Continue','btn','arrow')+btn('dismiss','Cancel','link'));
  }else if(a==='splitPron'){
-  const lines=readPronLines(($('pronText')?.value||'').slice(0,1600));
+  const lines=readLines21=readPronLines(($('pronText')?.value||'').slice(0,1600));
   if(!lines.length||lines.some(l=>l.length>145)){toast('Enter English words separated by spaces.');return true}
   if(lines.length===1)startLine39(lines[0],'Read aloud');
-  else sheet('Choose a line',list(lines.map((l,i)=>line(l,'Line '+(i+1),'sound','readLinePron',l)).join('')),btn('dismiss','Cancel','link'));
- }else if(a==='readLinePron'&&v&&v.length<=145)startLine39(v,'Read aloud');
+  else sheet('Choose a line',list(lines.map((l,i)=>line(l,'Line '+(i+1),'sound','readLinePron',String(i))).join('')),btn('dismiss','Cancel','link'));
+ }else if(a==='readLinePron'&&/^\d+$/.test(v)&&readLines21[v])startLine39(readLines21[v],'Read aloud');
  else return false;
  return true;
 }
@@ -1232,15 +1435,65 @@ function meter(){
  $('time').textContent=clock(lesson.seconds-met.seconds);
  const hint=$('vadHint');
  if(hint){
-  const label=paused?'Paused':met.vad==='auto'?(met.speechDetected?'Speech detected · Pause to finish':'Listening for your voice'):met.vad==='loading'?'Preparing sound detection':'Tap Finish when done';
+  const label=paused?'Paused':met.vad==='auto'?(met.speechDetected?'Speech detected · Pause to finish':'Listening for your voice'):met.vad==='loading'?'Preparing sound detection':lesson.mode==='shadow'?'Tap stop when done':'Tap Finish when done';
   if(hint.textContent!==label)hint.textContent=label;
  }
  waveSamples.push(met.amp);waveSamples=waveSamples.slice(-36);
  if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   [...$('waveform').children].reverse().forEach((el,i)=>el.style.transform='scaleY('+(.08+(waveSamples[waveSamples.length-1-i]||0)*.0092)+')');
 }
-function finish(){if(closing20)return;closing20=true;clearInterval(timer);send('stop');const b=$('app').querySelector?.('[data-a=finish]');if(b){b.disabled=true;b.textContent='Saving…'}}
+function finish(){if(closing20)return;closing20=true;clearInterval(timer);send('stop');const b=$('app').querySelector?.('[data-a=finish],[data-a=pronStop]');if(b){b.disabled=true;b.textContent='Saving…'}}
+const isUnsavedTake=r=>!!r&&r.mode!=='live'&&!isFeedback(r)&&unsavedReport===r&&!state.log.includes(r);
+function unsavedTakeReport(r){
+ return header('Unsaved recording',btn('saveTake','Save','link'))+
+  '<p role="alert">This recording could not be saved. Free up space and retry saving, or discard this take.</p>'+
+  eyebrow(esc(C.modes[r.mode][0])+' &nbsp; / &nbsp; '+fmt(r.time))+
+  `<h2 class="reportTitle">${esc(r.prompt)}</h2>`+
+  metrics([[clock(r.seconds),'Recorded'],[clock(r.voice),'Speech ≈'],[r.pauses,'Long pauses']])+
+  (canPlay(r)?'<div class="tools playback">'+playBtn(r,'Play')+'</div>':'')+
+  btn('saveTake','Retry save','btn','tick')+
+  btn('confirmDiscardTake','Discard recording','link negative');
+}
+function leaveUnsavedTake(){
+ sheet('Keep this recording?','<p>Save this take in Progress, or discard it and delete its audio.</p>',
+  btn('saveTake','Retry save','btn','tick')+btn('discardTake','Discard recording','link negative'));
+}
+function finalizeSavedTake(r){
+ const celebrated=lessonCue(r);
+ Studio.completed(r);
+ if(pronQueue?.lesson===lesson)pronQueue.take=r;
+ if(target21(r.phone21)){scoring21=r.id;send('score21',{id:r.id,target:r.phone21})}
+ else if(r.mode==='shadow'){
+  send('delivery39',{id:r.id});
+  if(r.audio){
+   shadowZipaBusy21=r.id;
+   send('shadowZipa',{id:r.id});
+  }
+ }
+ return celebrated;
+}
+function saveTake(confirmSave=false){
+ if(!item||item.mode==='live'||isFeedback(item))return false;
+ const fresh=!state.log.includes(item);
+ if(!fresh&&unsavedReport!==item)return true;
+ const added=fresh&&!state.log.some(r=>r.id===item.id);
+ const prevSetup=state.setup;
+ if(!state.setup&&item.mode!=='placement'&&item.mode!=='monthly')state.setup=true;
+ if(added)state.log.unshift(item);
+ if(DayFlow.save(item)){
+  unsavedReport=null;
+  const celebrated=added?finalizeSavedTake(item):false;
+  if(!added&&fresh&&pronQueue?.lesson===lesson)pronQueue.take=item;
+  if(confirmSave&&!celebrated){feel('success');toast('Recording saved on this phone.')}
+  return true;
+ }
+ if(added)state.log.shift();
+ state.setup=prevSetup;
+ unsavedReport=item;
+ return false;
+}
 function completed(data){
+ if(discardPronTake){discardPronTake=false;clearInterval(timer);hide();started=closing20=false;if(data.id)send('delete',{id:data.id});page='setup';render();return}
  hide();started=false;closing20=false;clearInterval(timer);
  if(lesson.mode==='shadow'&&data.quality){
    if(data.id)send('delete',{id:data.id});
@@ -1253,22 +1506,13 @@ function completed(data){
  }
  if(lesson.localClip)send('forgetClip');
  item={...lesson,...data,planned:lesson.seconds,time:Date.now(),audio:true,keep:state.saveAudio,ai:null,caption:clean20(data.caption,60000),captionBy:data.captionBy||(data.caption?'Android on device':''),goal:state.goal};
- if(!state.setup&&item.mode!=='placement'&&item.mode!=='monthly')state.setup=true;
- state.log.unshift(item);
- if(persist()){lessonCue(item);Studio.completed(item)}page='report';
- if(target21(item.phone21)){scoring21=item.id;send('score21',{id:item.id,target:item.phone21})}
- else if(item.mode==='shadow'){
-  send('delivery39',{id:item.id});
-  if(item.text&&item.audio){
-   shadowZipaBusy21=item.id;
-   send('shadowZipa',{id:item.id});
-  }
- }
+ saveTake();
+ page='report';
  render();
 }
 function retry(instant=false){
  let r=item;
- begin(r.mode,{override:{prompt:r.prompt,unit:r.unit,video21:r.video21,title20:r.video21?r.title20:undefined,listening:r.listening?{index:r.listening.index}:undefined,own:r.own,esl23:cleanEsl23(r.esl23),soundKey:r.soundKey,heading:guidedFix22(r)?r.heading:'Retry',text:r.text,question:r.question,context:r.context,seconds:r.planned||C.modes[r.mode][3],parent:r.id,prep:0,slot:r.slot??-1,repair:r.repair}}); if(instant&&!started)startRecord();
+ begin(r.mode,{override:{...(r.transfer40?{transfer40:true,hint:[]}:{}),prompt:r.prompt,unit:r.unit,twisterIdx21:r.twisterIdx21,twisterPart21:r.twisterPart21,video21:r.video21,title20:r.video21?r.title20:undefined,listening:r.listening?{index:r.listening.index}:undefined,own:r.own,esl23:cleanEsl23(r.esl23),soundKey:r.soundKey,heading:guidedFix22(r)?r.heading:'Retry',text:r.text,question:r.question,context:r.context,seconds:r.planned||C.modes[r.mode][3],parent:r.id,prep:0,slot:r.slot??-1,repair:r.repair}}); if(instant&&!started)startRecord();
 }
 function answer(){
  let r=item;
@@ -1286,6 +1530,32 @@ function backup(action='export'){
  }
  let data=JSON.stringify({...state,sharing:undefined,log:state.log.map(r=>({...r,audio:false,keep:false}))});
  send('export',{data});
+}
+function restoreDayMeta(x,r){
+ if(r.dayStep&&typeof r.dayStep==='object'&&typeof r.dayStep.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.dayStep.date)&&['review','learn','live','surprise','grammar','listen','retry'].includes(r.dayStep.key)){
+  const [yy,mm,dd]=r.dayStep.date.split('-').map(Number);
+  const d=new Date(yy,mm-1,dd);
+  if(d.getFullYear()===yy&&d.getMonth()===mm-1&&d.getDate()===dd)x.dayStep={date:r.dayStep.date,key:r.dayStep.key};
+ }
+ if(x.dayStep&&typeof r.dayTheme==='string'){
+  const theme=clean20(r.dayTheme,80);
+  if(theme)x.dayTheme=theme;
+ }
+ if(x.dayStep&&Array.isArray(r.dayChecks)){
+  const norm=s=>typeof s==='string'?s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim():'';
+  const spoken=' '+norm(x.mode==='live'?learnerText(x):(x.caption||x.ai?.transcript||''))+' ';
+  const checks=[];
+  for(const c of r.dayChecks.slice(0,12)){
+   if(!c||typeof c!=='object')continue;
+   const phrase=clean20(c.phrase,100),quote=clean20(c.quote,300),why=clean20(c.why,240),verdict=c.verdict;
+   if(!phrase||!quote||!['fits','revise'].includes(verdict))continue;
+   const np=norm(phrase),nq=norm(quote);
+   if(!np||!nq||!(' '+nq+' ').includes(' '+np+' ')||!spoken.includes(' '+nq+' '))continue;
+   if(checks.some(k=>norm(k.phrase)===np&&norm(k.quote)===nq))continue;
+   checks.push({phrase,quote,why,verdict});
+  }
+  if(checks.length)x.dayChecks=checks;
+ }
 }
 function validateBackup(raw){
  const s=JSON.parse(raw);
@@ -1322,6 +1592,7 @@ function validateBackup(raw){
     restoreTraining(x,r);
    }
    restoreReviewMeta(x,r);
+   restoreDayMeta(x,r);
    if(r.mode!=='live'&&[4,5,6].includes(r.slot))x.slot=r.slot;
    if(x.mode==='retell'&&Number.isInteger(r.listening?.index)&&listeningBank[C.levels.indexOf(x.level)][r.listening.index]){
     x.listening={index:r.listening.index};x.listened=r.listened===true;
@@ -1338,11 +1609,12 @@ function validateBackup(raw){
    if(Array.isArray(r.upgrades37))x.upgrades37=validUpgrades37(x,r.upgrades37);
    return x;
  }).sort((a,b)=>b.time-a.time);
- return {version:1,studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:journal(s.journal),sharing:defaultSharing(),coaching:modeKey(s.coaching),setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,log};
+ return {version:1,guidedAttempts:window.ShadowData?.history(s.guidedAttempts)||[],studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:journal(s.journal),sharing:defaultSharing(),coaching:modeKey(s.coaching),setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,log};
 }
 function prune(){
  const retained=state.log.filter(x=>x.audio&&x.keep).map(x=>x.id);
  if(recoveredDraft?.audio)retained.push(recoveredDraft.id);
+ if(unsavedReport?.audio&&!retained.includes(unsavedReport.id))retained.push(unsavedReport.id);
  send('prune',{ids:retained});
 }
 function goBack(){
@@ -1353,13 +1625,15 @@ function goBack(){
  if(busy||transferring||closing20)return;
  if($('layer').innerHTML){wordJob22=null;if(importData)discardImport21();dayRequest20=audioRequest20=null;weekConsent=null;if($('layer').querySelector?.('#vReader,[data-a=play31],[data-a=studioPlay],[data-a=studioModel],[data-a=studioReference]'))clearSound();hide();picker=null;hold=importData=null;return}
  if(page==='progress'&&progressTab==='history'&&historySelecting){act('histSelect');return}
- if(page==='shadow39')return go('coach21');
+ if(page==='coach21'&&pronPanel){pronPanel=null;render();return}
+ if(page==='shadow39')return GuidedShadow.back()||go('coach21');
  if(page==='coach21'||page==='twisterHub21')return go('practice','',true);
  if(page==='lab21')return go('practice','',true);
  if(page==='setup'&&target21(lesson.phone21))return go('lab21');
  if(page==='journal20')return go(dayOrigin20,'',true);
  if(page==='report'&&fromDay20)return leaveReport20();
  if(isDraft())return leaveConversation();
+ if(isUnsavedTake(item))return leaveUnsavedTake();
  if(page==='exams'){
   if(!exam)go(examOrigin,'',true);
   else if(paperDone(exam)&&!exam.unsaved)exitPaper();
@@ -1387,6 +1661,7 @@ function openWidgetPractice22(){
 }
 window.nativeEvent=(name,v)=>{
  try{
+ if(page==='shadow39'&&GuidedShadow.event(name,v))return;
  switch(name){
  case 'paperDone':case 'paperError':paperFinished(v,name==='paperDone');break;
  case 'providerAttempt':trackUse(v);break;
@@ -1402,7 +1677,7 @@ window.nativeEvent=(name,v)=>{
  case 'liveFailure':call?.end('Live audio interrupted. Please start a new call.');break;
  case 'modelList':case 'modelAnswer':pickerDone(name,v);break;
  case 'testOK':hide();busy='';if(v==='Google'&&!state.prefs.testedGoogle)savePreferences({testedGoogle:true});render(false);toast(v+' accepted your key.');break;
- case 'videoPractice21':videoLesson21(v);break;
+ case 'videoPractice21':if(!DayActions.video(v))videoLesson21(v);break;
  case 'phoneMatch21':finishPhone21(v);break;
  case 'phoneFailure21':finishPhone21({id:v});break;
  case 'reference39':
@@ -1464,6 +1739,7 @@ window.nativeEvent=(name,v)=>{
  }catch(e){if(['backupReady','imported'].includes(name)){importData=null;send('discardBundle21')}verifyOnly10=false;noteError(['backupReady','imported'].includes(name)?'Choose a valid Cadence backup.':'Unable to load that response. Your saved progress is unchanged.')}
 };
 function act(a,v){
+ if(page==='shadow39'&&GuidedShadow.action(a,v))return;
  if(call){
   if(call.preview){
    if(['back','hangup','dismiss','saveVoice','previewReader','previewPartner'].includes(a)){
@@ -1474,7 +1750,7 @@ function act(a,v){
   }
   if(['back','hangup','dismiss'].includes(a))call.end();
   else if(call.reconnecting)return;
-  else if(a==='showListening'&&liveTask.role==='listen'&&call.active&&!call.closing){
+  else if(a==='showListening'&&(liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&call.active&&!call.closing){
    call.showText=!call.showText;if(call.showText)call.revealed=true;updateCall(true);
   }
   else if(a==='clarify')call.clarify(v);
@@ -1491,7 +1767,9 @@ function act(a,v){
  if(a==='dismiss'||a==='back'){dayRequest20=audioRequest20=googleAudioConsent=null;weekConsent=null;packDraft10=quiz10=recall10=null;}
  if(closing20)return;
  if((a==='dismiss'||a==='back')&&importData)discardImport21();
- if(customPronAction(a,v)||(typeof pronAction==='function'&&pronAction(a,v)))return;
+ if(DayFlow.action(a,v))return;
+ if(typeof SpeakingPractice40!=='undefined'&&SpeakingPractice40.handle(a,v))return;
+ if(pronHostAction(a,v)||customPronAction(a,v)||(typeof pronAction==='function'&&pronAction(a,v)))return;
  if(a==='deviceStart31'){Esl31.start(activeEslTopic23(),liveLevel);return}
  if(a==='deviceRemaining31'){
   const next=remaining31(item);
@@ -1527,6 +1805,10 @@ function act(a,v){
   if(t?.kind==='grammar'&&eslTopicById(t.id)){startConversation({kind:'grammar',level:item.level});act('pickTopic23',t.id)}
   else if(item?.ai?.drill)drill22(item);
   break}
+ case 'allLive36':startRound36(dayTargets36(selectedMistakeRows36()));break;
+ case 'todayRevTab':if(['srs','recent'].includes(v)){todayRevTab=v;render(false)}break;
+ case 'todayRevQuiz':startTodayRevQuiz();break;
+ case 'todayRevLive':startTodayRevLive();break;
  case 'dayWordLive36':startDayWordLive36(v);break;
  case 'challenges':openChallenges();break;
  case 'challenge':challenge(+v);break;
@@ -1606,6 +1888,9 @@ function act(a,v){
  case 'confirmDiscard':leaveConversation();break;
  case 'discardCall':if(isDraft()){if(item.audio)send('delete',{id:item.id});forgetCheckpoint();item=null;go('home')}break;
  case 'saveCall':if(item?.mode==='live'&&saveConversation(true))go('progress');break;
+ case 'saveTake':if(saveTake(true)){hide();render()}else{hide();render(false)}break;
+ case 'confirmDiscardTake':if(isUnsavedTake(item))sheet('Discard this recording?','<p>This deletes the unsaved take and its audio from this phone. Your previous progress is unchanged.</p>',btn('discardTake','Discard recording','btn danger')+btn('dismiss','Cancel','btn alt'));break;
+ case 'discardTake':if(isUnsavedTake(item)){if(item.audio)send('delete',{id:item.id});unsavedReport=null;item=null;hide();go('home')}break;
  case 'repeatLive':if(item.role==='sound'){startVoice28(voiceIndex28(item));break}if(item.role){openRole(item.role);break}liveTask={adaptive:!!(item.adaptive||item.esl23?.id),own:item.own,text:item.text||'',slot:-1};liveWord='';shareCall=state.sharing.google;
   liveLevel=item.level;state.goal=item.goal;liveScene=Math.max(0,C.scenes[item.goal].indexOf(item.prompt));
   if(item.esl23?.id&&eslTopicById(item.esl23.id)){const chosen=eslTopicById(item.esl23.id);liveKind23=chosen.kind;liveCat23='';liveTopic23=chosen.id;liveQ23=0}
@@ -1788,8 +2073,32 @@ function act(a,v){
  case 'erase':picker=null;catalog.google=[];catalog.nvidia=[];{const old=state;state=defaults();if(!persist('replace')){state=old;return}}shareCall=shareReport=false;forgetCheckpoint();unsavedReport=item=importData=null;prune();resetNavigation();applyAccent();send('forgetNvidia');send('forgetGoogle');go('home');break;
  }
 }
-document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&b===heldHistoryRow&&e.detail){heldHistoryRow=null;return}if(b&&!b.disabled){if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&b===heldHistoryRow&&e.detail){heldHistoryRow=null;return}if(b&&!b.disabled){
+ // Keyboard and assistive activations have zero detail and stop directly.
+ if(b.dataset.a==='pronStop'&&b.matches('[data-double-stop]')&&e.detail){
+  const now=performance.now();
+  if(!b.dataset.stopTap||now-Number(b.dataset.stopTap)>450){b.dataset.stopTap=String(now);return}
+  delete b.dataset.stopTap;
+ }
+ if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
 document.addEventListener('input',e=>{
+ if(e.target.id==='pronFreeInput'){
+  const input=e.target;
+  const start=$('app').querySelector('[data-v="free:start"]');
+  if(start)start.disabled=!input.value.trim();
+  const meta=$('app').querySelector('.psFreeTools .psMeta');
+  if(meta)meta.textContent=readPronLines(input.value).length+' lines';
+  return;
+ }
+ if(e.target.id==='histSearch'&&$('histListWrap')){
+  historySearch=e.target.value;
+  historySelecting=false;selectedHistoryIds.clear();
+  const {q,visible,more}=historyPage(),now=Date.now();
+  const emptyLabel=q?'No sessions match “'+esc(historySearch.trim())+'”.':'No sessions yet.';
+  $('histListWrap').innerHTML=visible.length?historyGroups(visible,now,historyFilter==='all'&&!q)+more:'<p class="histEmpty">'+emptyLabel+'</p>';
+  updateHistorySelection();
+  return;
+ }
  if(e.target.id==='eslAnswer31')return Esl31.input(e.target);
  if(e.target.id==='liveFind23'&&$('liveBrowserBody23')){
   liveQuery23=e.target.value;
@@ -1797,7 +2106,7 @@ document.addEventListener('input',e=>{
  }
 });
 document.addEventListener('change',e=>{
- if(e.target.id==='mistakeDay36'&&Number.isInteger(Number(e.target.value))){mistakeDay36=Number(e.target.value);dayRound36=null;render(false)}
+ if(e.target.id==='mistakeDay36'){if(e.target.value==='all'){mistakeDay36='all';dayRound36=null;render(false)}else if(Number.isInteger(Number(e.target.value))){mistakeDay36=Number(e.target.value);dayRound36=null;render(false)}}
  if(e.target.id==='liveStyle'&&page==='live'&&!call&&!liveTask.check){
   savePreferences({style:styleKey(e.target.value)});render(false);
  }
@@ -1810,8 +2119,9 @@ document.addEventListener('change',e=>{
  theme=e.target.value;lesson=C.lesson(learningState(),'topic',{seconds:lesson.seconds,slot:lesson.slot,theme,override:{prep:lesson.prep}});render(false);
 }});
 function setNight(night){
- const dark=resolvedNight(night);
- document.documentElement?.setAttribute?.('data-theme',dark?'dark':'light');applyAccent();
+ const mode=themeKey(state?.prefs?.theme);
+ const next=mode==='focus'?'focus':resolvedNight(night)?'dark':'light';
+ document.documentElement?.setAttribute?.('data-theme',next);applyAccent();
 }
 function loadProfile(raw){
  const profile=JSON.parse(raw);
@@ -1836,6 +2146,7 @@ function loadProfile(raw){
 function boot(){
  setNight(D?.isNight?.()??window.matchMedia?.('(prefers-color-scheme: dark)').matches);
  if(!D){$('app').textContent='Open Cadence from its Android app to practise.';return;}
+ const prevState=state;
  try{let raw=D.load();if(raw==null)throw Error();if(raw)state=loadProfile(raw);googleReady=D.googleReady();nvidiaReady=D.nvidiaReady();
  D.useVoiceFolder?.(state.voiceSet21||'');
  state.studio=studio10(state.studio);
@@ -1851,6 +2162,6 @@ function boot(){
  for(let r of state.log)if(!r.keep)r.audio=false;
  if(D.commit&&raw&&!saveJournal('boot'))throw Error();
  compactHistory();loadCheckpoint();prune();render();openWidgetPractice22();
- }catch(e){$('app').textContent='Could not load your progress. Reopen Cadence to try again.'}
+ }catch(e){state=prevState;$('app').textContent='Could not load your progress. Reopen Cadence to try again.'}
 }
 boot();

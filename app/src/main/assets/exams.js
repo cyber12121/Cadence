@@ -166,6 +166,7 @@ function examScreen(){
  if(i===4)return header(title+' review')+timerLabel(r)+eyebrow(r.level+' · '+fmt(r.time))+'<h1>'+paperMark(r)+' / 4 correct</h1>'+
   (r.unsaved?box('<p>Result not saved. Check your device storage.</p>'+btn('paperSave','Retry saving','btn alt')):'')+
   bank.map((q,i)=>gradeLine(r,q,i)).join('')+
+  (!r.kind?btn('paperShadow','Shadow an extract','soft','sound'):'')+
   btn('paperExit','Back to exams','btn alt')+(r.unsaved?'':btn('paperDelete','Delete result','link negative'));
  const q=bank[i];
  if(isGap(r))return header(title+' · '+r.level)+timerLabel(r)+eyebrow('Question '+(i+1)+' of 4')+'<h2>'+esc(q[1])+'</h2>'+
@@ -226,6 +227,15 @@ function examAction(action,v){
  if(r.kind==='writing'&&writingAction(action,r))return true;
  if(paperDone(r)){
   if(action==='paperSave'&&r.unsaved)savePaper();
+  if(action==='paperShadow'&&!r.kind){
+   sheet('Shadow an extract','<p>Listen, then echo the extract aloud for an offline ZIPA pronunciation check.</p>'+
+    paperFor(r).map((q,i)=>line('Extract '+(i+1),q[1],'sound','paperShadowPick',i)).join(''),btn('dismiss','Cancel','link'));
+  }
+  if(action==='paperShadowPick'&&/^[0-3]$/.test(String(v))){
+   const q=paperFor(r)[+v];
+   if(q?.[0]){hide();begin('shadow',{seconds:30,override:{text:q[0],heading:'Listening extract',
+    prompt:'Listen, then echo the extract. Match the rhythm and stress.',hint:[],prep:0,slot:-1}})}
+  }
   if(action==='paperDelete')sheet('Delete this result?','<p>This removes this one attempt from your device.</p>',btn('paperRemove','Delete result','btn negative')+btn('dismiss','Cancel','link'));
   if(action==='paperRemove'&&state.papers.includes(r)){
    const old=state.papers;state.papers=old.filter(x=>x!==r);

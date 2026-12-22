@@ -1,4 +1,4 @@
-"""Install the verified 22.1 update and smoke-test Cadence on the connected Redmi.
+"""Smoke-test a matching installed version or verify the legacy pinned 22.1 release.
 
 Run with Python 3 on Windows. No uninstalls, permission grants, microphone use,
 provider requests or data resets. UI snapshots stay in memory.
@@ -107,9 +107,35 @@ def tap(phone, nodes, label):
 
 def run():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--install", action="store_true", help="Install the pinned release first")
-    parser.add_argument("--check-file", action="store_true", help="Verify local file only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--installed-current", action="store_true", help="Check installed Gradle version and navigation only, without installing")
+    mode.add_argument("--install", action="store_true", help="Install the pinned release first")
+    mode.add_argument("--check-file", action="store_true", help="Verify local file only")
     args = parser.parse_args()
+    if args.installed_current:
+        settings = (ROOT / "app/build.gradle").read_text(encoding="utf8")
+        expected = (int(re.search(r"versionCode\s+(\d+)", settings)[1]),
+                    re.search(r"versionName\s+'([^']+)'", settings)[1])
+        phone = connect()
+        if version(phone) != expected:
+            raise RuntimeError("Installed version differs from Gradle. No installation attempted.")
+        print("Version matches Gradle", expected, "Source correspondence unverified.", flush=True)
+        launch = phone("shell", "am", "start", "-W", "-n", PACKAGE + "/app.cadence.coach.MainActivity")
+        if "Status: ok" not in launch:
+            raise RuntimeError("Launch was not confirmed.")
+        time.sleep(2)
+        nodes = screen(phone)
+        check(nodes, "Today")
+        for tab, labels in [
+            ("Practice", ("Live speaking", "Surprise me")),
+            ("Progress", ("Overview", "Mistakes", "History")),
+            ("Settings", ("Learning", "Data and backup")),
+            ("Today", ("Today\u2019s lesson", "Start lesson", "Continue lesson", "Lesson complete")),
+        ]:
+            nodes = tap(phone, nodes, tab)
+            check(nodes, *labels)
+        print("PASS installed navigation only. This does not verify unbuilt changes.")
+        return
     if hashlib.sha256(APK.read_bytes()).hexdigest() != DIGEST:
         raise RuntimeError("APK differs from the verified 22.1 release. Stopping.")
     print("PASS verified release SHA-256", flush=True)

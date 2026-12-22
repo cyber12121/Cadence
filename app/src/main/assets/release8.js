@@ -153,11 +153,16 @@ function startGuide8(){
   stepRow(2,'Test connection','No-mic check',step2,step1?'testGoogle':'googleKey')+
   stepRow(3,'Start the 3-minute level check','Find your level',step3,'mode','placement')
  );
- return group(fold('intro8','Getting started','3-step setup checklist',
+ return group(fold('intro8','Getting started','Start offline or set up AI',
+  '<p>Start practising right away with no API key needed. Choose a practice level to set your exercises, or try a short warm-up first.</p>'+
+  '<div class="tools">'+btn('chooseLevel','Choose practice level','btn alt','flag')+
+  btn('mode','Try a warm-up (no key)','link','mic','topic')+'</div>'+
+  '<details class="optionalSetup8"><summary>Optional AI setup (for Gemini Live &amp; reports)</summary>'+
   checklist+
-  '<p>Or record offline first, listen back and choose a starting level at any time.</p>'+
-  btn('chooseLevel','Choose my level','link','flag')+
-  btn('recommended22','Recommended settings','btn alt','tick')+btn('go','Advanced model settings','link','settings','settings')+btn('data8','How my data is used','link','lock'),'book'));
+  btn('recommended22','Recommended settings','btn alt','tick')+
+  btn('go','Advanced model settings','link','settings','settings')+
+  '</details>'+
+  btn('data8','How my data is used','link','lock'),'book'));
 }
 function dataNotice8(){
  sheet('Privacy on this phone',
