@@ -1,0 +1,260 @@
+.dayCard {
+ padding: clamp(16px, 4vw, 24px);
+ border: 1px solid var(--border);
+ border-radius: var(--hero-radius);
+ background: var(--white);
+ box-shadow: var(--shadow-card);
+}
+
+.dayHeader {
+ display: flex;
+ flex-wrap: nowrap;
+ align-items: flex-start;
+ justify-content: space-between;
+ gap: 12px;
+ margin-bottom: 14px;
+}
+
+.dayHeader > div { min-width: 0; flex: 1 1 auto; }
+
+.dayHeader h1 {
+ margin: 0;
+ font-size: clamp(1.25rem, 5vw, 1.65rem);
+ text-wrap: balance;
+}
+
+.dayHeader p,
+.dayActivity p,
+.dayDetails p { margin: 4px 0 0; }
+
+.dayTheme {
+ margin-bottom: 16px;
+ color: var(--gray);
+ font-size: var(--t14);
+}
+
+.dayTheme b,
+.dayResults b { color: var(--ink); }
+
+.dayTimeButton, .dayTextButton { min-height: 48px; min-width: 48px; }
+.dayTimeButton {
+ flex: none;
+ padding: 0 12px;
+ border: 1px solid var(--border);
+ border-radius: var(--control-radius);
+ color: var(--primary);
+}
+
+.dayActivity {
+ display: grid;
+ gap: 8px;
+ padding-top: 16px;
+ border-top: 1px solid var(--border);
+}
+
+.dayStepTime {
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ color: var(--teal);
+}
+
+.dayPrimary svg { order: 1; }
+.dayActivity .dayPrimary { margin-top: 8px; }
+
+.dayProgress {
+ display: grid;
+ gap: 6px;
+ margin-top: 16px;
+}
+
+.dayProgress progress {
+ display: block;
+ width: 100%;
+ height: 6px;
+ overflow: hidden;
+ border: 0;
+ border-radius: var(--pill-radius);
+ accent-color: var(--primary);
+ background: var(--chart-track);
+}
+
+.dayProgress progress::-webkit-progress-bar { background: var(--chart-track); }
+.dayProgress progress::-webkit-progress-value { background: var(--primary); }
+
+.dayDetails:not(:empty) { margin-top: 12px; }
+.dayDetails details {
+ margin: 0;
+ padding: 0;
+ border: 0;
+ border-top: 1px solid var(--border);
+ border-radius: 0;
+ background: transparent;
+ box-shadow: none;
+}
+
+.dayDetails summary {
+ display: flex;
+ min-height: 48px;
+ padding: 0 4px;
+ border-radius: var(--control-radius);
+ justify-content: space-between;
+ align-items: center;
+ gap: 8px;
+ color: var(--teal);
+ font-size: var(--t14);
+ font-weight: var(--w700);
+ cursor: pointer;
+ list-style: none;
+}
+
+.dayDetails summary:focus-visible,
+.dayDifficulty button:focus-visible,
+.dayTimeButton:focus-visible,
+.dayTextButton:focus-visible {
+ outline: 2px solid var(--focus);
+ outline-offset: -2px;
+}
+
+.dayDetails summary::-webkit-details-marker { display: none; }
+.dayDetails summary svg { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+ .dayDetails summary svg { transition: transform .16s ease; }
+}
+.dayDetails details[open] > summary svg { transform: rotate(90deg); }
+.dayDetails details > p { margin: 0 4px 12px; color: var(--gray); font-size: var(--t14); line-height: 1.5; }
+
+.dayAgendaList,
+.dayLanguageList {
+ display: grid;
+ gap: 0;
+ margin: 0 4px 8px;
+ padding: 0;
+ list-style: none;
+}
+
+.dayLanguageList li {
+ padding: 10px 0;
+ overflow-wrap: anywhere;
+}
+
+.dayLanguageList li + li,
+.dayAgendaItem + .dayAgendaItem { border-top: 1px solid var(--border); }
+
+.dayLanguageList small { display: block; margin-top: 2px; color: var(--teal); }
+.dayLanguageList .dayExample { color: var(--gray); font-size: var(--t14); }
+
+.dayAgendaItem {
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ gap: 8px;
+ min-height: 48px;
+ padding: 4px 0;
+}
+
+.dayAgendaCopy { min-width: 0; }
+.dayAgendaCopy b,
+.dayNext b { display: block; }
+
+.dayTextButton {
+ flex: none;
+ padding: 0 8px;
+ border-radius: var(--control-radius);
+ color: var(--teal);
+}
+
+.dayResults {
+ display: grid;
+ gap: 8px;
+ margin-top: 8px;
+ overflow-wrap: anywhere;
+}
+
+.dayDifficulty {
+ margin: 8px 0 0;
+ padding: 0;
+ min-inline-size: 0;
+ border: 0;
+}
+
+.dayDifficulty legend {
+ padding: 0;
+ margin-bottom: 8px;
+ font-weight: var(--w700);
+}
+
+.dayDifficulty > div {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 8px;
+}
+
+.dayDifficulty button {
+ flex: 1 1 auto;
+ min-height: 44px;
+ padding: 8px 12px;
+ border: 1px solid var(--outline-subtle);
+ border-radius: var(--control-radius);
+}
+
+.dayDifficulty button[aria-pressed=true] {
+ border-color: var(--teal);
+ background: var(--pale);
+ color: var(--teal);
+ font-weight: var(--w700);
+}
+
+.dayPreviewToggle {
+ display: flex;
+ align-items: center;
+ margin: -4px 0 12px;
+}
+
+.dayPreviewToggle .link {
+ width: auto;
+ min-height: 44px;
+ padding-inline: 4px;
+}
+
+.dayPreferences {
+ display: grid;
+ gap: 16px;
+}
+
+.dayPreferences label {
+ display: grid;
+ gap: 4px;
+ font-size: var(--t14);
+ font-weight: var(--w500);
+}
+
+.dayPreferences select {
+ width: 100%;
+ max-width: 100%;
+}
+
+.dayNext {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ margin: 12px 0;
+ padding-top: 12px;
+ border-top: 1px solid var(--border);
+}
+
+.dayNext > div { flex: 1 1 130px; }
+.dayNext .dayPrimary { flex: 1 0 auto; width: auto; }
+
+.dayVisuallyHidden {
+ position: absolute;
+ width: 1px;
+ height: 1px;
+ padding: 0;
+ margin: -1px;
+ overflow: hidden;
+ clip-path: inset(50%);
+ white-space: nowrap;
+}
