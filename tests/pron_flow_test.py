@@ -17,7 +17,10 @@ FLOW = r"""
 document.addEventListener('DOMContentLoaded', async () => {
  const [width, height, theme] = location.hash.slice(1).split(',');
  const failures = [];
+ const pending = [];
  const check = (test, message) => { if (!test) failures.push(message); };
+ const hasPronPlan = () => typeof window.PronSession === 'object' && typeof window.PronView === 'object' &&
+  typeof window.PronSession?.reduce === 'function' && typeof window.PronView?.render === 'function';
  const find = selector => document.querySelector(selector);
  const click = selector => {
   const button = find(selector);
@@ -26,11 +29,11 @@ document.addEventListener('DOMContentLoaded', async () => {
  };
  const action = name => click(`[data-a="${name}"]`);
  const layout = stage => {
-  // Landscape coverage here is scoped to the Progress and journal layouts.
+  // Landscape coverage covers session docks, Progress and journal layouts.
   check(innerWidth === Number(width) && innerHeight === Number(height), stage + ': viewport');
   check(document.documentElement.dataset.theme === theme, stage + ': theme');
   check(document.documentElement.scrollWidth <= innerWidth, stage + ': page overflow');
-  for (const node of document.querySelectorAll('.sheet,.sessionBody,.sessionActions,.pronWords21,.pronPhones21,.takeCompare21')) {
+  for (const node of document.querySelectorAll('.sheet,.sessionBody,.sessionActions,.pronWords21,.pronPhones21,.takeCompare21,.pronSession')) {
    if (node.clientWidth) check(node.scrollWidth <= node.clientWidth + 1, stage + ': ' + node.className + ' overflow');
   }
   const body = find('.sessionBody'), actions = find('.sessionActions');
@@ -44,40 +47,90 @@ document.addEventListener('DOMContentLoaded', async () => {
    const label = node.dataset.a || node.id || node.textContent.trim();
    check(node.offsetWidth >= 48 && node.offsetHeight >= 48,
     `${stage}: small target ${label} (${node.offsetWidth}x${node.offsetHeight})`);
+   if (node.tagName === 'BUTTON') {
+    const labelledBy = (node.getAttribute('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean)
+     .map(id => document.getElementById(id)?.textContent?.trim() || '').join(' ').trim();
+    const accessible = (node.getAttribute('aria-label') || '').trim() || labelledBy || node.textContent.trim();
+    check(Boolean(accessible), `${stage}: unlabelled button ${label}`);
+   }
+  }
+  const sheetEl = find('.sheet');
+  if (sheetEl && sheetEl.getClientRects().length) {
+   check(sheetEl.getAttribute('role') === 'dialog', stage + ': sheet missing role=dialog');
+   check(sheetEl.getAttribute('aria-modal') === 'true', stage + ': sheet missing aria-modal=true');
+  }
+  for (const sw of document.querySelectorAll('[role="switch"]')) {
+   if (sw.closest('[inert]') || !sw.getClientRects().length) continue;
+   const val = sw.getAttribute('aria-checked');
+   check(val === 'true' || val === 'false', `${stage}: switch missing aria-checked (${sw.dataset.a || sw.textContent.trim()})`);
   }
  };
  try {
+  const planActive = hasPronPlan();
   click('#nav [data-v="practice"]');
-  check(find('[data-a="coach21"]').getClientRects().length && find('[data-a="shadow39"]').getClientRects().length, 'direct coach shortcuts');
+  if (planActive) {
+   check(find('[data-a="coach21"]').getClientRects().length, 'pronunciation hub shortcut');
+   check(!find('[data-a="shadow39"]'), 'duplicate shadowing shortcut removed from practice');
+  } else {
+   check(find('[data-a="coach21"]').getClientRects().length && find('[data-a="shadow39"]').getClientRects().length, 'direct coach shortcuts');
+  }
   layout('practice shortcuts');
-  action('studioOpen');
+  check(!find('[data-a="studioOpen"]') && !find('[data-a="day20"]') && !find('[data-a="openCat"][data-v="exams"]'), 'removed extras from practice home');
   action('coach21');
   check(!find('[data-a="mode"][data-v="shadow"]'), 'one shadowing route');
-  action('shadow39');
+  check(find('[data-a="pronStart"][data-v="shadowing"]'), 'direct shadowing shortcut on hub');
+  check(!find('[data-a="voice28"]')&&!find('[data-a="shadowLive"]'),'offline hub');
+  action('pronHistory');
+  check(document.querySelectorAll('.grBars > div').length===7,'weekly pronunciation activity');
+  action('dismiss');
+  click('[data-v="shadowing"]');
   layout('shadow hub');
   action('back');
+  check(page === 'coach21', 'shadow39 back returns to coach21');
   layout('coach');
-  action('readPron');
-  layout('read aloud');
-  find('#pronText').value = 'Three. Try again!';
-  action('splitPron');
-  layout('line chooser');
-  const lines = [...document.querySelectorAll('[data-a="readLinePron"]')];
-  check(lines.map(button => button.dataset.v).join('|') === 'Three.|Try again!', 'passage lines');
-  action('readLinePron');
+  action('pronDone');
+  check(page === 'practice', 'coach21 back returns to practice');
+  action('coach21');
+  click('[data-v="skills"]');
+  action('lab21');
+  layout('sound lab');
+  action('back');
+  check(page === 'practice' || page === 'coach21', 'lab21 back returns to valid hub');
+  go('twisterHub21');
+  layout('twister hub');
+  check(document.querySelectorAll('[data-a="startTwister21"]').length===tongueTwisters28.length,'one row per twister');
+  check(!find('[data-a="startTwister21"]').textContent.includes('Where’s'),'twister preview shows first line only');
+  action('back');
+  check(page === 'practice' || page === 'coach21', 'twisterHub21 back returns to valid hub');
+  go('coach21');
+  click('[data-v="free"]');
+  layout('free');
+  const field=find('#pronFreeInput');
+  field.value='Three. Try again!';
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+  click('[data-v="free:start"]');
+  click('#listenOptions39 summary');
   check(page === 'setup' && lesson.mode === 'shadow' && lesson.text === 'Three.', 'chosen line setup');
   check(find('[data-a="togglePronFinish"]')?.getAttribute('aria-checked') === 'true', 'automatic finish default');
-  check(find('.shadowControls39 [data-a="start"]') && find('.shadowStage39 .prompt').textContent === 'Three.', 'inline microphone');
+  check(find('.psDock [data-a="pronRecord"]') && find('.psTarget').textContent === 'Three.', 'inline microphone');
   layout('setup');
 
   const count = state.log.length;
   const emptyId = '1'.repeat(32);
+  find('#listenOptions39').open=false;
+  const originalTarget=find('.psTarget'),originalMic=find('.psMicBtn');
+  const targetTop=originalTarget.getBoundingClientRect().top,micTop=originalMic.getBoundingClientRect().top;
   const emptyCommands = calls.length;
-  action('start');
+  action('pronRecord');
   const record = calls.slice(emptyCommands).find(call => call[0] === 'record')?.[1];
   check(record?.captureVad === 'shadowing' && record.autoFinish === true, 'automatic shadow recording request');
   nativeEvent('started', {id: emptyId, seconds: 0});
-  check(find('.shadowControls39 [data-a="finish"]') && find('.shadowStage39 .prompt').textContent === 'Three.', 'inline stop and same line');
+  check(find('.psDock [data-a="pronStop"]') && find('.psTarget').textContent === 'Three.', 'inline stop and same line');
+  check(find('.psTarget')===originalTarget,'mic replaced the exercise');
+  check(Math.abs(originalTarget.getBoundingClientRect().top-targetTop)<3,'mic moved the target');
+  check(Math.abs(find('.psMicBtn').getBoundingClientRect().top-micTop)<3,'stop moved away from mic');
+  const pulse=getComputedStyle(find('.psMicBtn'),'::after').animationName;
+  check(pulse===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'micPulse39'),'recording pulse '+pulse);
   layout('recording');
   nativeEvent('stopped', {id: emptyId, seconds: 4, voice: 0, speechDetected: false, quality: 'no-speech',
    retryMessage: 'No clear speech was detected. Wait for recording to start, then speak and try again.'});
@@ -90,23 +143,69 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const id = '2'.repeat(32);
   const validCommands = calls.length;
+  if(!find('#listenOptions39').open)click('#listenOptions39 summary');
   action('togglePronFinish');
-  action('start');
+  check(document.activeElement?.dataset?.a === 'togglePronFinish', 'focus retained on switch toggle');
+  action('pronRecord');
   check(calls.slice(validCommands).find(([method]) => method === 'record')?.[1]?.autoFinish === false, 'manual recording request');
   nativeEvent('started', {id, seconds: 0});
-  action('finish');
+  const stopMic=find('.psMicBtn.is-recording');
+  const tapStop=()=>stopMic.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+  const stops=()=>calls.filter(([method])=>method==='stop').length;
+  const beforeStop=stops();
+  tapStop();
+  check(stops()===beforeStop,'single tap keeps recording');
+  tapStop();
+  check(stops()===beforeStop+1,'double tap stops once');
   nativeEvent('stopped', {id, seconds: 3, voice: 2, pauses: 0});
   check(page === 'report' && item?.id === id && state.log.length === count + 1, 'valid take result');
   check(calls.slice(validCommands).some(([method, data]) => method === 'shadowZipa' && data.id === id), 'automatic ZIPA request');
   nativeEvent('shadowIpa21', {id, ipa: 'tɹi', units: [['t',180,-32],['ɹ',260,-22],['i',430,-18]], clips: [[100, 550]]});
   check(item.zipa21?.ipa === 'tɹi', 'ZIPA result saved');
+  // Playback stops before recording & cancelled/interrupted retry preserves prior accepted take.
+  const preStopCalls = calls.length;
+  action('pronYou');
+  action('pronRecord');
+  const sliceAfterPlay = calls.slice(preStopCalls);
+  const silenceIdx = sliceAfterPlay.findIndex(([m]) => m === 'silence');
+  const recordIdx = sliceAfterPlay.findIndex(([m]) => m === 'record');
+  check(silenceIdx !== -1 && recordIdx !== -1 && silenceIdx < recordIdx, 'playback stopped before recording');
+  const failId = '8'.repeat(32);
+  const countBeforeFail = state.log.length;
+  nativeEvent('started', {id: failId, seconds: 0});
+  nativeEvent('stopped', {id: failId, seconds: 1, voice: 0, failed: true});
+  check(page === 'setup' && state.log.length === countBeforeFail, 'interrupted/failed take created no result');
+  check(!calls.slice(preStopCalls).some(([m, d]) => m === 'shadowZipa' && d.id === failId), 'failed take not analysed');
+  const deniedMark = calls.length;
+  action('pronRecord');
+  nativeEvent('error', 'Microphone permission denied');
+  check(state.log.length === countBeforeFail, 'denied mic created no result');
+  check(!calls.slice(deniedMark).some(([m]) => m === 'shadowZipa'), 'denied mic not analysed');
+  if (find('.sheet')) action('dismiss');
+  const keptTake = state.log.find(r => r.id === id);
+  check(keptTake && keptTake.zipa21?.ipa === 'tɹi', 'cancelled/failed retry preserved prior accepted take');
+  // Return to valid take report for downstream ZIPA word detail & missing-audio checks.
+  item = keptTake;
+  page = 'report';
+  render();
+  const savedAudio = keptTake.audio;
+  keptTake.audio = false;
+  render(false);
+  const missingPlayBtn = find('[data-a="pronYou"]');
+  check(!missingPlayBtn || missingPlayBtn.disabled, 'missing audio disables or hides replay');
+  keptTake.audio = savedAudio;
+  render(false);
   const word = find('[data-a="pronWord21"]');
   check(word?.querySelector('b')?.textContent.toLowerCase() === 'three' &&
    word.querySelector('small')?.textContent === 'Practise', 'trainable word feedback: ' + word?.textContent);
-  check(document.querySelectorAll('[data-a="retryNow"]').length === 1 && !find('#takeOptions39').open && !find('.pronLike21'), 'compact review');
+  check(document.querySelectorAll('.psDock [data-a="pronRecord"]').length === 1 && !find('#takeOptions39').open && !find('.pronLike21'), 'compact review');
   layout('result');
-  check(!find('#playTools39').open && !find('#deliveryTools39').open, 'collapsed extras');
-  check(find('[data-a="retryNow"]').getClientRects().length, 'visible retry');
+  check(!find('.chunks39') && !find('#takeOptions39').open, 'single words omit phrase controls');
+  check(!find('#app').textContent.includes('Gemini') && !find('[data-a="shadowLive"]'), 'offline review');
+  nativeEvent('delivery39',{id:item.id,pitch:[120,140,0,130]});
+  nativeEvent('reference39',{id:item.id,pitch:[130,145,150,138]});
+  check(document.querySelectorAll('.pronPitch svg path').length===3,'two audio pitch curves');
+  check(find('.psDock [data-a="pronRecord"]').getClientRects().length, 'visible retry');
   action('pronWord21');
   const phones = [...document.querySelectorAll('.pronPhones21 tbody tr')].map(row =>
    [...row.cells].map(cell => cell.textContent.trim()));
@@ -175,6 +274,14 @@ document.addEventListener('DOMContentLoaded', async () => {
    layout(tab+' details');
    action('dismiss');
   }
+  googleReady=true;
+  const previewCancelMark=calls.length;
+  action('allLive36');
+  check(liveTask.batch36.map(category36).join(',')==='Grammar,Vocabulary,Phrases','round order');
+  layout('Live round preview');
+  action('back');
+  check(page==='progress' && progressTab==='mistakes','return to mistakes');
+  check(!calls.slice(previewCancelMark).some(([method])=>method==='liveStart'),'cancelled consent preview sends zero liveStart calls');
   action('practiceDay36');
   for(const category of ['Grammar','Vocabulary','Phrases']){
    check(find('.sheet h2').textContent.includes(category),'mixed quiz '+category);
@@ -208,9 +315,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const firstId='4'.repeat(32),latestId='5'.repeat(32),shortId='6'.repeat(32),manualId='7'.repeat(32);
   const pronunciationCalls=calls.length;
   const recordLine=(takeId,ipa)=>{
-   action('start');
+   action('pronRecord');
    nativeEvent('started',{id:takeId,seconds:0});
-   action('finish');
+   action('pronStop');
    nativeEvent('stopped',{id:takeId,seconds:3,voice:2,pauses:0});
    check(page==='report'&&item.id===takeId,'record shadowing '+takeId[0]);
    nativeEvent('shadowIpa21',{id:takeId,ipa});
@@ -227,6 +334,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   recordLine(latestId,difficult);
   check(find('.shadowNextHint39')?.textContent.includes('shorter phrase'),'difficulty suggests shorter phrase');
   check(item.time>firstTime,'distinct recording times');
+  check(find('#takeOptions39 .chunks39')&&!find('#takeOptions39').open,'phrase controls inside take options');
+  click('#takeOptions39 summary');
+  const reviewBody=find('.psPracticeBody');
+  reviewBody.scrollTop=reviewBody.scrollHeight;
+  check(find('.psDock').getBoundingClientRect().bottom<=innerHeight+1&&find('.psDock').getBoundingClientRect().top>=reviewBody.getBoundingClientRect().bottom-1,'review dock stays outside scrolling options');
+  reviewBody.scrollTop=0;
   click('#firstLatest21 summary');
   check(find('.takeCompare21')?.textContent.includes('First take')&&find('.takeCompare21')?.textContent.includes('Latest take'),
    'first and latest recording comparison');
@@ -242,6 +355,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   check(!pronRecommendations21([{...acoustic,match21:{score:50,votes:3}},
    {mode:'shadow',text:phrase}, {mode:'shadow',text:phrase,zipa21:{ipa:difficult,truncated:true}}]).length,
    'ambiguous, text-only and partial estimates do not recommend pairs');
+  // Old history compatibility: text-only take has no invented score; legacy phone21+match21 renders safely.
+  check(pronScore21({mode:'shadow',text:phrase,seconds:3,voice:2,pauses:0})===null,'text-only history has no invented score');
+  const legacyPair={id:'9'.repeat(32),mode:'shadow',time:Date.now()-5000,seconds:2,voice:1,pauses:0,audio:false,phone21:16,text:'thin',match21:{score:28,votes:1,start:100,end:400}};
+  item=legacyPair;page='report';render();
+  check(find('#app')?.textContent?.includes('thin')&&!find('#app')?.textContent?.includes('undefined'),'legacy phone21+match21 renders without crashing');
+  check(document.querySelectorAll('.psDock').length===1 && document.querySelectorAll('[data-a="pronRecord"]').length===1 && !find('.pronHero21'),'single pair review');
+  check(document.querySelectorAll('.psGauge').length===1 && !find('#app').textContent.includes('28/100'),'one visible pair score');
+  action('pronTip');
+  check(find('.sheet')?.textContent.includes(phonePair21(16)[4]),'pair coach tip');
+  action('dismiss');
+  layout('pair review');
   go('lab21');
   check(find('[data-a="pronDrill21"]')?.textContent.includes('thin · tin'),'suggested pair shown in sound lab');
   layout('recommended sound pair');
@@ -250,27 +374,110 @@ document.addEventListener('DOMContentLoaded', async () => {
   go('shadow39');
   action('startShadow39');
   check(page==='setup'&&lesson.text===shortened,'difficult line is shortened around the detected sound');
-  pronRate21=.75;
+
   recordLine(shortId,phoneOutput(shortened));
-  check(find('.shadowNextHint39')?.textContent.includes('1×'),'matched take suggests one rate step');
-  action('nextShadow39');
-  check(page==='setup'&&pronRate21===1&&lesson.text!==shortened,'next drill steps up one rate');
+  check(!find('.shadowNextHint39'),'no speed suggestion');
+  action('pronNext');
+  check(page==='setup'&&pronRate21===1&&lesson.text!==shortened,'next drill keeps natural playback');
   go('shadow39');
   action('startShadow39');
-  check(pronRate21===1,'same successful recording advances the rate once');
+  check(pronRate21===1,'reopening preserves natural playback');
   startLine39(shortened,'Shadowing');
   recordLine(manualId,phoneOutput(shortened));
-  click('.pronDock21 [data-a="cycleRate21"]');
-  click('.pronDock21 [data-a="cycleRate21"]');
-  check(pronRate21===.5&&!find('.shadowNextHint39'),'manual selection clears speed suggestion');
-  action('nextShadow39');
-  check(pronRate21===.5,'next drill respects manual rate');
+  check(!find('[data-a="cycleRate21"],[data-a="pronRate21"]'),'speed controls absent from review');
+  // Reduced-motion sanity: waveform updates safely under prefers-reduced-motion.
+  const origMM=window.matchMedia;
+  window.matchMedia=q=>({matches:q.includes('prefers-reduced-motion'),media:q,addListener(){},removeListener(){}});
+  try{
+   startLine39('Three.','Shadowing');
+   action('pronRecord');
+   nativeEvent('started',{id:'a'.repeat(32),seconds:0});
+   nativeEvent('meter',{seconds:1,amp:40,paused:false});
+   action('pronDone');
+   if(find('.sheet'))action('dismiss');
+  }finally{window.matchMedia=origMM;}
+  go('coach21');
+  click('[data-v="daily"]');
+  click('.psFocusPick');
+  check(lesson.text==='thin','daily focus opens first word');
+  for(let i=0;i<4;i++){
+   const tid=(10+i).toString(16).repeat(32);
+   recordLine(tid,phoneOutput(lesson.text));
+   check(document.querySelectorAll('.psDock').length===1,'one daily review');
+   action('pronNext');
+  }
+  check(page==='coach21','daily completion returns to hub');
+  click('[data-v="assessment"]');
+  for(let i=0;i<5;i++){
+   const tid='8'.repeat(31)+i;
+   action('pronRecord');
+   nativeEvent('started',{id:tid,seconds:0});
+   action('pronStop');
+   nativeEvent('stopped',{id:tid,seconds:3,voice:2,pauses:0});
+   if(i===0){
+    nativeEvent('shadowIpa21',{id:tid,ipa:phoneOutput(lesson.text)});
+    check(find('.psGauge')&&find('.pronWord21'),'assessment ZIPA match and words');
+   }
+   layout('assessment review');
+   action('pronAccept');
+  }
+  check(Boolean(find('.psFocusPick')),'assessment without validated scores offers manual focus');
+  go('twisterHub21');
+  action('startTwister21');
+  check(lesson.text==='Peter Piper picked a peck of pickled peppers','first twister phrase');
+  const twId='f'.repeat(31)+'1';
+  recordLine(twId,phoneOutput(lesson.text));
+  check(calls.some(([m,d])=>m==='shadowZipa'&&d.id===twId),'twister automatic ZIPA');
+  check(document.querySelectorAll('.psGauge').length===1&&find('.pronWord21'),'twister single match and words');
+  layout('twister ZIPA review');
+  action('pronRecord');
+  check(lesson.twisterPart21===0&&lesson.twisterIdx21===0,'retry preserves twister');
+  const retryId='f'.repeat(31)+'2';
+  nativeEvent('started',{id:retryId,seconds:0});
+  action('pronStop');
+  nativeEvent('stopped',{id:retryId,seconds:3,voice:2,pauses:0});
+  nativeEvent('shadowIpa21',{id:retryId,ipa:phoneOutput(lesson.text),truncated:true});
+  check(!find('.psGauge')&&!find('.pronWord21'),'partial ZIPA unscored');
+  action('pronNext');
+  check(lesson.twisterPart21===1&&lesson.text.startsWith('A peck'),'advance twister line');
+  go('coach21');
+  click('[data-v="assessment"]');
+  for(let i=0;i<5;i++){
+   const ipa=phoneOutput(lesson.text).replaceAll(String.fromCodePoint(952),'t');
+   recordLine('b'.repeat(31)+i,ipa);
+   action('pronAccept');
+  }
+  check(pronPanel?.screen==='strengths'&&find('.psResultCard'),'accepted ZIPA strengths');
+  layout('strengths');
+  click('.psResultCard [data-a="pronCoach"]');
+  check(calls.at(-1)[0]==='speak','result coach playback');
+  action('pronNext');
+  check(pronPanel?.screen==='focus'&&find('.psResultCard'),'repeated sound focus');
+  layout('focus results');
+  click('.psExChip');
+  check(page==='setup'&&lesson.text.split(' ').length===1,'targeted example drill');
+  recordLine('c'.repeat(31)+'1',phoneOutput(lesson.text));
+  check(find('.soundStrip21')&&document.querySelectorAll('.psGauge').length===1,'single word sound strip');
+  layout('example drill');
+  action('pronNext');
+  check(pronPanel?.screen==='focus','example returns to results');
+  action('pronNext');
+  check(page==='coach21'&&!pronPanel,'exit assessment results');
+  // Adaptive plan-contract check (strict post-integration, informational pre-integration).
+  if(planActive){
+   go('coach21');
+   const root=find('.pronSession[data-screen]');
+   check(Boolean(root),'integrated .pronSession[data-screen] rendered on coach21');
+   if(root)layout('integrated pronSession');
+  }else{
+   pending.push('PronSession/PronView not yet wired into index.html (run with --strict-plan after integration)');
+  }
   check(!calls.slice(pronunciationCalls).some(([method])=>['liveStart','googleAudio'].includes(method)),'offline adaptation needs no provider');
   check(!document.body.dataset.problem, document.body.dataset.problem);
  } catch (error) {
   failures.push(error.stack || String(error));
  }
- parent.postMessage({name: `${width}x${height} ${theme}`, failures}, '*');
+ parent.postMessage({name: `${width}x${height} ${theme}`, failures, pending}, '*');
 });
 """
 
@@ -345,10 +552,19 @@ def main():
         reports = json.loads(unescape(match[1]))
         if len(reports) != len(CASES):
             raise SystemExit(f'Expected {len(CASES)} cases, received {len(reports)}.')
+        import sys
+        strict = '--strict-plan' in sys.argv or os.getenv('CADENCE_STRICT_PLAN') == '1'
+        pending_count = 0
         for report in reports:
             outcomes = ', '.join(report['failures']) or 'PASS'
-            print(f'{report["name"]}: {outcomes}')
-        if any(report['failures'] for report in reports):
+            note = ''
+            if report.get('pending'):
+                pending_count += len(report['pending'])
+                note = f' [PENDING_INTEGRATION: {"; ".join(report["pending"])}]'
+            print(f'{report["name"]}: {outcomes}{note}')
+        if pending_count:
+            print(f'PENDING_INTEGRATION notes: {pending_count} (mode: {"strict-plan" if strict else "pre-integration"})')
+        if any(report['failures'] for report in reports) or (strict and pending_count):
             raise SystemExit(1)
 
 

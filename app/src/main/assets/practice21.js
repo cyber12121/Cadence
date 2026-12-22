@@ -3,12 +3,6 @@ let scoring21='',videoAvailable21=false,pronRate21=1,shadowZipaBusy21='';
 const referencePitch39=new WeakMap();
 const pronAlignment21=new WeakMap();
 const compactPron21=new WeakMap();
-const handledShadowRate39=new Set();
-const pronSpeeds21=[.5,.75,1,1.25];
-function speedBar21(){
- return '<div class="tools" role="group" aria-label="Listening speed">'+
-  pronSpeeds21.map(r=>btn('pronRate21',r+'×','soft'+(pronRate21===r?' selected':''),'',String(r))).join('')+'</div>';
-}
 function pronScore21(r){
  if(target21(r?.phone21)&&Number.isInteger(r?.match21?.score))return r.match21.score;
  const aligned=pronAligned21(r);
@@ -83,67 +77,23 @@ function pronWordMarkup21(aligned,fallbackText,isSingle){
  }).join(' ');
  return '<div class="pronTarget21 sentence">'+html+'</div>';
 }
-function pronDock21(r,{coachAct,coachVal='',retryAct='retryNow',retryVal='',nextAct='',nextVal='',nextLabel='Next drill'}){
- const youBtn=canPlay(r)?btn('play',playing===r.id?'Stop':'You','soft',playing===r.id?'stop':'play',r.id):'';
- const speedBtn='<button class="pronSpeedPill21" data-a="cycleRate21" aria-label="Change playback speed">'+pronRate21+'×</button>';
- const micBtn='<button class="pronMicBig21" data-a="'+retryAct+'" data-v="'+esc(retryVal)+'" aria-label="Record again">'+ic('mic',28)+'</button>';
- const nextBtn=nextAct?'<button class="pronNext21" data-a="'+nextAct+'" data-v="'+esc(nextVal)+'" aria-label="'+esc(nextLabel)+'">'+ic('arrow',22)+'</button>':'<span class="pronMicSpacer21" aria-hidden="true"></span>';
- return '<div class="pronDock21">'+
-  '<div class="pronDockRow21">'+btn(coachAct,'Coach','soft','sound',coachVal)+youBtn+speedBtn+'</div>'+
-  '<div class="pronMicRow21"><span class="pronMicSpacer21" aria-hidden="true"></span>'+micBtn+nextBtn+'</div></div>';
-}
-function pronHero21(r){
- const isPair=target21(r.phone21);
- const text=isPair?phonePair21(r.phone21)[r.phone21%2]:(r.text||r.prompt);
- const aligned=pronAligned21(r);
- const score=pronScore21(r);
- const coachAct=isPair?'hearPhone21':'reference39';
- const coachVal=isPair?String(r.phone21):'';
- const prompt=isPair?'Listen and say “'+text+'”.':'Listen and repeat the line below.';
- let likeChip='';
- if(isPair&&r.match21?.score!=null){
-  const word=phonePair21(r.phone21)[r.phone21%2],other=phonePair21(r.phone21)[1-r.phone21%2];
-  likeChip='<div class="pronLike21">'+(r.match21.score===50?'No clear match':'Closer to “'+esc(r.match21.score>50?word:other)+'”')+'</div>';
- }else if(r.zipa21?.ipa){
-  likeChip='<div class="pronLike21">Heard ['+esc(r.zipa21.ipa.slice(0,36))+(r.zipa21.ipa.length>36?'…':'')+']</div>';
- }
- let nextAct='nextPron21',nextVal=r.id;
- return '<div class="pronHero21">'+
-  '<div class="pronCoachCard21"><div><small>'+(isPair?'Offline acoustic comparison':'Offline coach · ZIPA')+'</small><b>'+esc(prompt)+'</b></div>'+
-  '<button class="pronCoachPlay21" data-a="'+coachAct+'" data-v="'+esc(coachVal)+'" aria-label="Play coach voice">'+ic('sound',20)+'</button></div>'+
-  (score!=null?pronGaugeSvg21(score):'')+
-  pronWordMarkup21(aligned,text,isPair)+likeChip+
-  pronDock21(r,{coachAct,coachVal,retryAct:isPair?'choosePhone21':'retryNow',retryVal:isPair?String(r.phone21):'',nextAct,nextVal})+
-  '</div>';
-}
 function twisterHub21(){
  const items=typeof tongueTwisters28!=='undefined'?tongueTwisters28:[];
- return header('Tongue twisters')+'<article class="coach">'+eyebrow('Offline ZIPA practice')+
-  '<h1>Speed and clarity</h1><p>Pick a tongue twister to practise offline with ZIPA sound check. Gemini Live is optional.</p>'+
-  (items.length?btn('startTwister21','Start first twister','btn lime','mic',0):'')+
-  btn('twister28','Live coaching (Gemini · Optional)','link','sound')+'</article>'+
-  section('Choose a twister')+list(items.map((t,i)=>line(t.text,t.sound||'Clarity drill','sound','startTwister21',i)).join(''));
+ return header('Tongue twisters')+
+  '<p class="twisterIntro21">Choose a line. Listen, record and compare your sounds offline with ZIPA.</p>'+
+  list(items.map((t,i)=>{
+   const lines=readPronLines(t.text);
+   return line(lines[0]||t.text,[t.sound,lines.length===1?'1 line':lines.length+' lines'].filter(Boolean).join(' · '),'sound','startTwister21',i);
+  }).join(''));
 }
-function startTwisterOffline21(i){
+function startTwisterOffline21(i,part=0){
  const items=typeof tongueTwisters28!=='undefined'?tongueTwisters28:[];
  const t=items[i];
  if(!t)return;
- begin('shadow',{seconds:30,override:{text:t.text,heading:'Tongue twisters',twisterIdx21:i,soundKey:t.sound||'',
-  prompt:'Say the twister clearly, then tap Finish.',hint:[],slot:-1,prep:0}});
-}
-function pronCoach21(){
- return header('Pronunciation coach')+
-  '<article class="coach">'+eyebrow('Offline practice')+
-  '<h1>Practise your own words</h1><p>Read a word or passage and check each sound.</p>'+
-  btn('readPron','Choose your text','btn lime','mic')+'</article>'+
-  list(line('Sound pairs','Compare two similar words','ear','lab21')+
-   line('Shadowing','Listen and repeat a line','sound','shadow39'))+
-  pronHistory21()+
-  more22('pronLibrary','More ways to practise',practiceBank39()+
-   list(line('Video immersion','Repeat a clip from your phone','play','video21'))+
-   section('Optional Gemini coaching')+list(
-    line('Live pronunciation','Listen and repeat','sound','roleLab','sound')+
-    line('Tongue twisters','Speed and clarity','sound','twister28')));
+ const lines=readPronLines(t.text);
+ if(!lines[part])return;
+ begin('shadow',{seconds:30,override:{text:lines[part],twisterPart21:part,heading:'Tongue twisters',twisterIdx21:i,soundKey:t.sound||'',
+  prompt:'Say this line clearly, then tap Stop.',hint:[],slot:-1,prep:0}});
 }
 function shadowZipaCard21(r,tools=false){
  if(!r||r.mode!=='shadow'||target21(r.phone21))return '';
@@ -156,7 +106,7 @@ function shadowZipaCard21(r,tools=false){
   '<p>Estimate the sounds you spoke using the bundled offline ZIPA model. No internet or API key required.</p>';
  const act=alive&&!busy?btn('shadowZipa21',z?.ipa?'Re-check sounds offline':'Check sounds offline (ZIPA)','btn alt','sound',r.id):'';
  if(tools)return loops+(z?.ipa?act:'');
- return box('<h2>Sound check</h2>'+body+(z?.ipa?'':act));
+ return z?.ipa?more22('soundDetails21','ZIPA pronunciation check',body):body+act;
 }
 const pronWordStatus21={match:'Matched',practice:'Practise',uncertain:'Unclear'};
 // ZIPA timestamps are CTC peaks. Play a little context around them, not an exact cut.
@@ -207,26 +157,33 @@ function pronAligned21(r){
  return entry.result;
 }
 function pronComparison21(r,ipa,partial=false){
- const words=pronAligned21(r)?.words||[];
+ const words=r.flagged?[]:pronAligned21(r)?.words||[];
  const focusIndex=words.findIndex(w=>w.status==='practice'); const focus=focusIndex>=0?words[focusIndex]:null;
  const change=focus?.phones.find(p=>p.status==='practice'&&p.expected&&p.tip);
  const prompt=change?'<p><b>'+esc(focus.word)+' · Try /'+esc(change.expected)+'/</b>'+
   (change.heard?' instead of /'+esc(change.heard)+'/':'')+'</p><p>'+esc(change.tip)+'</p><div class="tools playback">'+btn('pronHear21','Hear coach','soft','sound',focusIndex)+btn('pronRetry21','Record this word','soft','mic',focusIndex)+'</div>':'';
  return '<div class="pronComparison21">'+prompt+
   (partial?'<p>Only part of this take was analysed. Record a shorter line to compare individual words.</p>':'')+
-  (words.length?'<p>Tap a word for details.</p><div class="pronWords21">'+
-   words.map((w,i)=>'<button class="pronWord21 '+w.status+'" data-a="pronWord21" data-v="'+i+'" aria-haspopup="dialog">'+
-    '<b>'+esc(w.word)+'</b><small>'+(pronWordStatus21[w.status]||'Unclear')+'</small></button>').join('')+'</div>':'')+
   '<details><summary>Sounds detected offline</summary><p class="ipa39">['+esc(ipa)+']</p>'+
   '<small>Estimated with ZIPA-CR Small. Accent and recording quality can affect this result. CC BY 4.0.</small></details></div>';
 }
+function pronTips21(words=[]){
+ const picks=[];
+ for(const [index,w] of (words||[]).entries()){
+  if(w.status!=='practice')continue;
+  const p=w.phones.find(p=>p.status==='practice'&&p.expected&&p.tip&&!picks.some(t=>t.expected===p.expected));
+  if(p)picks.push({index,word:w.word,expected:p.expected,tip:p.tip});
+  if(picks.length===2)break;
+ }
+ return picks;
+}
 function pronWordSheet21(r,w,index){
  const phones=w.phones||[];
- const tips=new Map(phones.filter(p=>p.status==='practice'&&p.expected&&p.tip).map(p=>[p.expected,p.tip]));
+ const tips=new Map(pronTips21(pronAligned21(r)?.words).filter(p=>p.index===index).map(p=>[p.expected,p.tip]));
  const rows=phones.map(p=>'<tr class="'+p.status+'"><td>'+esc(p.expected||'—')+'</td><td>'+esc(p.heard||'—')+'</td><td>'+
   (pronWordStatus21[p.status]||'Unclear')+'</td></tr>').join('');
  sheet(w.word,
-  '<small>Offline sound estimates</small>'+
+  syllables21(w.word,true)+'<small>Offline sound estimates</small>'+
   (Number.isInteger(w.stress)&&w.stress>0?'<p>Target stress falls on syllable '+w.stress+'.</p>':'')+
   (rows?'<table class="pronPhones21"><thead><tr><th scope="col">Target</th><th scope="col">Heard</th><th scope="col">Result</th></tr></thead><tbody>'+rows+'</tbody></table>':
    '<p>'+esc(w.reason||'Too little evidence to compare these sounds.')+'</p>')+
@@ -325,17 +282,7 @@ function startPhone21(n){
  begin('shadow',{seconds:10,override:{phone21:n,heading:'Sound pairs',title20:'Sound · '+phoneLabel21(n),text:word,
  prompt:'Say “'+word+'” once.',hint:[],prep:0,slot:-1}});
 }
-function soundSetup21(l){
- const n=l.phone21;
- return header('Sound pairs')+'<div class="sessionBody"><article class="coach">'+eyebrow('Target sound')+
- '<h1>'+esc(phoneLabel21(n))+'</h1><p>'+esc(phonePair21(n)[4])+'</p></article>'+
- section('Listen and compare')+'<div class="tools playback">'+[n,n^1].map(k=>btn('hearPhone21',esc(phoneLabel21(k)),'soft','sound',k)).join('')+'</div>'+
- more22('pairSpeed','Listening speed',speedBar21())+
- (typeof pronFinishControl==='function'?pronFinishControl():'')+
- btn('choosePhone21','Switch to '+esc(phonePair21(n)[1-n%2]),'link','refresh',n^1)+
- btn('livePhone21','Compare with Gemini Live (Optional)','link','sound',n)+'</div>'+
- '<div class="sessionActions">'+btn('start','Record one word','btn','mic')+'<small>Offline · Up to 10 seconds</small></div>';
-}
+function soundSetup21(l){return pronStage(l,'ready')}
 function cleanMatch21(m){
  if(!m)return null;
  if(typeof m.issue==='string'&&m.issue.trim())return {issue:clean20(m.issue,180)};
@@ -359,27 +306,6 @@ function finishPhone21(v){
  }
  change20(r,{match21:match});
  if(page==='report'&&item===r)render(false);
-}
-function soundResult21(r){
- const n=r.phone21,m=r.match21,word=phonePair21(n)[n%2],other=phonePair21(n)[1-n%2];
- const previous=state.log.filter(row=>row.time<r.time&&row.phone21===n&&row.match21?.score!=null&&!row.flagged).slice(0,5);
- const result=!m?'<p>'+(scoring21===r.id?'Comparing the recording…':'Record again for a new comparison.')+'</p>':m.issue?'<p>'+esc(m.issue)+'</p>':
- pronHero21(r)+
- '<article class="coach">'+eyebrow('Acoustic match · '+esc(word))+'<h1>'+m.score+' / 100</h1><p>'+(m.score===50?'No clear match':('Closer to “'+esc(m.score>50?word:other)+'”'))+' · '+m.votes+' of 6 reference comparisons favoured “'+esc(word)+'”.</p></article>'+
- (m.ipa?box('<h2>ZIPA pronunciation check</h2><p>Heard ['+esc(m.ipa)+']</p>'+pronComparison21(r,m.ipa)):
-  '<p>No ZIPA sound estimate for this take. The score compares your audio with reference recordings.</p>')+
- (previous.length?'<small>Earlier matches, newest first · '+previous.map(t=>t.match21.score).join(' · ')+'</small>':'');
- return header('Sound check',btn('done','Done','link'))+'<h1>'+esc(phoneLabel21(n))+'</h1>'+result+
- (canPlay(r)?'<div class="tools playback">'+playBtn(r,'My voice')+
- (m?.score!=null&&playing!==r.id?btn('focus21','Slow /'+esc(phonePair21(n)[2+n%2])+'/','soft','play'):'')+btn('retain',r.keep?'Saved':'Keep audio','soft',r.keep?'tick':'')+'</div>':'')+
- btn('choosePhone21','Try again','btn','mic',n)+firstTakeComparison21(r)+more22('pairExtras','More practice and options',
- box('<p>'+esc(phonePair21(n)[4])+'</p><div class="tools playback">'+[n,n^1].map(k=>btn('hearPhone21',esc(phonePair21(k)),'soft','sound',k)).join('')+'</div>')+
- btn('choosePhone21','Try '+esc(other),'btn alt','refresh',n^1)+
- btn('linePair39','Use both words in a sentence','soft','book',n)+
- btn('livePhone21','Check with Gemini Live','link','sound',n)+
- btn('lab21','Other sound pairs','link','book')+
- '<details><summary>How the match works</summary><p>Cadence compares the sound pattern with both words using six reference takes. Cadence aligns your word to both sets of references. The estimated sound region carries extra weight. Slow replay plays it twice with a little context. A score near 50 is ambiguous. This cannot certify pronunciation or identify every other word. It never changes your CEFR level.</p></details>'+
- takeMenu20(r)+btn('remove','Delete this session','link negative'));
 }
 function showVideo21(){
  sheet('Video immersion','<p>Open a video you can use. Mark a short section to repeat, or add matching SRT or WebVTT captions.</p>'+
@@ -413,22 +339,18 @@ function discardImport21(){
  if(importData?.voiceSet21)send('discardBundle21');
  importData=null;
 }
-function setPronRate21(rate){
- pronRate21=rate;
- if(page==='report'&&item?.mode==='shadow')handledShadowRate39.add(item.id);
- if(playing)send('speed20',{id:playing,speed:pronRate21});
- render(false);
-}
 function action21(a,v){
  switch(a){
  case 'startShadow39':nextShadow39(state.log.find(row=>row.mode==='shadow'&&standardShadow39(pronTake21(row))));break;
  case 'nextShadow39':if(page==='report'&&item?.mode==='shadow')nextShadow39(item);break;
  case 'shadow39':go('shadow39');break;
  case 'linePair39':if(target21(+v))startLine39(pairLines39[(+v)>>1],phonePair21(+v).slice(0,2).join(' · '));break;
- case 'custom39':sheet('Your own sentence','<label for="line39">Type or paste a short line</label><textarea id="line39" maxlength="240" rows="4"></textarea>',btn('use39','Practise this line','btn')+btn('dismiss','Cancel','link'));break;
- case 'use39':{
-  const text=clean20($('line39')?.value,240);
-  if(text)startLine39(text,'My sentence');else toast('Enter a sentence to practise.');
+ case 'custom39':go('coach21');pronPanel={screen:'free'};render(false);break;
+ case 'shadowRetell':{
+  const row=item?.listening?item:null;
+  const passage=row&&listeningBank[C.levels.indexOf(row.level)]?.[row.listening.index];
+  if(passage?.[0])begin('shadow',{seconds:60,override:{text:passage[0],heading:'Shadow this story',
+   prompt:'Listen, then echo the story. Match the rhythm and stress.',hint:[],prep:0,slot:-1}});
   break}
  case 'word39':{
   const r=page==='setup'?lesson:item;
@@ -437,7 +359,7 @@ function action21(a,v){
   if(!word)break;
   clearSound();send('speak',{text:word,rate:pronRate21,offline31:true});
   const index=pairs21.flatMap(p=>p.slice(0,2)).indexOf(word);
-  sheet(word,btn('repeatWord39','Listen again','soft','sound',v)+(index>=0?box(esc(phonePair21(index)[4]))+btn('choosePhone21','Practise /'+esc(phonePair21(index)[2+index%2])+'/','btn','mic',index):btn('recordWord39','Record this word','btn','mic',v)),btn('dismiss','Back to line','link'));
+  sheet(word,(syllables21(word,true)||btn('repeatWord39','Listen again','soft','sound',v))+(index>=0?box(esc(phonePair21(index)[4]))+btn('choosePhone21','Practise /'+esc(phonePair21(index)[2+index%2])+'/','btn','mic',index):btn('recordWord39','Record this word','btn','mic',v)),btn('dismiss','Back to line','link'));
   break}
  case 'repeatWord39':case 'recordWord39':{
   const r=page==='setup'?lesson:item;
@@ -451,7 +373,7 @@ function action21(a,v){
   const r=page==='setup'?lesson:item;
   if(r?.mode!=='shadow')break;
   const text=r.text||r.prompt;
-  const part=a==='chunk39'?chunks39(text)[+v]:text;
+  const part=a==='chunk39'?chunks39(text)[+v]:r.text;
   if(part){
    clearSound();
    send('speak',{text:part,rate:pronRate21,offline31:true,...(a==='reference39'?{reference39:r.id}:{})});
@@ -465,15 +387,14 @@ function action21(a,v){
  case 'coach21':clearSound();go('coach21');break;
  case 'twisterHub21':clearSound();go('twisterHub21');break;
  case 'startTwister21':startTwisterOffline21(+v);break;
- case 'cycleRate21':{
-  const i=pronSpeeds21.indexOf(pronRate21);
-  setPronRate21(pronSpeeds21[(i+1)%pronSpeeds21.length]);
-  break}
  case 'nextPron21':{
   if(!item)break;
   if(target21(item.phone21)){startPhone21((item.phone21+1)%(pairs21.length*2));break}
   if(Number.isInteger(item.twisterIdx21)&&typeof tongueTwisters28!=='undefined'){
-   startTwisterOffline21((item.twisterIdx21+1)%tongueTwisters28.length);break
+   const i=item.twisterIdx21,next=item.twisterPart21+1;
+   if(readPronLines(tongueTwisters28[i]?.text||'')[next])startTwisterOffline21(i,next);
+   else startTwisterOffline21((i+1)%tongueTwisters28.length);
+   break
   }
   if(item.soundKey&&typeof soundLessons!=='undefined'){
    const idx=soundLessons.findIndex(s=>s[0]===item.soundKey);
@@ -482,11 +403,9 @@ function action21(a,v){
   const cur=pairLines39.indexOf(item.text);
   startLine39(pairLines39[(cur+1)%pairLines39.length],'Shadowing');
   break}
- case 'pronRate21':if(pronSpeeds21.includes(+v))setPronRate21(+v);break;
  case 'shadowZipa21':if(item&&item.id===v&&item.mode==='shadow'&&!target21(item.phone21)&&canPlay(item)){shadowZipaBusy21=item.id;render(false);send('shadowZipa',{id:item.id});}break;
  case 'lab21':clearSound();go('lab21');break;
  case 'choosePhone21':startPhone21(+v);break;
- case 'livePhone21':if(target21(+v)){const pair=phonePair21(+v);clearSound();startVoice28(2,pair[0]+' and '+pair[1]);}break;
  case 'focus21':{
   const m=item?.match21;
   if(m?.score!=null&&target21(item.phone21)&&canPlay(item))send('play',{id:item.id,speed:.75,from21:m.start,to21:m.end});
@@ -577,12 +496,6 @@ function pronRecommendationRow21(sample,showPair=false){
  return line(heading,sample.count===1?'Suggested by a recent audio check':sample.count+' recent audio checks',
   'sound',pair?'pronDrill21':'pronDrillWord21',pair?n:sample.word);
 }
-function pronHistory21(){
- const takes=pronCheckedTakes21(),drills=pronRecommendations21(takes).slice(0,3);
- const focus=drills.length?section('Sounds to revisit')+list(drills.map(sample=>pronRecommendationRow21(sample)).join('')):'';
- return focus+(takes.length?more22('pronHistory21','Recent pronunciation checks',list(takes.slice(0,5).map(r=>line(
-  target21(r.phone21)?phoneLabel21(r.phone21):r.heading||'Shadowing',fmt(r.time),'clock','history',r.id)).join(''))):'');
-}
 function standardShadow39(r){
  return r?.mode==='shadow'&&!r.flagged&&!target21(r.phone21)&&!r.video21&&!r.localClip&&!r.own&&
   !r.soundKey&&!Number.isInteger(r.twisterIdx21)&&!pairLines39.includes(r.text)&&!!r.text;
@@ -595,33 +508,22 @@ function shadowProgress39(r){
  const parts=chunks39(r.text,3);
  const shorter=(focus||paused)&&parts.length>1
   ?parts.find(part=>focus&&wordPractice39(part).includes(wordPractice39(focus.word)[0]))||parts[0]:'';
- const faster=aligned?.status==='match'&&!paused&&!handledShadowRate39.has(r.id)?pronSpeeds21[pronSpeeds21.indexOf(pronRate21)+1]:null;
- return {shorter,faster};
+ return {shorter};
 }
 function nextShadow39(row){
  const r=row?pronTake21(row):null;
- const {shorter,faster}=shadowProgress39(r);
+ const {shorter}=shadowProgress39(r);
  if(shorter){
   startLine39(shorter,'Short phrase');
   return;
  }
- if(faster){
-  pronRate21=faster;
-  handledShadowRate39.add(r.id);
- }
  begin('shadow',{excludeLine:r?.text});
 }
 function shadowHub39(){
- const recent=state.log.filter(r=>r.mode==='shadow'&&!target21(r.phone21)&&!r.flagged).slice(0,5);
- return header('Shadowing coach')+'<article class="coach">'+eyebrow('Listen and repeat')+
-  '<h1>Follow the rhythm</h1><p>Copy a short line at your level.</p>'+
-  btn('startShadow39','Start shadowing','btn lime','play')+'</article>'+
-  list(line('Use your own sentence','Type or paste a line','book','custom39')+
-   line('Shadow a video','Repeat a clip from your phone','play','video21'))+
-  more22('shadowFocus','Rhythm exercises',list(
-   line('Connected speech','Join words smoothly','sound','studioLesson','link')+
-   line('Word stress','Find the strongest beat','mic','studioLesson','stress')))+
-  (recent.length?more22('shadowRecent','Recent attempts',list(recent.map(r=>line(r.heading||'Shadowing',fmt(r.time),'clock','history',r.id)).join(''))):'');
+ return GuidedShadow.view() || header('Shadowing')+GuidedShadow.lessons()+
+  section('More practice')+list(line('Try a practice line','Adapted to your last take','sound','startShadow39')+
+   line('Use your own sentence','Type or paste a line','book','custom39')+
+   line('Shadow a video','Repeat a clip from your phone','play','video21'));
 }
 function startLine39(text,heading){
  if(!text)return;
@@ -639,7 +541,39 @@ function wordPractice39(text){
  const words=text.match(/[\p{L}]+(?:['’][\p{L}]+)*/gu)||[];
  return [...new Set(words.map(w=>w.toLowerCase()))];
 }
+// A dictionary model for listening practice, independent of the learner's recording.
+function syllables21(text,inline=false){
+ if(!text||typeof syllableGuide21!=='function')return '';
+ const words=wordPractice39(String(text));
+ const rows=[],single=[];
+ for(const word of words){
+  const parts=syllableGuide21(word);
+  if(!parts)continue;
+  const sounds=parts.map((p,i)=>
+   '<details class="sylPart21"><summary'+(p.strong?' class="sylStrong21"':'')+
+   ' aria-label="'+esc('Syllable '+(i+1)+', '+p.hint+(p.strong?', stressed':''))+'">'+esc(p.hint)+'</summary>'+
+   '<div><b>/'+esc(p.ipa)+'/</b> '+esc(p.tip)+'</div></details>').join('');
+  const audio=btn('sylSlow21','Slow','link','sound',word)+btn('sylHear21','Normal','link','sound',word);
+  const group=parts.length===1?single:rows;
+  group.push('<div class="sylRow21"><div class="sylHead21"><b>'+esc(word)+'</b><div role="group" aria-label="'+
+   esc('Play '+word)+'">'+audio+'</div></div><div class="sylParts21">'+sounds+'</div></div>');
+ }
+ if(!rows.length&&!single.length)return '';
+ const shortWords=single.length&&rows.length?'<details class="sylFold21"><summary>One-syllable words</summary>'+single.join('')+'</details>':single.join('');
+ const guide='<div class="sylGuide21"><small>Approximate sounds. '+(rows.length?'Emphasise the part in capitals. ':'')+
+  'Tap a part for IPA and a vowel tip.</small>'+rows.join('')+shortWords+'</div>';
+ return inline?guide:'<details class="sylFold21"><summary>Syllables &amp; stress</summary>'+guide+'</details>';
+}
+function playSyllableWord21(a,word){
+ if(a!=='sylSlow21'&&a!=='sylHear21')return false;
+ if(typeof word==='string'&&/^[a-z]+(?:['’][a-z]+)*$/.test(word)&&syllableGuide21(word)){
+  clearSound();
+  send('speak',{text:word,rate:a==='sylSlow21' ? 0.68 : 1,offline31:true});
+ }
+ return true;
+}
 function listen39(text){
+ if(!/\p{L}[\s\S]*\s+\S*\p{L}/u.test(text))return '';
  return '<details class="chunks39"><summary>Listen phrase by phrase</summary>'+
   chunks39(text).map((part,i)=>btn('chunk39',esc(part),'soft','sound',i)).join('')+'</details>'+
  '<details><summary>Practise a word</summary><div class="tools playback">'+wordPractice39(text).map((w,i)=>btn('word39',esc(w),'soft','sound',i)).join('')+'</div></details>';
@@ -661,37 +595,237 @@ function finishPitch39(v){
  change20(r,{pitch39:v.pitch});
  if(page==='report'&&item===r&&!$('layer').innerHTML)render(false);
 }
-function pitch39(r,label="Your pitch"){
- if(!validPitch39(r.pitch39))return canPlay(r)?btn('pitch39','Check pitch offline','soft','sound'):'';
- const p=r.pitch39,voice=p.filter(Boolean).sort((a,b)=>a-b);
- if(voice.length<2)return '<p>Too little clear pitch to plot. Try a quieter room and speak at a comfortable volume.</p>';
- const middle=voice[Math.floor(voice.length/2)];
- const points=p.map((hz,i)=>[8+304*i/(p.length-1),50-Math.max(-40,Math.min(40,60*Math.log2(hz/middle)))]);
- const path=points.map(([x,y],i)=>p[i]?(p[i-1]?'L':'M')+x+' '+y+' ':'').join('');
- return '<h3>'+esc(label)+'</h3><svg role="img" aria-label="Pitch over time, median '+middle+' hertz" viewBox="0 0 320 100" width="100%">'+
-  '<path d="M8 50H312" stroke="currentColor" opacity=".25" stroke-dasharray="4 5"/>'+
-  '<path d="'+path+'" stroke="var(--teal)" stroke-width="3" fill="none"/>'+
-  points.map(([x,y],i)=>p[i]?'<circle cx="'+x+'" cy="'+y+'" r="2" fill="var(--teal)"/>':'').join('')+
-  '</svg><small>Median '+middle+' Hz · Gaps mean no reliable pitch. Listen for where your voice rises and falls.</small>';
+function pronPitchPanel21(r){
+ const user=r.pitch39,coach=referencePitch39.get(r);
+ const usable=p=>validPitch39(p)&&p.filter(Boolean).length>1;
+ if(!usable(user))return '';
+ const trace=(values,color,dash)=>{
+  const voiced=values.filter(Boolean).sort((a,b)=>a-b),mid=voiced[Math.floor(voiced.length/2)];
+  const path=values.map((hz,i)=>hz?(values[i-1]?'L':'M')+(4+292*i/(values.length-1))+' '+(42-Math.max(-36,Math.min(36,60*Math.log2(hz/mid)))):'').join(' ');
+  return '<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-dasharray="'+dash+'"/>';
+ };
+ return '<div class="gr pronPitch"><figure><figcaption>Pitch <small>'+(usable(coach)?'━ Coach　':'')+'┄ You</small></figcaption>'+
+  '<svg viewBox="0 0 300 84" role="img" aria-label="Relative pitch over time. Gaps indicate unclear audio.">'+
+  '<path d="M0 42H300" stroke="#52607e"/>'+(usable(coach)?trace(coach,'#9dabff','none'):'')+trace(user,'#ff987c','6 5')+'</svg>'+
+  (!usable(coach)&&r.text?'<small>Play Coach to compare pitch when supported.</small>':'')+'</figure></div>';
 }
-function shadowReview39(r){
- const nextAct=Number.isInteger(r.twisterIdx21)||r.soundKey||pairLines39.includes(r.text)?'nextPron21':'nextShadow39';
- const {shorter,faster}=shadowProgress39(r);
- const nextHint=shorter?'Next line uses a shorter phrase.':faster?'Next line starts at '+faster+'×. You can change the speed.':'';
- return '<div class="pronHero21 shadowStage39">'+
-  '<h2 class="prompt">'+esc(r.text||r.prompt)+'</h2>'+
-  pronDock21(r,{coachAct:'reference39',nextAct,nextVal:r.id,nextLabel:shorter?'Practise a shorter phrase':'Next drill'})+
-  (nextHint?'<small class="shadowNextHint39">'+nextHint+'</small>':'')+
-  (canPlay(r)&&!r.keep?'<div>'+btn('retain','Keep audio','link','tick')+'<small>Unsaved audio is removed when you leave.</small></div>':'')+
-  '</div>'+shadowZipaCard21(r);
+// PronView owns the visible screen. Native recording, permissions and history
+// still use the same setup / record / report lifecycle as other lessons.
+let pronPanel=null,pronQueue=null,discardPronTake=false;
+function pronCoach21(){
+ if(pronPanel)return window.PronView.render(pronPanel);
+ return window.PronView.render({screen:'hub',itemId:'daily',offerAssessment:true,
+  cue:'Choose a sound and practise it in words and sentences.'});
 }
-function shadowDetails39(r){
- const earlier=state.log.find(t=>!t.flagged&&t.id!==r.id&&t.time<r.time&&t.mode==='shadow'&&!target21(t.phone21)&&(t.id===r.parent||t.text&&t.text===r.text));
- return firstTakeComparison21(r)+more22('playTools39','Playback and speed',speedBar21()+
-   listen39(r.text||r.prompt)+shadowZipaCard21(r,true))+
-  more22('deliveryTools39','Pitch and timing',
-  metrics([[clock(r.seconds),'Recorded'],[clock(r.voice),'Speech ≈'],[r.pauses,'Long pauses']])+pitch39(r)+
-  (referencePitch39.has(r)?pitch39({pitch39:referencePitch39.get(r)},'Reference pitch'):'<small>Play Reference to see its pitch when your offline voice supports it. Compare the shape at your own pace.</small>')+
-  (earlier?dataLine('Long pauses · earlier → now',earlier.pauses+' → '+r.pauses)+(earlier.pitch39?.length?more22('previous39','Earlier pitch',pitch39(earlier,'Previous take')):''):'')+
-  '<p>'+(!r.voice?'Check your microphone and repeat the whole line.':r.pauses?'Try linking the words within each phrase. Pause between ideas.':'Choose one important word and give it a little more emphasis.')+'</p>');
+function pronSkills(){
+ sheet('All skills',list(line('Sound pairs','Compare similar words','ear','lab21')+
+  line('Tongue twisters','Practise clear speech','sound','twisterHub21'))+
+  practiceBank39(),btn('dismiss','Close','link'));
+}
+function pronStage(r,phase,feedback=''){
+ const review=phase==='review',active=phase==='recording',pair=target21(r.phone21);
+ const text=r.text||r.prompt,playable=review&&canPlay(r);
+ const queued=pronQueue&&pronQueue.lesson===lesson&&(!review||pronQueue.take===r);
+ const q=queued?window.PronSession.view(pronQueue.state):null;
+ const m=pair&&r.match21?cleanMatch21(r.match21):null;
+ const model={screen:q?.skill==='assessment'?'assessment':'practice',
+  skill:q?.skill||(pair?'pairs':r.video21?'video':Number.isInteger(r.twisterIdx21)?'twisters':'shadowing'),
+  itemId:q?.itemId||'take',prompt:text,phase,progress:q?.progress,canReplay:playable,
+  cue:review?'Compare your recording with Coach, then retry or continue.':
+   pair?phonePair21(r.phone21)[4]:Number.isInteger(r.twisterIdx21)?'Start slowly. Keep '+(r.soundKey||'each sound')+' clear as you speed up.':q?.cue||'Listen to Coach, then repeat.'};
+ if(Number.isInteger(r.twisterPart21)&&typeof tongueTwisters28!=='undefined'){
+  const total=readPronLines(tongueTwisters28[r.twisterIdx21]?.text||'').length;
+  if(total)model.progress={current:r.twisterPart21+1,total,completed:r.twisterPart21};
+ }
+ let extra='',zipaScore=null;
+ if(active){
+  extra='<div class="psListening"><span>Double-tap mic to stop</span><small id="vadHint" role="status">Listening for your voice</small>'+recordCaption20()+'</div>';
+  model.meter='<div class="psCaptureMeter"><span id="time">'+clock(r.seconds-(met?.seconds||0))+'</span><div id="waveform" aria-hidden="true">'+
+   '<i></i>'.repeat(36)+'</div>'+btn('pause',paused?'Resume':'Pause','link',paused?'play':'pause')+'</div>';
+ }else if(!review){
+  const guide=syllables21(pair?phonePair21(r.phone21)[r.phone21%2]:r.text,true);
+  extra=more22('listenOptions39',guide?'Syllables & practice settings':'Practice settings',guide+videoLink21(r)+(r.localClip?clipControls8(r):'')+pronFinishControl()+(pair?
+   btn('hearPhone21','Hear '+esc(phonePair21(r.phone21)[1-r.phone21%2]),'soft','sound',r.phone21^1)+
+   btn('choosePhone21','Switch word','link','refresh',r.phone21^1):
+   (r.text?listen39(text):'')));
+ }else{
+  const checking=pair?scoring21===r.id:shadowZipaBusy21===r.id;
+  if(!r.text&&!pair)model.cue='Play your take and compare it with the original audio.';
+  if(pair)model.cue=m?.issue||(!m?(checking?'Comparing your recording…':'Listen and compare.'):m.score==null?'Listen and compare.':
+   'Acoustic match estimate · '+(m.score===50?'No clear match':'Closer to “'+phonePair21(r.phone21)[m.score>50?r.phone21%2:1-r.phone21%2]+'”'));
+  const shorter=!queued&&!pair&&shadowProgress39(r).shorter;
+  const actions=(shorter?'<small class="shadowNextHint39">Next line uses a shorter phrase.</small>':'')+
+   (playable&&!r.keep?btn('retain','Keep audio','link','tick'):'')+
+   (pair?btn('choosePhone21','Switch word','link','refresh',r.phone21^1)+
+    btn('linePair39','Practise both in a sentence','soft','book',r.phone21):
+    (r.text?listen39(r.text):'')+videoLink21(r)+shadowZipaCard21(r,true))+
+   firstTakeComparison21(r)+feedback+takeMenu20(r,true)+btn('remove','Delete this session','link negative');
+  extra=(pair&&!checking?btn('pronTip','Coach tip','link','sound'):'')+(checking?'<p role="status">Checking sounds…</p>':'')+
+   (!checking&&!r.flagged?(pair?(m?.ipa?more22('soundDetails21','ZIPA · Detected sounds','<p class="ipa39">'+esc(m.ipa)+'</p><small>Offline sound estimate · ZIPA-CR Small · CC BY 4.0</small>'):'<small>ZIPA sound detail unavailable for this take.</small>'):shadowZipaCard21(r)):'')+
+   (!pair&&r.zipa21?.truncated?'<small>Only part of the recording was clear. Try a shorter line.</small>':'')+
+   (!pair&&!r.flagged?pronPitchPanel21(r):'')+
+   syllables21(pair?phonePair21(r.phone21)[r.phone21%2]:r.text)+
+   more22('takeOptions39','Playback & session',actions);
+  if(pair&&m?.score!=null&&!r.flagged&&!checking)zipaScore=m.score;
+  if(!pair&&!r.flagged&&r.zipa21?.ipa&&shadowZipaBusy21!==r.id){
+   zipaScore=pronScore21(r);
+   model.cue=!r.text?'ZIPA detected sounds. A reference line is needed for a match.':zipaScore==null?'No reliable sound match. Listen and compare, or retry a shorter line.':'ZIPA sound match · Tap a word to compare sounds.';
+  }
+
+ }
+ const words=review&&!r.flagged&&(pair?scoring21!==r.id&&m?.ipa:shadowZipaBusy21!==r.id&&!r.zipa21?.truncated&&r.zipa21?.ipa)?pronAligned21(r)?.words:null;
+ const tips=pronTips21(words);
+ if(!pair&&zipaScore!=null){
+  model.cue=tips.length?'Tap a highlighted word for a coach tip.':zipaScore===100?'Listen back for rhythm and stress.':'Tap a word to compare sounds.';
+ }
+ if(tips.length&&!pair)extra='<div class="grFocus">'+tips.map(t=>btn('pronWord21',esc(t.word)+' · /'+esc(t.expected)+'/','soft','',t.index)).join('')+'</div>'+extra;
+ const marked=words?.length?'<div class="pronWords21'+(words.length===1?' singleWord21':'')+'">'+words.map((w,i)=>
+  '<button class="pronWord21 '+w.status+'" data-a="pronWord21" data-v="'+i+'" aria-haspopup="dialog"><b>'+esc(w.word)+'</b>'+(words.length===1?'<span class="soundStrip21">'+w.phones.map(p=>'<span class="'+p.status+'">'+esc(p.expected||'+'+p.heard)+'</span>').join('')+'</span>':'')+'<small>'+(pronWordStatus21[w.status]||'Unclear')+'</small></button>').join('')+'</div>':'';
+ return window.PronView.render(model,extra,marked,zipaScore);
+}
+function pronLine(){
+ const view=window.PronSession.view(pronQueue.state);
+ startLine39(view.prompt,view.skill==='assessment'?'Sound check':'Pronunciation');
+ pronQueue.lesson=lesson;
+ pronQueue.take=null;render();
+}
+function startPronSet(context){
+ pronPanel=null;
+ pronQueue={state:window.PronSession.initial({...context,screen:context.skill==='assessment'?'assessment':'practice'})};
+ pronLine();
+}
+// Only accepted, complete recordings of the current assessment sentence qualify.
+function assessmentAudio21(take,view){
+ if(!take||take.flagged||take.text!==view.prompt||!take.zipa21?.ipa||
+    take.zipa21.truncated||shadowZipaBusy21===take.id)return null;
+ const aligned=pronAligned21(take);
+ if(!aligned||aligned.status==='uncertain')return null;
+ const known={'θ':'th','ɪ':'short-i','i':'long-ee','v':'v'};
+ const observations=[];
+ for(const word of aligned.words)for(const p of word.phones){
+  if(!p.expected||p.status==='uncertain')continue;
+  const soundId=known[p.expected]||'ipa-'+Array.from(p.expected,c=>c.codePointAt(0).toString(16)).join('-');
+  observations.push({soundId,sound:p.expected,word:word.word,status:p.status,kind:p.kind});
+ }
+ return {source:'audio',validated:true,targetId:view.itemId,alignment:'reliable',observations};
+}
+function showPronResults21(state){
+ const panel=window.PronSession.view(state);
+ go('coach21');
+ if(panel.screen==='hub')return;
+ pronPanel={...panel,resultState:state};
+ if(panel.items.length)pronPanel.cue=panel.screen==='strengths'?
+  'These sounds matched in multiple recordings. Tap a word to practise it.':
+  'ZIPA flagged these sounds more than once. Tap a word to try it again.';
+ render();
+}
+function advancePronSet(){
+ const ps=window.PronSession;
+ let s=pronQueue.state;
+ const itemId=ps.view(s).itemId,attemptId=item.id;
+ const evidence=s.skill==='assessment'?assessmentAudio21(item,ps.view(s)):null;
+ // A finished native take is the only input to queue advancement.
+ for(const type of ['pronRecord','pronStop','captureReady',s.skill==='assessment'?'pronAccept':'pronNext'])
+  s=ps.reduce(s,{type,itemId,attemptId,takeId:item.id,evidence});
+ pronQueue.state=s;
+ if(!ps.view(s).complete)return pronLine();
+ if(s.skill==='assessment'){
+  s=ps.reduce(s,{type:'pronNext',itemId:ps.view(s).itemId});
+  showPronResults21(s);
+ }else if(s.parent)showPronResults21(s.parent);
+ else go('coach21');
+}
+function pronHostAction(a,v){
+ if(playSyllableWord21(a,v))return true;
+ if(a==='pronHistory'){
+  const attempts=state.log.filter(r=>r.mode==='shadow'&&!r.flagged&&r.seconds>0);
+  const guided=ShadowData.history(state.guidedAttempts);
+  const entries=[...attempts,...guided].sort((a,b)=>b.time-a.time);
+  const names={tea:'Ordering tea',train:'At the station',meeting:'Changing plans'};
+  const recent=entries.slice(0,12).map(r=>!r.id&&names[r.lesson]?
+   line(names[r.lesson],fmt(r.time)+' · Guided','sound','shadow39'):
+   line(target21(r.phone21)?phoneLabel21(r.phone21):r.heading||r.title20||'Pronunciation',fmt(r.time),'mic','history',r.id)).join('');
+  const focus=pronRecommendations21().slice(0,2);
+  sheet('Pronunciation progress','<div class="gr grHistory">'+ShadowReview.activity(entries)+'</div>'+
+   (focus.length?section('Sounds to revisit')+list(focus.map(sample=>pronRecommendationRow21(sample)).join('')):'')+
+   (recent?section('Recent attempts')+list(recent):'<p>Record a take to start your history.</p>'),btn('dismiss','Close','link'));return true;
+ }
+ if(a==='pronDone'){
+  if(page==='record')goBack();
+  else if(page==='coach21')goBack();
+  else if(page==='report'&&fromDay20)leaveReport20();
+  else go(target21((page==='report'?item:lesson)?.phone21)?'lab21':'coach21');
+  return true;
+ }
+ if(page==='coach21'){
+  if(pronPanel?.resultState){
+   const ps=window.PronSession,state=pronPanel.resultState;
+   const cards=[...pronPanel.items,...pronPanel.moreItems];
+   if(a==='pronCoach'){
+    const card=cards.find(c=>c.id===v);
+    if(card){clearSound();send('speak',{text:card.prompt,rate:pronRate21,offline31:true})}
+    return true;
+   }
+   if(a==='pronNext'){
+    showPronResults21(ps.reduce(state,{type:a,itemId:pronPanel.itemId}));return true;
+   }
+   if(a==='pronStart'&&cards.some(c=>c.examples.some(e=>e.id===v))){
+    const child=ps.reduce(state,{type:a,itemId:v});
+    if(child.parent){pronPanel=null;pronQueue={state:child};pronLine()}
+    return true;
+   }
+  }
+  if(a==='pronPaste'){
+   const input=$('pronFreeInput');input.focus();
+   const fallback=()=>toast('Touch and hold the text field to paste.');
+   if(navigator.clipboard?.readText)navigator.clipboard.readText().then(text=>{
+    if(input===$('pronFreeInput')){input.value=text.slice(0,1600);input.dispatchEvent(new Event('input',{bubbles:true}))}
+   }).catch(fallback);else fallback();
+   return true;
+  }
+  if(a==='pronNext'){pronPanel=null;render();return true}
+  if(a!=='pronStart')return false;
+  if(v==='skills')pronSkills();
+  else if(v==='shadowing')go('shadow39');
+  else if(v==='free'){pronPanel={screen:'free'};render()}
+  else if(v==='assessment')startPronSet({skill:'assessment'});
+  else if(v==='daily'){
+   const s=window.PronSession.initial({skill:'daily'});
+   pronPanel={...window.PronSession.view(s),screen:'focus',cue:'Choose a sound to practise.'};render();
+  }else if(pronPanel?.focusOptions?.some(option=>option.id===v))startPronSet({skill:'daily',focusId:v.slice('pron-focus:'.length)});
+  else if(pronPanel?.screen==='free'){
+   const lines=readPronLines($('pronFreeInput').value.slice(0,1600));
+   if(!lines.length||lines.some(l=>l.length>145))toast('Enter English words separated by spaces.');
+   else startPronSet({skill:'free',targets:lines.map((prompt,i)=>({id:'line-'+i,prompt}))});
+  }
+  return true;
+ }
+ if(!['pronRecord','pronStop','pronDiscard','pronCoach','pronYou','pronNext','pronAccept','pronTip'].includes(a))return false;
+ const report=page==='report',r=report?item:lesson;
+ if(!r||r.mode!=='shadow')return false;
+ const pair=target21(r.phone21);
+ if(a==='pronTip'){
+  sheet('Coach tip','<p>'+esc(pair?phonePair21(r.phone21)[4]:'Listen to the target, then record it again.')+'</p>',btn('dismiss','Close','btn'));
+ }else if(a==='pronCoach'){
+  if(pair)act('hearPhone21',String(r.phone21));
+  else if(r.text)act('reference39');
+  else if(r.video21)act(videoAvailable21?'resumeVideo21':'pickVideo21');
+  else if(r.localClip&&!report)act('clipListen8');
+  else toast('No reference audio for this take.');
+ }
+ else if(a==='pronYou'&&report&&canPlay(r))act('play',r.id);
+ else if(a==='pronRecord'){
+  clearSound();
+  if(report){
+   const queued=pronQueue?.take===r;
+   if(pair){startPhone21(r.phone21);startRecord()}else retry(true);
+   if(queued){pronQueue.lesson=lesson;render(false)}
+  }else if(page==='setup')act('start');
+ }else if(page==='record'&&(a==='pronStop'||a==='pronDiscard')){
+  discardPronTake=a==='pronDiscard';finish();
+ }else if(report&&(a==='pronNext'||a==='pronAccept')){
+  if(pronQueue?.take===r&&pronQueue.lesson===lesson)advancePronSet();
+  else action21(pair||Number.isInteger(r.twisterIdx21)||r.soundKey||pairLines39.includes(r.text)?'nextPron21':'nextShadow39',r.id);
+ }
+ return true;
 }

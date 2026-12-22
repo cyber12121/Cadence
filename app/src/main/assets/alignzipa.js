@@ -40,6 +40,51 @@ const zipaTips = {
   ɔɪ:"Start with rounded lips, then move the tongue up and forward."
 };
 
+// Reference hints only. Keep guessed syllable boundaries out of ZIPA alignment and scoring.
+const syllableVowels21 = {
+  'ə':'uh','ʌ':'uh','ɑ':'ah','ɔ':'aw','æ':'a','ɛ':'eh','ɪ':'ih','i':'ee',
+  'ʊ':'u','u':'oo','ɚ':'er','ɝ':'ur','aɪ':'eye','aʊ':'ow','eɪ':'ay','oʊ':'oh','ɔɪ':'oy'
+};
+const syllableSounds21 = {
+  ...syllableVowels21,'ɹ':'r','ɡ':'g','j':'y','ʃ':'sh','ʒ':'zh','tʃ':'ch','dʒ':'j',
+  'ŋ':'ng','θ':'th','ð':'dh'
+};
+// Longest plausible English onset between vowel nuclei. Keep /ŋ/ in the coda.
+const syllableOnsets21 = new Set((
+  'pl pr bl br tr dr kl kr gl gr fl fr thr shr sk sl sm sn sp st sw tw dw kw gw '+
+  'py by ty dy ky gy fy vy hy my ny ly sy zy sky spy sty skw skr skl spl spr str shw'
+).split(' '));
+function syllableGuide21(word) {
+  const entry=zipaPronunciations(word.toLowerCase().replace(/’/g,"'"));
+  const phones=entry?.variants[0];
+  if(!phones)return null;
+  const nuclei=[];
+  phones.forEach((p,i)=>{if(syllableVowels21[p])nuclei.push(i)});
+  if(!nuclei.length)return null;
+  const starts=[0];
+  for(let i=1;i<nuclei.length;i++){
+    const prev=nuclei[i-1],next=nuclei[i];
+    let cut=next;
+    if(next>prev+1&&phones[next-1]!=='ŋ')cut--;
+    for(let n=2;n<=3&&next-n>prev;n++){
+      const cluster=phones.slice(next-n,next).map(p=>syllableSounds21[p]||p).join('');
+      if(syllableOnsets21.has(cluster))cut=next-n;
+    }
+    // In American English, a postvocalic r stays with the preceding vowel before a consonant.
+    if(cut<next-1&&phones[cut]==='ɹ')cut++;
+    starts.push(cut);
+  }
+  return nuclei.map((v,i)=>{
+    const part=phones.slice(starts[i],starts[i+1]);
+    const strong=nuclei.length>1&&entry.stress===i+1;
+    let hint=part.map(p=>syllableSounds21[p]||p).join('');
+    if(phones[v]==='ɪ'&&v<starts[i]+part.length-1)hint=hint.replace('ih','i');
+    if(phones[v]==='ɔ'&&phones[v+1]==='ɹ'&&part.includes('ɹ'))hint=hint.replace('awr','or');
+    if(phones[v]==='aɪ'&&v>starts[i])hint=hint.replace('eye','y');
+    return {hint:strong?hint.toUpperCase():hint,strong,ipa:part.join(''),tip:zipaTips[phones[v]]||''};
+  });
+}
+
 function zipaPhones(ipa) {
   const cleaned = ipa.normalize("NFD").replace(/[\s▁ˈˌːˑʰ̴̪̥̺̃̚͜͡]/gu,"")
     .replace(/g/g,"ɡ").replace(/ɫ/g,"l").replace(/[ɻr]/g,"ɹ")

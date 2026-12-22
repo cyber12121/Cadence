@@ -1,0 +1,5 @@
+[
+  {"id":"tea","level":"A1","title":"Ordering tea","text":"Could I have a cup of tea, please?","audio_asset":"shadowing/tea.mp3"},
+  {"id":"train","level":"A2","title":"At the station","text":"What time does the next train leave?","audio_asset":"shadowing/train.mp3"},
+  {"id":"meeting","level":"B1","title":"Changing plans","text":"If the meeting finishes early, we can walk home together.","audio_asset":"shadowing/meeting.mp3"}
+]
