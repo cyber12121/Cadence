@@ -173,9 +173,11 @@ main[data-page=progress]>.row h1{margin-top:var(--s8)}
 .recording{margin:auto 0;padding:var(--s12) 0}
 main[data-page=record] .sessionBody{display:flex;flex-direction:column}
 @media(max-height:460px){
+ .sessionActions{padding:var(--s8) 0}
+}
+@media(max-height:319px){
  main.session{height:auto;min-height:100vh}
  .sessionBody{overflow:visible}
- .sessionActions{padding:var(--s8) 0}
 }
 #time{font-size:var(--t32);line-height:1.14;margin:var(--s24) 0 var(--s4);font-weight:var(--w700);letter-spacing:0;font-variant-numeric:tabular-nums}
 #waveform{display:flex;gap:var(--s4);justify-content:center;align-items:center;height:61px;margin:var(--s8) 0}
