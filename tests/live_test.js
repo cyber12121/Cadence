@@ -15,7 +15,7 @@ const sandbox={document:{getElementById:k=>elements[k]??=dom(),body:dom(),addEve
  atob,crypto:require("node:crypto").webcrypto,WebSocket:Socket,TextDecoder,assert,sockets,expire:()=>timeout()};
 sandbox.window=sandbox;
 const ctx=vm.createContext(sandbox);
-for(const name of [path.join(__dirname,'device.js'),...['course','topics23','live','review','memory','training','models','murphy','grammar','feedback','partner','path','papers','exams','curriculum','coach6','papers7','papers8','tutor7','release8','brain10','bench10','platform10','material','dictation20','journal20','phonemes21','practice21','coach22','coaches28','learning31','exercises31','studio','progress31','esl31','companion31','app'].map(x=>path.join(assets,x+'.js'))]){
+for(const name of [path.join(__dirname,'device.js'),...['course','topics23','live','review','memory','training','models','murphy','grammar','feedback','partner','path','papers','exams','curriculum','coach6','papers7','papers8','tutor7','release8','brain10','bench10','platform10','material','dictation20','journal20','phonemes21','pron-session','pron-view','practice21','coach22','coaches28','learning31','exercises31','studio','progress31','esl31','companion31','day-language','day-plan','day-view','day-actions','day-flow','app'].map(x=>path.join(assets,x+'.js'))]){
  vm.runInContext(fs.readFileSync(name,'utf8'),ctx,{filename:name});
 }
 vm.runInContext('('+function(){
@@ -122,7 +122,8 @@ vm.runInContext('('+function(){
  assert.equal($('theirWords').textContent,'<img> question');
  assert.equal($('myWords').textContent,'my private answer');
  assert.equal(calls.filter(([a])=>a==='livePlay').length,2);
- socket.frame({serverContent:{interrupted:true,modelTurn:{parts:[packet]}}});
+ socket.frame({serverContent:{interrupted:true,modelTurn:{parts:[packet]},outputTranscription:{text:'Discarded interruption fragment'}}});
+ assert.ok(!call.turns.some(t=>t.text.includes('Discarded interruption fragment')));
  assert.equal(last()[0],'liveInterrupt');
  socket.frame({serverContent:{turnComplete:true}});
  socket.frame({serverContent:{outputTranscription:{text:'Next question'}}});
@@ -747,7 +748,7 @@ vm.runInContext('('+function(){
  s.frame({sessionResumptionUpdate:{resumable:true,newHandle:'private-handle'}});
  s.frame({serverContent:{inputTranscription:{text:'I want to change my plans.'},turnComplete:true}});
  assert.ok(disk.includes('change my plans'));assert.doesNotMatch(disk,/private-handle|auth_tokens|key|memory/);
- act('mute');s.onclose({code:1006});assert.ok(call.reconnecting);
+ call.thinkingUntil=Date.now()+6000;act('mute');s.onclose({code:1006});assert.ok(call.reconnecting);assert.equal(call.thinkingUntil,0);
  const n=calls.length;ev('pcm','AA==');assert.equal(calls.length,n);
  const beforeSockets=sockets.length;
  fire(900);
@@ -761,7 +762,7 @@ vm.runInContext('('+function(){
  next.onopen();
  assert.equal(next.sent[0].setup.sessionResumption.handle,'private-handle');
  next.frame({setupComplete:{}});assert.ok(call.muted);assert.equal(calls.at(-1)[1].muted,true);
- assert.equal(next.sent.length,1);assert.equal(call.turns.length,1);
+ assert.equal(next.sent.length,1);assert.equal(call.turns.length,1);assert.ok(!call.openTurn.input);
  act('mute');next.frame({sessionResumptionUpdate:{resumable:true,newHandle:'second'}});
  next.frame({goAway:{timeLeft:'5s'}});fire(2000);fire(2800);
  assert.equal(calls.at(-1)[0],'liveReconnectToken');
@@ -1130,6 +1131,65 @@ vm.runInContext('('+function(){
  assert.match($('app').innerHTML,/<details><summary>Preview reference sent to Google<\/summary><p><b>at short notice/);
  assert.match($('app').innerHTML,/An appointment moved to this afternoon/);
  assert.match(mistakeInstructions28({...liveTask,level:'B1'}),/without saying the expression first/);
+ const batch=[mistake,...['focused','on time'].map(better=>({practiceType:'word',tag:'Recall in context',better,recall:true}))].map(cleanMistake28);
+ startRound36(batch);
+ assert.match($('app').innerHTML,/Grammar .1.*Vocabulary .1.*Phrases .1/);
+ act('mistakeOutcome28');socket=start();
+ assert.doesNotMatch(socket.sent[0].setup.systemInstruction.parts[0].text,/on time/);
+ for(const [i,text] of ['I bought a coat.','I focused on work.','We arrived on time.'].entries()){
+  caption(text);assert.equal(assess('round'+i,text,i!==1,'independent'),true);
+  const response=socket.sent.at(-1).toolResponse.functionResponses[0].response;
+  if(i===2)assert.ok(response.complete);
+  else assert.equal(response.reference.better,batch[i+1].better);
+ }
+ act('finishCall');fire(650);
+ assert.deepEqual(saved.at(-1).attempts.map(a=>a.target36.better),batch.map(m=>m.better));
+ assert.match($('layer').innerHTML,/3 of 3 checked/);
+ act('roundAgain36');socket=start();caption('I bought two bags.');assess('more','I bought two bags.',true,'independent');
+ act('finishCall');fire(650);act('roundAgain36');
+ assert.equal(liveTask.batch36.length,2);assert.equal(liveTask.mistake28.better,'focused');
  delete globalThis.saveSkillOutcomes22;delete globalThis.skillDifficulty22;
  console.log('PASS: optional manual turns, contextual recall, editable private continuation, distinct grounded attempts and per-session outcome consent');
+}.toString()+')()',ctx);
+vm.runInContext('('+function(){
+ state=defaults();state.setup=true;state.prefs.minutes=60;googleReady=true;
+ const ev=(type,data)=>nativeEvent('live',{id:call.id,type,data});
+ for(const key of ['review','learn','live','grammar','listen']){
+  go('home');act('dayStart',key);
+  assert.equal(liveTask.dayStep.key,key);
+  assert.equal(liveTask.dailyShared,false);
+  assert.ok($('app').innerHTML.includes('dayShare'));
+  act('dayShare');assert.ok(liveTask.dailyShared);assert.ok(!state.sharing.google);
+  const reference=liveTask.text;
+  act('startLive');ev('token','auth_tokens/simulated');
+  const socket=sockets.at(-1);socket.onopen();socket.frame({setupComplete:{}});ev('ready',true);
+  const instruction=socket.sent[0].setup.systemInstruction.parts[0].text;
+  assert.ok(instruction.includes(JSON.stringify(reference)));
+  assert.ok(instruction.includes(dailyTeaching[key]));
+  if(key==='listen'){
+   socket.frame({serverContent:{outputTranscription:{text:'A hidden story.'},turnComplete:true}});
+   assert.ok(!$('theirWords').textContent.includes('hidden story'));
+   act('showListening');assert.ok(call.revealed);
+  }
+  const term=liveTask.dailyTargets[0]?.term;
+  const quote='Yesterday I tried using '+(term||'this expression')+' with a close friend.';
+  socket.frame({serverContent:{inputTranscription:{text:quote,finished:true}}});
+  if(term){
+   const assess=(id,text)=>{socket.frame({toolCall:{functionCalls:[{id,name:'check_daily_usage',args:{number:1,quote:text,reason:'Context fits.',verdict:'appropriate'}}]}});
+    return socket.sent.at(-1).toolResponse.functionResponses[0].response.checked};
+   assert.equal(assess('invented','I invented '+term+' today.'),false);
+   assert.equal(assess('actual',quote),true);
+  }
+  socket.frame({serverContent:{turnComplete:true}});
+  socket.frame({serverContent:{inputTranscription:{text:'I would try it again tomorrow.',finished:true}}});
+  socket.frame({serverContent:{turnComplete:true}});
+  socket.frame({serverContent:{inputTranscription:{text:'We could discuss the changes after lunch.',finished:true}}});
+  act('finishCall');fire(650);
+  assert.equal(page,'report');
+  assert.equal(item.dayStep.key,key);
+  assert.ok(saveConversation());
+  assert.equal(DayFlow.plan().steps.find(s=>s.key===key).status,'done');
+ }
+ assert.ok(Object.keys(state.journal.language).length);
+ console.log('PASS: five simulated daily Live modes, opt-in preview, contextual usage and hidden story');
 }.toString()+')()',ctx);

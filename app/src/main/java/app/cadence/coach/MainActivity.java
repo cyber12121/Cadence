@@ -847,9 +847,16 @@ public final class MainActivity extends CadenceHost {
         };
     }
     void play(String id,int position,double speed,int from,int to){
+        play(id,position,speed,from,to,null,false);
+    }
+    private void play(String id,int position,double speed,int from,int to,String asset,boolean repeat){
         silence();
         try{
-            player=new MediaPlayer();player.setAudioAttributes(speechAttributes());player.setDataSource(voiceSource(id,from,to));
+            player=new MediaPlayer();player.setAudioAttributes(speechAttributes());if(asset==null)player.setDataSource(voiceSource(id,from,to));
+            else try(android.content.res.AssetFileDescriptor fd=getAssets().openFd(asset)){
+                player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+                player.setLooping(repeat);
+            }
             player.setOnCompletionListener(m->{if(player==m){silence();send("playEnd",true);}});
             player.setOnErrorListener((m,a,b)->{if(player==m){silence();send("playEnd",true);warn("This recording is unavailable.");}return true;});
             player.setOnPreparedListener(m->{
@@ -1370,6 +1377,13 @@ public final class MainActivity extends CadenceHost {
             }catch(Exception unavailable){return "";}
         }
         @JavascriptInterface public boolean isNight(){return nightMode();}
+        @JavascriptInterface public String shadowLessons(){
+            try(BufferedReader in=new BufferedReader(new InputStreamReader(getAssets().open("shadowing/lessons.json"),"UTF-8"))){
+                StringBuilder rows=new StringBuilder();
+                for(String line;(line=in.readLine())!=null;)rows.append(line);
+                return rows.toString();
+            }catch(IOException e){return "[]";}
+        }
         @JavascriptInterface public String meter(){Take t=take;return t==null?"":t.stats().toString();}
         @JavascriptInterface public String captionSample(){
             try{return Base64.encodeToString(samplePcm(),Base64.NO_WRAP);}
@@ -1453,6 +1467,14 @@ public final class MainActivity extends CadenceHost {
                         case "reminder31":reminder(x.getInt("minute"));break;
                         case "profile31":
                             break;
+                        case "shadowReference":{
+                            String asset=x.getString("asset");
+                            if(take!=null||!foreground||live!=null||!asset.matches("shadowing/(tea|train|meeting)[.]mp3")){
+                                warn("Reference audio is unavailable.");break;
+                            }
+                            play("reference",0,x.optDouble("speed",1),0,0,asset,x.optBoolean("loop"));
+                            break;
+                        }
                         case "paperAudio":playPaper(x.getString("clip"),x.getString("utterance"));break;
                         case "eslListen31":{
                             String token=x.getString("token");

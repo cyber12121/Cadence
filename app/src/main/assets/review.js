@@ -97,6 +97,14 @@ function closeConversation(session){
   item.audioCheck=audioEvidence(session.audioCheck);
   item.sample=checkStats(item);
  }
+ if(session.lesson.dayStep){
+  item.dayStep=session.lesson.dayStep;
+  item.dayTheme=session.lesson.dayTheme;
+  item.dayChecks=Array.from(session.dailyChecks?.values?.()||[]).flatMap(check=>{
+   const target=session.lesson.dailyTargets?.find(t=>t.id===check.targetId);
+   return target?[{phrase:target.term,quote:check.quote,why:check.reason,verdict:check.verdict==='appropriate'?'fits':'revise'}]:[];
+  });
+ }
  if(session.lesson.role)item.role=session.lesson.role;
  if(session.revealed)item.usedHint=true;
  item.participation=checkStats(item);item.flow=speechSnapshot(session,item);item.speech=phraseStats(item);
@@ -108,15 +116,16 @@ function closeConversation(session){
 }
 function saveConversation(confirmSave=false){
  const fresh=isDraft();
- if(fresh)state.log.unshift(item);
- if(persist()){
+ const added=fresh&&!state.log.some(r=>r.id===item.id);
+ if(added)state.log.unshift(item);
+ if(DayFlow.save(item)){
   if(fresh)forgetCheckpoint();
   const celebrated=fresh&&lessonCue(item);
   if(confirmSave&&!celebrated){feel('success');toast('Conversation saved on this phone.')}
   unsavedReport=null;return true;
  }
- if(fresh)state.log.shift();
- else unsavedReport=item;
+ if(added)state.log.shift();
+ else if(!fresh)unsavedReport=item;
  return false;
 }
 function leaveConversation(){
@@ -558,10 +567,17 @@ function shortReason32(reason,view){
  return '<p>'+esc(reason)+'</p>';
 }
 function correctionPanel(r,view='Balanced'){
- const note=r.ai.tooShortForLevel&&!typed28(r)?'<small role="status">Too little speech for a level estimate.</small>':'';
+ const note=r.ai.tooShortForLevel&&!typed28(r)?'<small role="status">Too little speech for a level estimate.</small>':
+  r.ai.confidence==='low'&&!typed28(r)?'<small role="status">Check the transcript before practising a correction. The review has limited evidence.</small>':'';
  const rawFixes=r.ai.corrections||[];
+ const optionalFixes=rawFixes.filter(c=>c&&C.optionalWording(c)&&c.better);
+ const optionalBlock=optionalFixes.length&&view!=='Quick'?
+  more22('optionalWording32','Natural alternatives ('+optionalFixes.length+')',
+   '<small class="optionalAltNote">Stylistic options only — not errors. Excluded from your mistake count and mastery tracking.</small>'+
+   optionalFixes.map(c=>'<div class="optionalAltRow">'+(c.said?'<small>You said</small><p class="altSaid">'+esc(c.said)+'</p>':'')+
+    '<small>Another option</small><p><b>'+esc(c.better)+'</b></p>'+(c.why?'<small>'+esc(c.why)+'</small>':'')+'</div>').join('')):'';
  const fixes=rankedMistakes36(r),unit=r.mode==='live'?'answer':'sentence';
- if(!fixes.length)return note+(view==='Quick'?'':box('<p>No recurring mistakes were identified in this session.</p>'));
+ if(!fixes.length)return note+(view==='Quick'?'':box('<p>No recurring mistakes were identified in this session.</p>'))+optionalBlock;
  if(view==='Quick')return note+fixes.map(({index,examples})=>{
   const c=rawFixes[index];
   return '<div class="quickFix"><small>'+esc(c.tag||'Correction')+' · '+examples.size+' '+unit+'s</small><p>'+esc(c.better)+'</p></div>';
@@ -569,9 +585,10 @@ function correctionPanel(r,view='Balanced'){
  const chapters=sessionChapters(rawFixes,r.id||'');
  const cards=fixes.map(({index:i,examples})=>{
   const c=rawFixes[i],id=chapters.find(p=>p.correction===c)?.id;
+  const [original,corrected]=typeof mistakeComparison32==='function'&&c.said&&c.better?mistakeComparison32(c.said,c.better):[esc(c.said),esc(c.better)];
   return '<div class="fix"><details class="reviewFix"'+(view==='Detailed'?' open':'')+'><summary><span class="fixPreview">'+
-   '<small>'+esc(c.tag||'Correction')+' · '+examples.size+' '+unit+'s</small><b>'+esc(c.better)+'</b></span></summary>'+
-   '<div class="fixBody"><small>You said</small><p class="said">'+esc(c.said)+'</p>'+
+   '<small>'+esc(c.tag||'Correction')+' · '+examples.size+' '+unit+'s</small><b>'+corrected+'</b></span></summary>'+
+   '<div class="fixBody"><small>You said</small><p class="said">'+original+'</p>'+
    (c.why?shortReason32(c.why,view):'')+
    '<details><summary>Examples from '+examples.size+' '+unit+'s</summary>'+
    [...examples].sort(([a],[b])=>a-b).map(([n,q])=>'<p>'+unit+' '+(n+1)+' · “'+esc(q)+'”</p>').join('')+'</details>'+
@@ -584,7 +601,7 @@ function correctionPanel(r,view='Balanced'){
    '<div class="tools">'+(state.log.includes(r)?btn('dismissUnhelpful22','This suggestion is not helpful.','link','',i):'')+
    '</div></details></div></details></div>';
  });
- return note+section('Recurring mistakes',pil(cards.length))+box(cards.join(''));
+ return note+section('Recurring mistakes',pil(cards.length))+box(cards.join(''))+optionalBlock;
 }
 function studyPanel(r,prev){
  const a=r.ai;

@@ -16,7 +16,7 @@ function restoreAudio20(x,r){
  x.rev20=Number.isSafeInteger(r.rev20)&&r.rev20>0?r.rev20:0;
  if(r.star20===true)x.star20=true;
  if(!isLive20(x)&&Object.prototype.hasOwnProperty.call(C.scenes,r.goal))x.goal=r.goal;
- if(r.title20)x.title20=clean20(r.title20,80);
+ if(typeof r.title20==='string'&&clean20(r.title20,80))x.title20=clean20(r.title20,80);
  if(!isLive20(x)){
   x.caption=clean20(r.caption,60000);
   if(x.caption){
@@ -25,7 +25,7 @@ function restoreAudio20(x,r){
    x.sound20=clean20(r.sound20,1100);
    x.marks20=cleanMarks20(r.marks20,x);
   }
-  if(r.textReview20&&x.ai){
+  if(r.textReview20===true&&x.ai){
    x.textReview20=true;x.ai.confidence='low';
    x.ai.levels.clarity=x.ai.levels.fluency=null;
    if(validProvider(r.provider))x.provider=r.provider;
@@ -137,7 +137,10 @@ function change20(r,fields,revise=false){
  const prior={...r};
  Object.assign(r,fields);
  if(revise)r.rev20=(r.rev20||0)+1;
+ const language=state.journal.language;
+ if(fields.ai&&r.dayStep&&!isDraft())DayFlow.observe(r);
  if(isDraft()||persist())return true;
+ state.journal.language=language;
  for(const k of Object.keys(fields))if(!(k in prior))delete r[k];
  Object.assign(r,prior);
  if(!('rev20' in prior))delete r.rev20;
@@ -298,7 +301,7 @@ function validDays20(raw){
  if(!Array.isArray(raw))return [];
  const reports=[],dates=new Set();
  for(const r of raw.slice(0,366)){
-  if(!Number.isInteger(r?.day)||dates.has(r.day)||!Array.isArray(r.ids)||!r.ids.length||r.ids.length>1500||
+  if(!Number.isInteger(r?.day)||r.day<=0||dates.has(r.day)||!Array.isArray(r.ids)||!r.ids.length||r.ids.length>1500||
    !r.ids.every(p=>Array.isArray(p)&&p.length===2&&id20(p[0])&&Number.isSafeInteger(p[1]))||
    !Array.isArray(r.parts)||!r.parts.length||r.parts.length>100)continue;
   const parts=r.parts.map(v=>cleanPart20(v,r.ids,null));
@@ -522,12 +525,12 @@ document.addEventListener('input',e=>{
  }
  if(e.target.id==='find20'&&$('matches20'))$('matches20').innerHTML=find20(e.target.value);
 });
-function takeMenu20(r){
+function takeMenu20(r,inline=false){
  if(isDraft())return '';
- return '<details class="more20" id="more20"><summary>Session options</summary>'+
+ return (inline?'<div class="more20" id="more20">':'<details class="more20" id="more20"><summary>Session options</summary>')+
   '<label>Title<input id="title20" maxlength="80" value="'+esc(title20(r))+'"></label>'+
   '<div class="tools">'+btn('rename20','Save title','soft')+btn('star20',r.star20?'Unstar session':'Star session','soft')+'</div>'+
-  (canPlay(r)&&r.keep?btn('dropVoice20','Delete audio only','link negative'):'')+'</details>';
+  (canPlay(r)&&r.keep?btn('dropVoice20','Delete audio only','link negative'):'')+(inline?'</div>':'</details>');
 }
 function extra20(a,v){
  switch(a){

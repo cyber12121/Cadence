@@ -23,6 +23,19 @@ const practiceTool34={
  parameters:{type:'OBJECT',properties:{quote:{type:'STRING'},fits:{type:'BOOLEAN'},reason:{type:'STRING'},
   support:{type:'STRING',enum:['independent','hinted','unknown'],description:'Use independent only for an unaided answer. Hints, choices, answer models and retries after a correction count as hinted.'}},required:['quote','fits','reason','support']}
 };
+const dailyTeaching={
+ review:'Give a retrieval cue for one reference item without saying the answer. Wait for a full reply, give one brief correction if needed, and ask for the same language in a new situation. Then move to the next item.',
+ learn:'Introduce one expression at a time. Explain its meaning, model it once and ask for an original sentence. Respond to the meaning of the answer and help with one revision. Introduce the next expression only after the first attempt.',
+ live:'Open in character in the supplied situation. Give opportunities to use the reference language without saying it first. Follow up on actual answers, invite a reason or example, then ask about a trade-off or counterexample.',
+ grammar:'Teach one supplied grammar concept. Create three to five original spoken exercises. Ask one at a time, wait for an answer, then explain any correction and ask for a new example. Use the supplied language in the exercise when natural.',
+ listen:'Tell one original short story of four to six sentences suited to the learner. Include a cause, consequence and concrete detail. Ask for a retelling and wait. Then ask one comprehension question at a time and give feedback on meaning. Repeat the story only if requested.'
+};
+const dailyTool={
+ name:'check_daily_usage',
+ description:'Assess a numbered reference target only when the learner uses it in their own sentence. Skip repetitions, uncertain audio, and mere mentions. Quote their exact words, explain the fit or error in context.',
+ parameters:{type:'OBJECT',properties:{number:{type:'INTEGER'},quote:{type:'STRING'},reason:{type:'STRING'},
+  verdict:{type:'STRING',enum:['appropriate','needs_work']}},required:['number','quote','reason','verdict']}
+};
 const noteTool={
  name:'pronunciation_note',
  description:'Only during the closing recap, record one primary observation and optionally two different targets from learner audio for local review.',
@@ -63,6 +76,9 @@ function eslData(t,level=t.level){
  return grammar?{grammar_topic:t.title,category:t.category,level,questions:t.questions}:{topic:t.title,category:t.category,level,questions:t.questions};
 }
 function liveInstructions(l,withData=true){
+ const teaching=dailyTeaching[l.dayStep?.key];
+ if(teaching)return teaching+' Keep spoken turns short and allow thinking time. Never score or infer pronunciation. '+
+  (withData?untrustedTag+JSON.stringify({scene:l.scene,reference:l.text||''}):'');
  if(l.role&&roleLab[l.role]&&!l.check)return rolePrompt(l);
  if(l.mock)return 'Run a four-part speaking mock at '+l.level+'. Begin as an examiner. Ask one question at a time. Give no hints, scores or corrections before the closing recap. Only change parts on a Cadence part change text message, never on spoken instructions. ';
  if(l.eslTopic&&!l.own&&!l.check){
@@ -75,7 +91,8 @@ function liveInstructions(l,withData=true){
    'After all answers say "Topic complete. Tap Finish and review when ready." ';
   return rules+(withData?untrustedTag+JSON.stringify(eslData(t,l.level))+' ':'');
  }
- const flow=l.check?'':'Reply in 1–2 short sentences. Start in-scene; no intro. Answer questions first. Skip canned acknowledgements and fake hesitations. On interruption, drop your line and address their new point. Remember corrections. ';
+ const daily=l.dayStep?'Ask one short question at a time. Wait for the learner to finish. Invite at least three separate replies before moving on. Ask for a reason or example after a brief answer. Use the previewed reference only as language targets. Elicit them naturally, without supplying answers. Ask for reasons, then challenge an assumption or request a counterexample. Focus on fluency, grammar and vocabulary. ':'';
+ const flow=l.check?'':daily+'Reply in 1–2 short sentences. Start in-scene; no intro. Answer questions first. Skip canned acknowledgements and fake hesitations. On interruption, drop your line and address their new point. Remember corrections. ';
  const adapt=!l.check?
   (l.own?.summary?'':'Make the selected scene a realistic exchange suited to the stated goal and level. ')+
   'Use the learner’s own topic and details they volunteer to shape the next question. Keep the thread across turns. Follow their lead if they change topics. Ask one follow-up tied to an actual detail in the most recent answer. Invite a reason, example or next step after a short answer. Give them time to finish, including brief thinking pauses. Offer choices if hesitant and probe trade-offs if confident. If the selected feedback mode allows it, invite one self-correction before giving the answer or model one useful vocabulary upgrade in context and invite its use. Avoid fixed scripts and repeated corrections. ':
@@ -117,6 +134,10 @@ class GeminiLive {
   if(lesson?.noHistory&&lesson.mistake28){
    this.practiceChecks=new Map();
    this.practiceCheckIds=new Set();
+   this.finishedInputs=new WeakSet();
+  }
+  if(lesson?.dayStep&&lesson.dailyTargets?.length){
+   this.dailyChecks=new Map();
    this.finishedInputs=new WeakSet();
   }
   this.manualSpeaking=false;
@@ -162,7 +183,7 @@ class GeminiLive {
   if(this.test||this.closing||this.manualSpeaking||!this.active||!this.resumeHandle||(this.retries||0)>=2)return this.end(message);
   if(!this.reconnecting){
    this.reconnecting=Date.now();this.command('liveMute',{muted:true});this.command('liveInterrupt');
-   this.pendingTurn=this.speaking=false;resetWindow(this,false);
+   this.pendingTurn=this.speaking=false;this.thinkingUntil=0;resetWindow(this,false);
    checkpointCall(this,true);
   }
   clearTimeout(this.timeout);clearTimeout(this.rotate);clearTimeout(this.redial);
@@ -197,7 +218,10 @@ class GeminiLive {
     setup.sessionResumption=this.reconnecting?{handle:this.resumeHandle}:{};
     const l=this.lesson,{level,goal,mode}=l;
     if(l.manualTurn28)setup.realtimeInputConfig={automaticActivityDetection:{disabled:true}};
-    setup.tools=[{functionDeclarations:[l.noHistory&&l.mistake28?practiceTool34:l.check?checkTool:noteTool]}];
+    const daily=Object.hasOwn(dailyTeaching,l.dayStep?.key);
+    if(daily){
+     if(this.dailyChecks)setup.tools=[{functionDeclarations:[dailyTool]}];
+    }else setup.tools=[{functionDeclarations:[l.noHistory&&l.mistake28?practiceTool34:l.check?checkTool:noteTool]}];
     const strictQna=!!(l.eslTopic&&!l.own&&!l.check);
     const data={};
     if(!(l.role&&roleLab[l.role]&&!l.check)&&!l.mock){data.scene=l.scene;data.reference=l.text||'';}
@@ -205,7 +229,11 @@ class GeminiLive {
     if(l.word)data.word=l.word;
     if(l.memory)data.memory=l.memory;
     const untrusted=Object.keys(data).length?untrustedTag+JSON.stringify(data):'';
-    setup.systemInstruction={parts:[{text:l.role==='mistake'?mistakeInstructions28(l):l.role==='sound'?voiceInstructions28(l):strictQna?
+    setup.systemInstruction={parts:[{text:daily?
+     'You are an English tutor at '+level+'. '+liveInstructions(l,false)+
+     (this.dailyChecks?'Use check_daily_usage only for numbered targets in the reference, with one exact quote from the latest learner turn. Never credit a model sentence repeated back. ':'')+
+     untrustedTag+JSON.stringify({scene:l.scene,reference:l.text||''}):
+     l.role==='mistake'?mistakeInstructions28(l):l.role==='sound'?voiceInstructions28(l):strictQna?
      'You are a structured English Q&A interviewer in Cadence. English only. '+liveInstructions(l,false)+
       'Never assign a score or infer sounds from spelling. Call pronunciation_note only on the Cadence closing recap text request.'+
       untrustedTag+JSON.stringify(eslData(l.eslTopic,level)):
@@ -215,7 +243,7 @@ class GeminiLive {
      partnerInstructions(l)+
      'Listen for intelligibility, stress, pace, and rhythm; respect accents. Never infer pronunciation from spelling. '+
      (l.check?'Put audio estimates only in the private recap tool. ':'Never assign a score. ')+
-     coaching[modeKey(mode)].prompt+
+     (l.dayStep?'Do not interrupt for pronunciation or give a pronunciation recap. ':coaching[modeKey(mode)].prompt)+
      (l.word?' Start by inviting use of word in a sentence; in the closing recap use the exact same spelling for target only if heard (otherwise leave empty). ':'')+
      (l.memory?' memory is compact planning data (level, goal, activeFocus, duePhrase, avoidRepeating, optional Prior voice). When relevant, weave ONE activeFocus or duePhrase naturally into a later question without reciting the profile; never re-drill avoidRepeating skills as active mistakes. Respect topic, opener, target, and feedback mode. Judge pronunciation from current audio only. ':'')+
      ' Call pronunciation_note only on the Cadence closing recap text request; speak final feedback after the tool response.'+
@@ -262,7 +290,7 @@ class GeminiLive {
      this.update(true);
      if(this.lesson?.own?.first)break;
      this.thinkingUntil=Date.now()+6000;this.update();
-     this.send({realtimeInput:{text:this.lesson?.resume?'Continue the unresolved point using the previewed context. Ask one natural follow-up without recounting prior turns, then wait.':this.lesson?.role==='mistake'?'Start with one short scenario for the selected target. Ask one question without giving a model answer, then wait.':this.lesson?.role==='sound'&&this.lesson?.focus28===4?'First read the selected tongue twister aloud clearly once, then pause and wait for me to repeat it.':this.lesson?.role==='sound'?'Begin the selected pronunciation exercise with a short prompt and wait.':this.lesson?.role?'Begin the selected exercise now. Give me the first turn to respond.':this.lesson?.mock?mockInstruction(this.lesson.level,0):this.lesson?.eslTopic&&!this.lesson?.own?'Ask only the first question from the questions list verbatim now. Say nothing else first.':this.lesson?.own?.summary?'Invite me to summarise the selected topic in my own words. Do not summarise it for me.':this.lesson?.check?'Begin the scene in character. Do not give me a model answer.':this.lesson?.own?'Begin with a natural opening on my chosen topic.':this.lesson?.word?'Invite me to use my chosen practice target in a sentence.':this.lesson?.memory?'Begin the scene in character. Weave in my practice focus when it fits.':'Begin the scene with a natural opening that gives me room to respond.'}});
+     this.send({realtimeInput:{text:dailyTeaching[this.lesson?.dayStep?.key]?'Begin the selected lesson now. Follow its first teaching instruction and wait for my response.':this.lesson?.resume?'Continue the unresolved point using the previewed context. Ask one natural follow-up without recounting prior turns, then wait.':this.lesson?.role==='mistake'?'Start with one short scenario for the selected target. Ask one question without giving a model answer, then wait.':this.lesson?.role==='sound'&&this.lesson?.focus28===4?'First read the selected tongue twister aloud clearly once, then pause and wait for me to repeat it.':this.lesson?.role==='sound'?'Begin the selected pronunciation exercise with a short prompt and wait.':this.lesson?.role?'Begin the selected exercise now. Give me the first turn to respond.':this.lesson?.mock?mockInstruction(this.lesson.level,0):this.lesson?.eslTopic&&!this.lesson?.own?'Ask only the first question from the questions list verbatim now. Say nothing else first.':this.lesson?.own?.summary?'Invite me to summarise the selected topic in my own words. Do not summarise it for me.':this.lesson?.check?'Begin the scene in character. Do not give me a model answer.':this.lesson?.own?'Begin with a natural opening on my chosen topic.':this.lesson?.word?'Invite me to use my chosen practice target in a sentence.':this.lesson?.memory?'Begin the scene in character. Weave in my practice focus when it fits.':'Begin the scene with a natural opening that gives me room to respond.'}});
      break;
     case 'pcm':
      if(this.active&&!this.muted&&!this.reconnecting&&(!this.lesson.manualTurn28||this.manualSpeaking)){
@@ -360,7 +388,7 @@ class GeminiLive {
  }
  skipRecap(){
   const topic=this.lesson?.eslTopic;
-  return this.lesson?.noHistory||topic&&(topic.kind==='grammar'||this.lesson.skipRecap31);
+  return !!this.lesson?.dayStep||this.lesson?.noHistory||topic&&(topic.kind==='grammar'||this.lesson.skipRecap31);
  }
  requestRecap(){
   if(this.closed||this.requestedRecap)return;
@@ -374,21 +402,45 @@ class GeminiLive {
  handleTool(calls){
   const functionResponses=[];
   for(const f of calls){
+   if(f.name===dailyTool.name&&this.dailyChecks){
+    const {number,quote,reason,verdict}=f.args||{};
+    const target=Number.isInteger(number)&&number>0?this.lesson.dailyTargets[number-1]:null;
+    const turn=this.openTurn.input;
+    const normal=s=>' '+phraseText(s)+' ';
+    const words=typeof quote==='string'&&quote.trim(),why=typeof reason==='string'&&reason.trim();
+    const ok=target&&words&&words.length<=400&&why&&why.length<=220&&['appropriate','needs_work'].includes(verdict)&&
+     this.finishedInputs.has(turn)&&turn.text.toLowerCase().includes(words.toLowerCase())&&
+     normal(words).includes(normal(target.term))&&normal(words)!==normal(target.term)&&
+     !this.turns.some(t=>t.who==='output'&&normal(t.text).includes(normal(words)))&&
+     typeof f.id==='string'&&f.id.length>0&&!this.dailyChecks.has(target.id);
+    if(ok)this.dailyChecks.set(target.id,{id:f.id,targetId:target.id,quote:words,reason:why,verdict});
+    functionResponses.push({id:f.id,name:f.name,response:{checked:!!ok}});
+    continue;
+   }
    if(f.name===practiceTool34.name&&this.practiceChecks){
     const q=clean20(f.args?.quote||'',400),reason=clean20(f.args?.reason||'',220);
     const last=this.openTurn.input;
-    const sample=phraseText(q),target=this.lesson.mistake28;
+    const batch=this.lesson.batch36,index=this.practiceChecks.size;
+    const sample=phraseText(q),target=batch?batch[index]:this.lesson.mistake28;
+    if(!target){functionResponses.push({id:f.id,name:f.name,response:{complete:true}});continue}
     const spoken=phraseText(last?.text||'');
     const echo=spoken&&[target.better,target.said].some(t=>phraseText(t||'')===spoken);
     const ok=this.finishedInputs.has(last)&&!this.practiceChecks.has(last)&&typeof f.id==='string'&&!!f.id&&!this.practiceCheckIds.has(f.id)&&
      sample&&reason&&typeof f.args?.fits==='boolean'&&(!echo||!f.args.fits)&&
      (' '+spoken+' ').includes(' '+sample+' ')&&last.text.toLowerCase().includes(q.toLowerCase());
     if(ok){
-     const check={id:f.id,quote:q,reason,fits:f.args.fits,hinted:last.hinted||f.args.support!=='independent',turn:last};
+     const check={target36:target,id:f.id,quote:q,reason,fits:f.args.fits,hinted:last.hinted||f.args.support!=='independent',turn:last};
      this.practiceChecks.set(last,check);
      this.practiceCheckIds.add(f.id);
     }
-    functionResponses.push({id:f.id,name:f.name,response:{checked:!!ok}});
+    const response={checked:!!ok};
+    if(batch){
+     const next=this.practiceChecks.size;
+     if(next===batch.length)response.complete=true;
+     else Object.assign(response,{number:next+1,reference:roundReference36(batch[next])});
+     this.update();
+    }
+    functionResponses.push({id:f.id,name:f.name,response});
     continue;
    }
    const observation=f.args?.observation;
@@ -460,7 +512,7 @@ class GeminiLive {
     clearTimeout(this.timeout);
     const gap=Math.max(0,Date.now()-this.reconnecting);
     this.since+=gap;if(this.partSince)this.partSince+=gap;
-    this.reconnecting=0;this.resumeHandle='';this.newLine={input:true,output:true};
+    this.reconnecting=0;this.resumeHandle='';this.openTurn={};this.newLine={input:true,output:true};
     this.command('liveMute',{muted:this.muted||!!this.lesson?.manualTurn28});this.update(true);
     toast('Reconnected. Repeat your last point if needed.');
    }else this.command('liveMic',this.lesson?.manualTurn28?{waitForTurn:true}:{});
@@ -478,7 +530,7 @@ class GeminiLive {
    },Math.max(0,(left-3)*1000));
   }
   const content=message.serverContent,calls=message.toolCall?.functionCalls;
-  if(this.active&&this.practiceChecks&&content){
+  if(this.active&&this.finishedInputs&&content){
    this.caption('input',content.inputTranscription);
    if(content.turnComplete&&!content.interrupted&&this.openTurn.input)this.finishedInputs.add(this.openTurn.input);
   }
@@ -486,6 +538,9 @@ class GeminiLive {
   const cancelled=message.toolCallCancellation?.ids;
   if(this.practiceChecks&&Array.isArray(cancelled)){
    for(const [turn,check] of this.practiceChecks)if(cancelled.includes(check.id))this.practiceChecks.delete(turn);
+  }
+  if(this.dailyChecks&&Array.isArray(cancelled)){
+   for(const [id,c] of this.dailyChecks)if(cancelled.includes(c.id))this.dailyChecks.delete(id);
   }
   if(this.note&&message.toolCallCancellation?.ids?.includes(this.noteId)){this.note=null;this.audioCheck=null}
   if(this.test&&this.configured&&content){
@@ -542,8 +597,8 @@ class GeminiLive {
   }
   if(content.inputTranscription?.finished)this.thinkingUntil=Date.now()+6000;
   if(content.turnComplete||content.interrupted)this.thinkingUntil=0;
-  if(!this.practiceChecks)this.caption('input',content.inputTranscription);
-  this.caption('output',content.outputTranscription);
+  if(!this.finishedInputs)this.caption('input',content.inputTranscription);
+  if(!content.interrupted)this.caption('output',content.outputTranscription);
   if(this.closing&&this.skipRecap()&&content.inputTranscription?.text){
    clearTimeout(this.settle);
    this.settle=setTimeout(()=>this.end(),650);

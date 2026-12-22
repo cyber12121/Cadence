@@ -112,11 +112,14 @@ final class AutoBackup {
         prefs.edit().putLong("keep",days).commit();
         trim(days);
     }
+    private static boolean validArchive(byte[] data){
+        return data!=null&&data.length>=52&&Archive.encrypted(data);
+    }
     synchronized byte[] restore(String day)throws IOException{
         for(File file:copies())if(file.getName().equals("restore-"+day+".cadence")){
             try(InputStream in=new FileInputStream(file)){
                 byte[] data=Archive.read(in,Archive.LIMIT+100000);
-                if(Archive.encrypted(data))return data;
+                if(validArchive(data))return data;
             }
         }
         throw new IOException();
@@ -124,6 +127,7 @@ final class AutoBackup {
     synchronized void snapshot(String revision,byte[] data,java.time.LocalDate date)throws IOException{
         int keep=(int)prefs.getLong("keep",0);
         if(!current(revision)||keep==0)return;
+        if(!validArchive(data))throw new IOException("Invalid archive");
         String day=date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
         File directory=app.getNoBackupFilesDir();
         if(directory.getUsableSpace()<(long)data.length+5_000_000L)throw new IOException("Insufficient space");
@@ -132,8 +136,15 @@ final class AutoBackup {
             try(FileOutputStream out=new FileOutputStream(temp)){
                 out.write(data);out.getFD().sync();
             }
-            java.nio.file.Files.move(temp.toPath(),new File(directory,"restore-"+day+".cadence").toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if(!current(revision))return;
+            java.nio.file.Path target=new File(directory,"restore-"+day+".cadence").toPath();
+            try{
+                java.nio.file.Files.move(temp.toPath(),target,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }catch(java.nio.file.AtomicMoveNotSupportedException e){
+                java.nio.file.Files.move(temp.toPath(),target,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
             trim(keep);
         }finally{temp.delete();}
     }
@@ -227,13 +238,28 @@ final class AutoBackup {
                     journal.export(writer);
                 }
             },pass);
+            if(!validArchive(data))throw new IOException("Invalid archive");
             if(!current(revision))return;
-            snapshot(revision,data,java.time.LocalDate.now());
+            // Keep the previous same-day recovery point until the provider closes successfully.
+            java.time.LocalDate date=java.time.LocalDate.now();
+            File target=new File(app.getNoBackupFilesDir(),"restore-"+date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)+".cadence");
+            boolean deferred;
+            synchronized(this){
+                deferred=prefs.getLong("keep",0)>0&&target.isFile();
+                if(!deferred)snapshot(revision,data,date);
+                else if(target.getParentFile().getUsableSpace()<(long)data.length+5_000_000L)
+                    throw new IOException("Insufficient space");
+            }
+            if(!current(revision))return;
             try(OutputStream out=app.getContentResolver().openOutputStream(Uri.parse(path),"wt")){
                 if(out==null)throw new IOException();
                 out.write(data);
                 out.flush();
+                if(out instanceof FileOutputStream){
+                    try{((FileOutputStream)out).getFD().sync();}catch(SyncFailedException ignored){}
+                }
             }
+            if(deferred)snapshot(revision,data,date);
             success=true;
         }catch(Exception e){
             String msg=e.getMessage()==null?"":e.getMessage().toLowerCase(Locale.ROOT);
