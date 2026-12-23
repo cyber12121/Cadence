@@ -246,7 +246,7 @@ function dayPayload20(){
 function previewDay20(){
  const provider=state.reportProvider,model=selectedModel(provider);
  if(!daySelection20.size)return toast('Select at least one transcript.');
- if(!hasKey(provider))return send(provider==='google'?'googleKey':'nvidiaKey');
+ if(!hasKey(provider))return send(provider==='google'?'googleKey':provider==='opencode'?'opencodeKey':'nvidiaKey');
  if(!model)return openModels(provider,false);
  let source;
  try{source=dayPayload20()}catch(e){return toast('Could not load every transcript. Try a smaller selection.')}

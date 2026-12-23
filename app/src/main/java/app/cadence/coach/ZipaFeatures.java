@@ -85,6 +85,28 @@ final class ZipaFeatures {
         for(float value:frame)sum+=Math.exp(value-max);
         return sum>0?(float)(1.0/sum):0f;
     }
+    // GOP margin (OpenPronounce gop.py / Pronunciada llr_sub idea):
+    // gap in log-posterior between winning token and best rival token on the same frame.
+    static float gopMargin(float[] frame,int best){
+        float bestVal=frame[best],rival=Float.NEGATIVE_INFINITY;
+        for(int i=0;i<frame.length;i++){
+            if(i!=best&&frame[i]>rival)rival=frame[i];
+        }
+        return rival==Float.NEGATIVE_INFINITY?0f:bestVal-rival;
+    }
+    // Frame posterior entropy (Pronunciada features.py): separates clear substitution from uncertain noise.
+    static float entropy(float[] frame,int best){
+        float max=frame[best];
+        double sum=0;
+        for(float value:frame)sum+=Math.exp(value-max);
+        if(sum<=0)return 0f;
+        double logZ=max+Math.log(sum),h=0;
+        for(float value:frame){
+            double p=Math.exp(value-logZ);
+            if(p>1e-12)h-=p*Math.log(p);
+        }
+        return (float)h;
+    }
     static Decoded decode(float[][] scores,String[] tokens,int limit,List<int[]> clips,int offset,int end,
                           TokenSink emitted){
         StringBuilder out=new StringBuilder();

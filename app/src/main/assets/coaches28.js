@@ -278,13 +278,16 @@ function mistakeDone28(session,message=''){
  }
  const excerpt=message&&session.active?turns.slice(-4).map(t=>(t.who==='input'?'You: ':'Gemini: ')+t.text.trim().slice(-300)).join('\n'):'';
  interruptedMistake28=excerpt?{mistake:m,excerpt,seconds:session.lesson.seconds,level:session.lesson.level,manual:session.lesson.manualTurn28}:null;
+ const nextNav=typeof nextMistakeNav36==='function'?nextMistakeNav36():null;
  sheet(m?.practiceType?'Speaking practice':'Instant mistake practice',
   eyebrow('Not saved to history')+
   (m?'<p><b>'+esc(m.tag)+'</b>'+(m.better?' · '+esc(m.better):'')+'</p>':'')+
   (message?'<small>'+esc(message)+'</small>':'')+
   comparison+(log?'<details><summary>Conversation</summary>'+log+'</details>':'<small>No captions arrived during this practice.</small>')+
   '<small>'+(session.outcomeSaved28?'Practice target, date and result counts saved. ':'No practice outcome saved. ')+'Captions and audio were not saved.</small>',
-  (interruptedMistake28?btn('mistakeResume28','Preview continuation','btn','arrow'):btn('mistakeRetry28',checked&&check.fits?'Try another situation':'Practise again','btn','mic'))+btn('mistakeExit28','Done','btn alt'));
+  (interruptedMistake28?btn('mistakeResume28','Preview continuation','btn','arrow'):btn('mistakeRetry28',checked&&check.fits?'Try another situation':'Practise again','btn','mic'))+
+  (nextNav?btn('mistakeNext36',nextNav.kind==='word'?'Next word':'Next mistake','soft','arrow'):'')+
+  btn('mistakeExit28','Done','btn alt'));
 }
 function mistakePicker28(){
  const errors=C.errors(learningState());

@@ -376,17 +376,19 @@ main[data-page=progress] .progress31 .progress31Fold > summary > small { margin-
 #dayRevision>summary>svg:last-child{flex:none;margin:0;color:var(--gray)}
 #dayRevision .foldBody{padding:0;border-top:1px solid var(--border)}
 .todayRevision{display:block}
-.todayRevRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:64px;padding:8px 16px}
+.todayRevRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:10px 16px}
+.todayRevRow.isMulti{flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px}
 .todayRevRow+.todayRevRow{border-top:1px solid var(--border)}
-.todayRevMeta{display:flex;flex-direction:column;gap:2px;min-width:0}
-.todayRevName{font-size:14px;line-height:1.3;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.todayRevMeta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.todayRevName{font-size:14.5px;line-height:1.35;font-weight:600;color:var(--ink);overflow-wrap:break-word}
 .todayRevRow+.todayRevRecent,.todayRevRecent+.todayRevRecent{border-top:1px solid var(--border)}
 .todayRevRecent>h3{display:flex;justify-content:space-between;gap:8px;margin:0;padding:8px 16px;background:var(--paper);font-size:var(--t12);font-weight:600;color:var(--gray)}
 .todayRevChapters>h3{border-bottom:1px solid var(--border)}
 .todayRevChapters>h3 span{color:var(--primary);font-variant-numeric:tabular-nums}
 .todayRevMeta small{font-size:12px;line-height:1.35;font-weight:400;color:var(--gray)}
-.todayRevActions{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
-.todayRevBtn{min-width:48px;min-height:48px;padding:0 12px;flex:none;border:1px solid var(--border);border-radius:10px;background:var(--pale);color:var(--primary);font-size:13px;font-weight:600;gap:6px;transition:background-color var(--press),border-color var(--press),color var(--press),opacity var(--press)}
+.todayRevActions{display:flex;align-items:center;gap:8px;flex:none;justify-content:flex-end}
+.todayRevRow.isMulti .todayRevActions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.todayRevBtn{min-width:48px;min-height:44px;padding:0 14px;flex:none;border:1px solid var(--border);border-radius:10px;background:var(--pale);color:var(--primary);font-size:13px;font-weight:600;gap:6px;transition:background-color var(--press),border-color var(--press),color var(--press),opacity var(--press)}
 .todayRevBtn:hover{background:var(--pale);border-color:var(--primary)}
 .todayRevBtn.isLive{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
 .todayRevBtn.isLive:hover{background:var(--primary);border-color:var(--primary);opacity:.92}
@@ -402,38 +404,41 @@ main[data-page=progress] .progress31 .progress31Fold > summary > small { margin-
 }
 .practiceContinue{display:grid;gap:10px;margin-top:8px}
 /* Unified Minimal Speaking Stage (BoldVoice-inspired) */
-.speakStage{display:flex;flex-direction:column;min-height:calc(100dvh - 38px);gap:16px}
-.speakTop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;margin:0}
-.speakTopTitle{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;flex:1;font-size:15px;font-weight:600;color:var(--ink)}
+.speakStage{display:flex;flex-direction:column;min-height:calc(100dvh - 38px);gap:10px}
+.speakStage #liveIcon,.speakStage #liveMeter,.speakStage #paceHint{display:none!important}
+.speakTop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0}
+.speakTopTitle{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;flex:1;font-size:14px;font-weight:600;color:var(--ink)}
 .speakTopTitle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .speakTopTitle svg{color:var(--gray);flex:none}
-.speakCanvas{flex:1;display:flex;flex-direction:column;gap:14px;overflow-y:auto;padding:4px 0 12px}
-.speakBubble{max-width:86%;padding:16px 18px;border-radius:18px;border:1px solid var(--border);background:var(--surface);color:var(--ink)}
+.speakCanvas{flex:1;display:flex;flex-direction:column;gap:10px;overflow-y:auto;padding:2px 0 10px}
+.speakBubble{max-width:88%;padding:12px 14px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--ink)}
 .speakBubble.is-coach{align-self:flex-start;border-top-left-radius:6px}
 .speakBubble.is-user{align-self:flex-end;border-top-right-radius:6px;background:var(--pale);border-color:var(--border)}
-.speakBubbleText{margin:0;color:var(--ink);font-size:17px;line-height:1.48;font-weight:400}
-.speakBubbleSub{margin:8px 0 0;color:var(--gray);font-size:13px;line-height:1.4}
-.speakBubbleTools{display:flex;align-items:center;gap:4px;margin-top:12px;margin-left:-8px}
-.speakIconBtn{min-width:44px;min-height:44px;width:44px;height:44px;border-radius:9999px;color:var(--gray);background:transparent}
+.speakBubbleText{margin:0;color:var(--ink);font-size:14.5px;line-height:1.42;font-weight:400}
+.speakBubbleSub{margin:6px 0 0;color:var(--gray);font-size:12px;line-height:1.35}
+.speakBubbleTools{display:flex;align-items:center;gap:2px;margin-top:8px;margin-left:-6px}
+.speakIconBtn{min-width:40px;min-height:40px;width:40px;height:40px;border-radius:9999px;color:var(--gray);background:transparent}
 .speakIconBtn:hover{color:var(--ink);background:var(--state-layer)}
 .speakStatusRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 2px}
 .speakStatusRow small{margin:0;color:var(--gray);font-size:12px}
-.speakDots{display:inline-flex;align-items:center;gap:5px;padding:6px 4px}
-.speakDots i{width:7px;height:7px;border-radius:9999px;background:var(--gray);opacity:.55;animation:speakDotPulse 1.2s infinite ease-in-out}
+.speakDots{display:inline-flex;align-items:center;gap:5px;padding:4px 2px}
+.speakDots i{width:6px;height:6px;border-radius:9999px;background:var(--gray);opacity:.55;animation:speakDotPulse 1.2s infinite ease-in-out}
 .speakDots i:nth-child(2){animation-delay:.2s}
 .speakDots i:nth-child(3){animation-delay:.4s}
 @keyframes speakDotPulse{0%,80%,100%{opacity:.3;transform:scale(.85)}40%{opacity:1;transform:scale(1.1)}}
-.speakDock{display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
-.speakDockRow{display:flex;align-items:center;justify-content:center;gap:16px;width:100%}
-.speakMicBtn{width:80px;height:80px;min-width:80px;min-height:80px;border-radius:9999px;background:linear-gradient(135deg,#ff4b7d 0%,#ff7a45 100%);color:#ffffff;border:3px solid rgba(255,90,122,.35);box-shadow:0 0 0 6px rgba(255,75,125,.14),0 10px 28px rgba(255,75,125,.28);position:relative}
+.speakDock{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 calc(8px + env(safe-area-inset-bottom))}
+.speakDockRow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;width:100%;max-width:300px}
+.speakMicBtn{width:76px;height:76px;min-width:76px;min-height:76px;border-radius:9999px;background:linear-gradient(135deg,#ff4b7d 0%,#ff7a45 100%);color:#ffffff;border:3px solid rgba(255,90,122,.35);box-shadow:0 0 0 6px rgba(255,75,125,.14),0 10px 28px rgba(255,75,125,.28);position:relative;justify-self:center}
 .speakMicBtn:hover{opacity:.95}
 .speakMicBtn.is-recording{animation:speakMicRing 1.6s infinite ease-in-out}
 .speakMicBtn.is-muted{background:var(--surface);color:var(--gray);border-color:var(--border);box-shadow:none}
 .speakMicBtn.is-waiting{background:var(--surface);color:var(--ink);border-color:var(--border);box-shadow:none}
 @keyframes speakMicRing{0%,100%{box-shadow:0 0 0 6px rgba(255,75,125,.20),0 10px 28px rgba(255,75,125,.30)}50%{box-shadow:0 0 0 14px rgba(255,75,125,.08),0 10px 28px rgba(255,75,125,.42)}}
-.speakMicSpin{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--ink);border-radius:9999px;animation:spin .85s linear infinite}
-.speakSideBtn{min-height:48px;padding:0 16px;border-radius:9999px;background:var(--surface);border:1px solid var(--border);color:var(--ink);font-size:14px;font-weight:600}
-.speakConsent{text-align:center;font-size:12px;line-height:1.4;color:var(--gray);max-width:340px;margin:0}
+.speakMicSpin{width:26px;height:26px;border:3px solid var(--border);border-top-color:var(--ink);border-radius:9999px;animation:spin .85s linear infinite}
+.speakSideBtn{width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border-radius:9999px;background:var(--surface);border:1px solid var(--border);color:var(--ink);justify-self:start}
+.speakSideBtn.is-left{justify-self:end}
+.speakSideBtn:hover{border-color:var(--primary);color:var(--primary)}
+.speakConsent{text-align:center;font-size:12px;line-height:1.35;color:var(--gray);max-width:340px;margin:0}
 /* Mistake Revision Quiz UI */
 .revProgWrap{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .revProgBar{flex:1;height:6px;border-radius:9999px;background:var(--muted);overflow:hidden}
@@ -445,6 +450,31 @@ main[data-page=progress] .progress31 .progress31Fold > summary > small { margin-
 .revOpt:hover{border-color:var(--primary);background:var(--pale)}
 .revOptKey{width:26px;height:26px;flex:none;border-radius:9999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:var(--surface);color:var(--gray);border:1px solid var(--border)}
 .revScoreCard{padding:12px 14px;border-radius:12px;background:var(--pale);border:1px solid var(--border);margin:12px 0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* Mistake & Vocab Prev/Next Stepper + Grammar/Vocab Action Cards */
+.mistakeNavBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;padding:6px 8px;border-radius:12px;background:var(--surface);border:1px solid var(--border)}
+.mistakeNavBar small{margin:0;color:var(--gray);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.mistakeNavBtn{min-height:40px;padding:0 12px;border-radius:10px;background:var(--white);border:1px solid var(--border);color:var(--ink);font-size:13px;font-weight:600;gap:4px}
+.mistakeNavBtn:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.mistakeNavBtn:disabled{opacity:.4;cursor:default}
+.tabHeroCard{padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--border);margin-bottom:12px;display:grid;gap:10px}
+.tabHeroHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tabHeroHead h3{margin:0;font-size:16px;color:var(--ink)}
+.tabHeroSub{margin:0;color:var(--gray);font-size:13px;line-height:1.4}
+.tabHeroActions{display:flex;flex-wrap:wrap;gap:8px}
+.tabHeroActions .todayRevBtn{flex:1 1 auto;justify-content:center}
+.vocabFlashReveal{padding:10px 12px;border-radius:10px;background:var(--pale);border:1px solid var(--border)}
+.vocabFlashReveal p{margin:0;color:var(--ink);font-size:13.5px;line-height:1.4}
+.vocabFlashReveal small{display:block;margin-top:4px;color:var(--gray);font-size:12px}
+.vocabFrom{color:var(--gray);text-decoration:line-through;font-weight:500}
+.vocabArrow{color:var(--primary);font-weight:700;margin:0 4px}
+.vocabTo{color:var(--ink);font-weight:700}
+.vocabBlank{display:inline-block;padding:1px 10px;border-radius:6px;background:var(--pale);border:1px dashed var(--primary);color:var(--primary);font-weight:700}
+.myVocabList{display:grid;gap:8px;margin-top:8px}
+.myVocabRow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--white);border:1px solid var(--border)}
+.myVocabRow .grow{min-width:0;display:grid;gap:3px}
+.myVocabRow p{margin:0;font-size:13px;color:var(--ink);line-height:1.4}
+.myVocabRow small{margin:0;font-size:12px;color:var(--gray);line-height:1.35}
+.myVocabTools{display:flex;align-items:center;gap:4px;flex:none}
 @media(prefers-reduced-motion:reduce){
  .ovHeroCard,.compareCard34,.feedbackHeroDiff,.speakMicBtn,.speakDots i,.speakMicSpin{transition:none;animation:none}
 }

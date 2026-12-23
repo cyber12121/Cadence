@@ -176,7 +176,7 @@ const capChoices8=[0,5,10,20,30,50,100,200,500];
 const cap8=x=>capChoices8.includes(x)?x:0;
 function allowance8(live){
  const key=live?'callCap':'reportCap',cap=cap8(state.prefs[key]),c=state.usage?.month===monthCode(Date.now())?state.usage:{};
- const used=(live?['live']:['google','nvidia']).reduce((sum,k)=>sum+(c[k]||0),0);
+ const used=(live?['live']:['google','opencode','nvidia']).reduce((sum,k)=>sum+(c[k]||0),0);
  const limit=cap8(live?state.studio.liveDay:state.studio.textDay);
  const today=c.day===C.dayNo(Date.now())?(live?c.voiceToday:c.textToday)||0:0;
  const monthly=cap?Math.max(0,cap-used):Infinity,daily=limit?Math.max(0,limit-today):Infinity;

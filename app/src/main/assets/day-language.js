@@ -162,7 +162,7 @@ C1|provisional|awaiting final confirmation|subject to change|likely to be revise
  function focused(cfg,raw,ids,fixes,now=Date.now(),rawLedger){
   const memory=clean(raw),ledger=cleanLedger(rawLedger,memory);
   const level=Math.max(0,levels.indexOf(cfg.level));
-  const slot=x=>x.kind==='Vocabulary'?0:['Phrase','Collocation','Phrasal verb'].includes(x.kind)&&/\s/.test(x.term)?1:-1;
+  const slot=x=>x.kind==='Vocabulary'?0:x.kind==='Connector'||(['Phrase','Collocation','Phrasal verb'].includes(x.kind)&&/\s/.test(x.term))?1:-1;
   const distance=x=>Math.abs(levels.indexOf(x.level)-level);
   const known=new Map(),entries=[...catalog.values()].filter(x=>slot(x)>=0);
   for(const x of entries){
@@ -262,6 +262,9 @@ C1|provisional|awaiting final confirmation|subject to change|likely to be revise
   if(!row.stepsSkipped.length)delete row.stepsSkipped;
   if(!row.mistakeTags.length)delete row.mistakeTags;
   if(row.totalSteps===4)delete row.totalSteps;
+  if(row.minutes===30)delete row.minutes;
+  if(!row.completed)delete row.completed;
+  if(!row.updatedAt)delete row.updatedAt;
   if(row.singleFocus&&row.theme==='Words and expressions')delete row.theme;
   return row;
  }

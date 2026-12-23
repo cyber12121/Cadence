@@ -117,7 +117,9 @@ function syllableGuide21(word) {
 function zipaPhones(ipa) {
   const cleaned = ipa.normalize("NFD").replace(/[\s▁ˈˌːˑʰ̴̪̥̺̃̚͜͡]/gu,"")
     .replace(/g/g,"ɡ").replace(/ɫ/g,"l").replace(/[ɻr]/g,"ɹ")
-    .replace(/ə˞/g,"ɚ").replace(/ɜ˞/g,"ɝ").replace(/əʊ/g,"oʊ");
+    .replace(/ə˞/g,"ɚ").replace(/ɜ˞/g,"ɝ").replace(/([ɑæʌɔaɛeɪioʊu])˞/gu,"$1ɹ").replace(/˞/gu,"").replace(/əʊ/g,"oʊ")
+    .replace(/([ptk])h(?=[ɑæʌɔaɛɝeɪioʊuəɚɹlwj])/gu,"$1")
+    .replace(/(ɔɪ|aɪ|eɪ)j/gu,"$1").replace(/(oʊ|aʊ)w/gu,"$1");
   return cleaned.match(/tʃ|dʒ|aɪ|aʊ|eɪ|oʊ|ɔɪ|./gu) || [];
 }
 
@@ -130,7 +132,7 @@ const zipaConfusionPairs = [
   ["l","ɹ",0.5],["ɹ","ɾ",0.75],["w","v",0.62],["w","u",0.3],["j","i",0.32],["m","n",0.35],["n","ŋ",0.42],["m","ŋ",0.25],
   ["n","l",0.28],["ɹ","ɚ",0.38],["ɹ","ɝ",0.38],
   ["i","ɪ",0.68],["u","ʊ",0.68],["ɛ","æ",0.62],["ɛ","e",0.58],["ɛ","ɪ",0.45],["æ","ɑ",0.58],["ɑ","ɔ",0.55],["ɔ","ɒ",0.85],["ɑ","ʌ",0.5],
-  ["ɔ","oʊ",0.5],["oʊ","o",0.72],["oʊ","u",0.42],["ʌ","ə",0.55],["ə","ɪ",0.35],["ə","ɚ",0.4],["ɚ","ɝ",0.55],
+  ["ɔ","oʊ",0.5],["oʊ","o",0.72],["oʊ","u",0.42],["ʌ","ə",0.55],["ə","ɪ",0.75],["ə","ɚ",0.4],["ɚ","ɝ",0.55],
   ["eɪ","e",0.7],["eɪ","ɛ",0.48],["eɪ","æ",0.38],["aɪ","æ",0.35],["aɪ","ɑ",0.32],["aʊ","ɑ",0.38],["ɔɪ","ɔ",0.42],
   ["aɪ","eɪ",0.3],["i","eɪ",0.3],["i","j",0.3]
 ];
@@ -139,9 +141,15 @@ for (const [a, b, value] of zipaConfusionPairs) {
   zipaConfusionMap.set(a + "\u0000" + b, value);
   zipaConfusionMap.set(b + "\u0000" + a, value);
 }
+function zipaEquivPhone(phone) {
+  return phone === "ɝ" ? "ɚ" : phone === "ʌ" ? "ə" : phone;
+}
+function zipaSamePhone(expected, heard) {
+  return !!expected && !!heard && (expected === heard || zipaEquivPhone(expected) === zipaEquivPhone(heard));
+}
 function zipaSimilarity(expected, heard) {
   if (!expected || !heard) return 0;
-  if (expected === heard) return 1;
+  if (zipaSamePhone(expected, heard)) return 1;
   return zipaConfusionMap.get(expected + "\u0000" + heard) ?? 0.05;
 }
 
@@ -161,7 +169,7 @@ function alignZipa(text, ipa) {
   if (!heard.length || dictionary.every(entry => !entry)) return uncertain("Reference pronunciation unavailable");
   // Every variant branches from the same preceding word boundary. Use phonetic
   // substitution cost so accented sounds stay aligned to their target phone.
-  const subCost = (expected, actual) => expected === actual ? 0
+  const subCost = (expected, actual) => zipaSamePhone(expected, actual) ? 0
     : !expected || !actual ? 1
     : Math.round((1 - 0.65 * zipaSimilarity(expected, actual)) * 1000) / 1000;
   const step = (prev, word, expected, actual, extraCost) => ({
@@ -203,11 +211,36 @@ function alignZipa(text, ipa) {
   for (let node=end; node.prev; node=node.prev) {
     if (!dictionary[node.word]) continue;
     const {expected, actual} = node;
-    const kind = expected === actual ? "match" : !actual ? "omission" : !expected ? "insertion" : "substitution";
+    const kind = zipaSamePhone(expected, actual) ? "match" : !actual ? "omission" : !expected ? "insertion" : "substitution";
     const credit = kind === "match" ? 1 : kind === "substitution" ? zipaSimilarity(expected, actual) : 0;
     totalCredit += credit;
     words[node.word].phones.unshift({expected, heard:actual, kind, status:kind === "match" ? "match":"practice", tip:""});
     count++;
+  }
+  // Model-aware cleanup 1: drop CTC frame-split duplicate insertions (e.g. slɛdzz, θɹuu).
+  for (const w of words) {
+    if (!w.phones.length) continue;
+    w.phones = w.phones.filter((p, idx, arr) => {
+      if (p.kind !== "insertion" || !p.heard) return true;
+      const prev = idx > 0 ? arr[idx - 1] : null;
+      const next = idx + 1 < arr.length ? arr[idx + 1] : null;
+      const dupPrev = prev && prev.kind === "match" && zipaSamePhone(prev.expected, p.heard);
+      const dupNext = next && next.kind === "match" && zipaSamePhone(next.expected, p.heard);
+      return !(dupPrev || dupNext);
+    });
+  }
+  // Model-aware cleanup 2: merge cross-word geminates (e.g. "wind down" d+d, "across slippery" s+s).
+  for (let i = 0; i + 1 < words.length; i++) {
+    const a = words[i].phones, b = words[i + 1].phones;
+    if (!a.length || !b.length) continue;
+    const last = a[a.length - 1], first = b[0];
+    if (last.kind === "omission" && first.kind === "match" && zipaSamePhone(last.expected, first.expected)) {
+      last.heard = last.expected; last.kind = "match"; last.status = "match"; last.geminate = true;
+      totalCredit += 1;
+    } else if (first.kind === "omission" && last.kind === "match" && zipaSamePhone(first.expected, last.expected)) {
+      first.heard = first.expected; first.kind = "match"; first.status = "match"; first.geminate = true;
+      totalCredit += 1;
+    }
   }
   const reliable = count > 0 && totalCredit / count >= 0.42;
   words.forEach((word, i) => {
@@ -249,18 +282,23 @@ function zipaVowelPhone(phone) {
 
 function zipaScoreWords(words) {
   const rows = Array.isArray(words) ? words : [];
-  let total = 0, weight = 0;
+  let total = 0, weight = 0, flaggedWords = 0, heardWords = 0;
+  const allScores = [];
   for (const word of rows) {
-    if (!word || word.status === "uncertain" || !Array.isArray(word.phones)) {
+    if (!word || !Array.isArray(word.phones) || !word.phones.length) {
       if (word) word.score = null;
       continue;
     }
     let wordTotal = 0, wordWeight = 0, complete = true;
+    let hasError = false, hasVowelError = false, hasOmission = false;
+    let wordMinPhone = 100, wordHeardCount = 0;
     for (const phone of word.phones) {
       const expected = phone.expected || "";
       const heard = phone.heard || "";
-      const confidence = Number.isFinite(phone.confidence)
+      if (heard) wordHeardCount++;
+      let confidence = Number.isFinite(phone.confidence)
         ? Math.max(0, Math.min(1, phone.confidence)) : null;
+      if (phone.geminate && confidence === null) confidence = 0.9;
       // Legacy IPA has no acoustic probabilities. Keep the comparison without inventing precision.
       if (heard && confidence === null) {
         complete = false;
@@ -276,25 +314,77 @@ function zipaScoreWords(words) {
         similarity = 1;
       } else if (phone.kind === "substitution") {
         similarity = zipaSimilarity(expected, heard);
+        hasError = true;
+        if (zipaVowelPhone(expected)) hasVowelError = true;
       } else {
         similarity = 0;
+        hasError = true;
+        hasOmission = true;
+        if (zipaVowelPhone(expected)) hasVowelError = true;
       }
       if (expected) w = zipaVowelPhone(expected) ? 1.25 : 1;
-      const score = Math.max(0, Math.min(100, Math.round(100 * confidence * similarity)));
+      const effConf = (phone.kind === "match" && confidence >= 0.45) ? Math.pow(confidence, 0.55) : confidence;
+      const score = Math.max(0, Math.min(100, Math.round(100 * effConf * similarity)));
       phone.score = score;
       phone.similarity = Math.round(similarity * 100) / 100;
       if (confidence !== null) phone.confidence = Math.round(confidence * 1000) / 1000;
+      if (expected && score < wordMinPhone) wordMinPhone = score;
+      allScores.push(score);
       wordTotal += score * w;
       wordWeight += w;
       total += score * w;
       weight += w;
     }
-    word.score = complete && wordWeight ? Math.round(wordTotal / wordWeight) : null;
+    if (wordHeardCount > 0) heardWords++;
+    if (complete && wordWeight) {
+      let wScore = Math.round(wordTotal / wordWeight);
+      // Prevent clean consonants from diluting a wrong/missing vowel without crashing multi-phone words.
+      if ((hasVowelError && wordMinPhone < 70) || hasOmission || (hasError && wordMinPhone < 50)) {
+        wScore = Math.min(wScore, 74);
+      }
+      word.score = Math.max(0, Math.min(100, wScore));
+    } else {
+      word.score = null;
+    }
+    word.minPhone = wordMinPhone === 100 && !word.phones.some(p => p.expected) ? null : wordMinPhone;
+    word.hasError = hasError;
+    if (hasError) flaggedWords++;
   }
-  const missingKnown = rows.some(w => w && w.reason !== "Not in offline dictionary" && !Number.isFinite(w.score));
-  if (!weight || missingKnown) return { score: null, band: null };
-  const score = Math.max(0, Math.min(100, Math.round(total / weight)));
-  return { score, band: zipaBand(score) };
+  if (!weight) return { score: null, band: null, flaggedCount: flaggedWords, completeness: 0, minPhone: null, p10: null };
+  let score = Math.round(total / weight);
+  if (rows.length > 1 && flaggedWords > 0) {
+    // Keep sentence-level scores reflective of clearly wrong words instead of diluting them to ~95%.
+    score -= Math.min(30, flaggedWords * 5);
+  }
+  score = Math.max(0, Math.min(100, score));
+  allScores.sort((a, b) => a - b);
+  const p10 = allScores.length ? allScores[Math.floor((allScores.length - 1) * 0.1)] : null;
+  const minPhone = allScores.length ? allScores[0] : null;
+  const completeness = rows.length ? Math.round((heardWords / rows.length) * 100) / 100 : 0;
+  return { score, band: zipaBand(score), flaggedCount: flaggedWords, completeness, minPhone, p10 };
+}
+
+function zipaPairContrastCheck(words, targetIpa, contrastIpa, otherWord, baseScore) {
+  const word = Array.isArray(words) ? words[0] : null;
+  if (!word || !Array.isArray(word.phones) || !word.phones.length) return { failed: false, score: baseScore };
+  const target = zipaPhones(String(targetIpa || ""))[0] || "";
+  const contrast = zipaPhones(String(contrastIpa || ""))[0] || "";
+  if (!target) return { failed: false, score: baseScore };
+  const phone = word.phones.find(p => p.expected && zipaSamePhone(p.expected, target));
+  if (!phone || phone.kind === "match") return { failed: false, score: baseScore };
+  const heardOther = !!contrast && !!phone.heard && zipaSamePhone(phone.heard, contrast);
+  const cap = heardOther ? Math.min(58, Number.isFinite(phone.score) ? Math.max(40, phone.score) : 55) : 68;
+  const cappedScore = Number.isFinite(baseScore) ? Math.min(baseScore, cap) : cap;
+  return {
+    failed: true,
+    soundedLikeOther: heardOther,
+    expected: phone.expected,
+    heard: phone.heard || "",
+    cappedScore,
+    message: heardOther && otherWord
+      ? "Sounded closer to “" + otherWord + "” — focus on /" + target + "/."
+      : "Target sound /" + target + "/ was unclear — try slowing down."
+  };
 }
 
 

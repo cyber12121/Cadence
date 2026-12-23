@@ -459,12 +459,12 @@ function levelPath(p){
 }
 function usagePanel(){
  const month=monthCode(Date.now()),calls=state.usage?.month===month?state.usage:{};
- const rows=[['live','Google Live'],['preview','Live previews'],['google','Gemini reports'],['nvidia','NVIDIA reports'],['probe','Connection tests']];
+ const rows=[['live','Google Live'],['preview','Live previews'],['google','Gemini reports'],['opencode','OpenCode reports'],['probe','Connection tests']];
  return fold('requestStats','AI usage','This month · on this phone',rows.map(([k,title])=>dataLine(title,calls[k]||0)).join('')+
  '<small>Counts attempts started here, including report fallbacks. One request can use several provider calls. Check provider dashboards for actual quotas and charges. Restoring a backup clears these counters.</small>'+controls8(),'chart');
 }
 function trackUse(k){
- if(!['live','preview','google','nvidia','probe'].includes(k))return;
+ if(!['live','preview','google','opencode','nvidia','probe'].includes(k))return;
  const month=monthCode(Date.now());
  const previous=state.usage;
  state.usage={...(previous?.month===month?previous:{}),month};
@@ -472,7 +472,7 @@ function trackUse(k){
  const day=C.dayNo(Date.now());
  if(state.usage.day!==day)Object.assign(state.usage,{day,voiceToday:0,textToday:0});
  if(k==='live')state.usage.voiceToday=(state.usage.voiceToday||0)+1;
- if(['google','nvidia'].includes(k))state.usage.textToday=(state.usage.textToday||0)+1;
+ if(['google','opencode','nvidia'].includes(k))state.usage.textToday=(state.usage.textToday||0)+1;
  if(!persist())state.usage=previous;
 }
 

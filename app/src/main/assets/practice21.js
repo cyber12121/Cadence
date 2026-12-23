@@ -116,29 +116,51 @@ const pronWordStatus21={match:'Matched',practice:'Practise',uncertain:'Unclear'}
 // ZIPA timestamps are CTC peaks. Play a little context around them, not an exact cut.
 function pronTiming21(words,units){
  if(!units?.length||typeof zipaPhones!=='function')return;
- const phones=words.flatMap(w=>w.phones.filter(p=>p.heard));
- let start=0;
- for(const p of phones){
-  let token='',end=start;
-  while(end<units.length&&end-start<5){
-   token+=units[end++][0];
-   if(zipaPhones(token).join('')===p.heard)break;
+ const rawMerged=[];
+ for(let i=0;i<units.length;i++){
+  const u=units[i],raw=u[0]||'',peak=u[1],energy=u[2];
+  const conf=Number.isFinite(u[3])&&u[3]>=0&&u[3]<=1?u[3]:null;
+  const dur=Number.isFinite(u[4])&&u[4]>0?u[4]:30;
+  if(i+1<units.length&&(units[i+1][0]||'')==='˞'){
+   const next=units[i+1];
+   const nextConf=Number.isFinite(next[3])&&next[3]>=0&&next[3]<=1?next[3]:conf;
+   const nextDur=Number.isFinite(next[4])&&next[4]>0?next[4]:30;
+   for(const ph of zipaPhones(raw+'˞')){
+    rawMerged.push({ph,peak,endPeak:next[1],energy:Math.max(energy,next[2]),
+     conf:conf!==null&&nextConf!==null?(conf+nextConf)/2:(conf??nextConf),dur:dur+nextDur});
+   }
+   i++;continue;
   }
-  if(end<=start||zipaPhones(token).join('')!==p.heard)return;
-  p.peak=units[start][1];
-  p.endPeak=units[end-1][1];
-  p.energy=Math.max(...units.slice(start,end).map(u=>u[2]));
-  const confidence=units.slice(start,end).map(u=>u[3]).filter(n=>Number.isFinite(n)&&n>=0&&n<=1);
-  p.confidence=confidence.length?confidence.reduce((a,b)=>a+b,0)/confidence.length:null;
-  const durSum=units.slice(start,end).reduce((s,u)=>s+(Number.isFinite(u[4])&&u[4]>0?u[4]:0),0);
-  p.duration=Math.max(30,durSum||p.endPeak-p.peak+30);
-  start=end;
-  while(start<units.length&&!zipaPhones(units[start][0]).length)start++;
+  for(const ph of zipaPhones(raw))rawMerged.push({ph,peak,endPeak:peak,energy,conf,dur});
  }
- if(start!==units.length)return;
+ if(!rawMerged.length)return;
+ const phones=words.flatMap(w=>w.phones.filter(p=>p.heard&&!p.geminate));
+ let pos=0;
+ for(const p of phones){
+  let matchedIdx=-1,matchedLen=0;
+  for(let offset=0;offset<=4&&pos+offset<rawMerged.length;offset++){
+   let acc='';
+   for(let len=1;len<=4&&pos+offset+len<=rawMerged.length;len++){
+    acc+=rawMerged[pos+offset+len-1].ph;
+    if(acc===p.heard){matchedIdx=pos+offset;matchedLen=len;break;}
+    if(acc.length>p.heard.length+1)break;
+   }
+   if(matchedIdx>=0)break;
+  }
+  if(matchedIdx<0)continue;
+  const slice=rawMerged.slice(matchedIdx,matchedIdx+matchedLen);
+  p.peak=slice[0].peak;
+  p.endPeak=slice[slice.length-1].endPeak;
+  p.energy=Math.max(...slice.map(s=>s.energy));
+  const confs=slice.map(s=>s.conf).filter(n=>Number.isFinite(n));
+  p.confidence=confs.length?confs.reduce((a,b)=>a+b,0)/confs.length:null;
+  const durSum=slice.reduce((s,u)=>s+u.dur,0);
+  p.duration=Math.max(30,durSum||p.endPeak-p.peak+30);
+  pos=matchedIdx+matchedLen;
+ }
  for(const w of words){
   if(w.status==='uncertain')continue;
-  const timed=w.phones.filter(p=>p.heard);
+  const timed=w.phones.filter(p=>p.heard&&Number.isFinite(p.peak)&&Number.isFinite(p.endPeak));
   if(!timed.length)continue;
   const clip=(a,b)=>[Math.max(0,a-100),Math.min(60000,b+150)];
   w.clip=clip(timed[0].peak,timed[timed.length-1].endPeak);
@@ -178,6 +200,15 @@ function pronAligned21(r){
    if(entry.result.status!=='uncertain'&&scored.score!=null){
     entry.result.score=scored.score;
     entry.result.band=scored.band;
+   }
+  }
+  if(isPair&&typeof zipaPairContrastCheck==='function'){
+   const pDef=phonePair21(r.phone21),side=r.phone21%2;
+   const check=zipaPairContrastCheck(entry.result.words,pDef[2+side],pDef[2+(1-side)],pDef[1-side],entry.result.score);
+   entry.result.pairCheck=check;
+   if(check.failed&&Number.isFinite(check.cappedScore)){
+    entry.result.score=check.cappedScore;
+    entry.result.band=typeof zipaBand==='function'?zipaBand(check.cappedScore):entry.result.band;
    }
   }
   pronAlignment21.set(r,entry);
@@ -573,6 +604,7 @@ function pronAction(a,id,el,guided=null){
 function cleanZipa39(z){
  if(!z||typeof z.ipa!=='string'||z.ipa.length>180||!/^[a-z\u00c0-\u03ff\u1d00-\u1dff\u2c71\s]+$/i.test(z.ipa))return null;
  const clean={ipa:z.ipa.trim(),truncated:!!z.truncated};
+ if(Number.isInteger(z.snrDb)&&z.snrDb>=-20&&z.snrDb<=120)clean.snrDb=z.snrDb;
  if(Array.isArray(z.clips)&&z.clips.length<=90&&z.clips.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isInteger)&&pair[0]>=0&&pair[1]<=60000&&pair[1]>pair[0]&&pair[1]-pair[0]<=1600))clean.clips=z.clips;
  if(Array.isArray(z.units)&&z.units.length<=180&&z.units.every((u,i)=>
   Array.isArray(u)&&u.length>=3&&u.length<=5&&typeof u[0]==='string'&&u[0].length===1&&
@@ -625,6 +657,7 @@ function cleanMatch21(m){
  if(!Number.isInteger(m.score)||m.score<0||m.score>100||!Number.isInteger(m.votes)||m.votes<0||m.votes>6||
   !Number.isInteger(m.start)||!Number.isInteger(m.end)||m.start<0||m.end<=m.start||m.end>16000)return null;
  const match={score:m.score,votes:m.votes,start:m.start,end:m.end};
+ if(Number.isInteger(m.snrDb)&&m.snrDb>=-20&&m.snrDb<=120)match.snrDb=m.snrDb;
  if(typeof m.ipa==='string'&&m.ipa.length<=40&&/^[a-z\u00c0-\u03ff\u1d00-\u1dff\u2c71]+$/i.test(m.ipa)){
   match.ipa=m.ipa;
   const units=cleanZipa39(m)?.units;
@@ -1063,7 +1096,9 @@ function pronStage(r,phase,feedback=''){
   else if(!r.text&&!pair)model.cue='Play your take and compare it with the original audio.';
   if(pair&&!r.flagged)model.cue=m?.issue||(!m?(checking?'Comparing your recording…':'Listen and compare.'):m.score==null?'Listen and compare.':
    'Acoustic match estimate · '+(m.score===50?'No clear match':'Closer to “'+phonePair21(r.phone21)[m.score>50?r.phone21%2:1-r.phone21%2]+'”'));
-  extra=(checking?'<p role="status" class="psCheckingNote">Checking sounds…</p>':'')+
+  const snrDb=pair?m?.snrDb:r.zipa21?.snrDb;
+  const noiseNote=!checking&&!r.flagged&&Number.isInteger(snrDb)&&snrDb<16?'<p role="status" class="psCheckingNote">Background noise detected ('+snrDb+' dB SNR) — scores may read lower.</p>':'';
+  extra=(checking?'<p role="status" class="psCheckingNote">Checking sounds…</p>':'')+noiseNote+
    (!checking&&!r.flagged?(pair?(m?.ipa?more22('soundDetails21','ZIPA · Detected sounds','<p class="ipa39">'+esc(m.ipa)+'</p><small>Offline sound estimate · ZIPA-CR Small · CC BY 4.0</small>'):'<small>ZIPA sound detail unavailable for this take.</small>'):shadowZipaCard21(r)):'')+
    (!pair&&r.zipa21?.truncated?'<small>Only part of the recording was clear. Try a shorter line.</small>':'');
   if(pair&&m?.score!=null&&!r.flagged&&!checking)zipaScore=m.score;
@@ -1073,7 +1108,14 @@ function pronStage(r,phase,feedback=''){
    model.cue=!r.text?'ZIPA detected sounds. A reference line is needed for a match.':zipaScore==null?'No reliable sound match. Listen and compare, or retry a shorter line.':'Tap a word to see its sound breakdown.';
   }
  }
- const words=review&&!r.flagged&&(pair?scoring21!==r.id&&m?.ipa:shadowZipaBusy21!==r.id&&!r.zipa21?.truncated&&r.zipa21?.ipa)?pronAligned21(r)?.words:null;
+ const aligned=review&&!r.flagged&&(pair?scoring21!==r.id&&m?.ipa:shadowZipaBusy21!==r.id&&!r.zipa21?.truncated&&r.zipa21?.ipa)?pronAligned21(r):null;
+ const words=aligned?.words||null;
+ if(pair&&aligned?.pairCheck?.failed&&!r.flagged){
+  zipaScore=zipaScore!=null?Math.min(zipaScore,aligned.pairCheck.cappedScore):aligned.pairCheck.cappedScore;
+  model.cue=aligned.pairCheck.message;
+  model.coachMessage=aligned.pairCheck.message;
+  model.coachTip=aligned.pairCheck.message;
+ }
  const tips=pronTips21(words);
  if(!pair&&zipaScore!=null){
   model.cue=tips.length?'Tap a highlighted word for a coach tip.':zipaScore===100?'Listen back for rhythm and stress.':'Tap a word to compare sounds.';

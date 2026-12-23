@@ -570,7 +570,7 @@ let wordJob22=null;
 function askWords22(){
  if(!item?.ai?.usable||item.ai.grammarOnly||item.flagged||isDraft()||isFeedback(item)||page!=='report')return;
  const provider=state.reportProvider,model=selectedModel(provider);
- if(!hasKey(provider))return send(provider==='google'?'googleKey':provider==='nvidia'?'nvidiaKey':'key');
+ if(!hasKey(provider))return send(provider==='google'?'googleKey':provider==='opencode'?'opencodeKey':provider==='nvidia'?'nvidiaKey':'key');
  if(!model)return openModels(provider);
  const text=JSON.stringify({level:item.level,learner:speech20(item).slice(0,12000)},null,1);
  wordJob22={id:item.id,provider,model,text};

@@ -1,12 +1,13 @@
 'use strict';
 // A live review stays in memory until the learner saves it or requests a report.
-let nvidiaReady=false,reviewProvider='',reviewError='',consent=null,unsavedReport=null;
-const reportProviders={google:'Gemini',nvidia:'NVIDIA'};
+let nvidiaReady=false,opencodeReady=false,reviewProvider='',reviewError='',consent=null,unsavedReport=null;
+const reportProviders={google:'Gemini',opencode:'OpenCode',nvidia:'NVIDIA'};
+const activeReportProviders={google:'Gemini',opencode:'OpenCode'};
 const validProvider=p=>Object.prototype.hasOwnProperty.call(reportProviders,p);
 const providerName=p=>reportProviders[p]||(p==='free'?'Legacy provider':'Unknown provider');
 function reportOptions(){
  return '<div class="reportOptions" role="group" aria-label="Default provider for text reports">'+
-  Object.entries(reportProviders).map(([id,label])=>'<button data-a="reportProvider" data-v="'+id+'" aria-pressed="'+(state.reportProvider===id)+'">'+label+'</button>').join('')+'</div>';
+  Object.entries(activeReportProviders).map(([id,label])=>'<button data-a="reportProvider" data-v="'+id+'" aria-pressed="'+(state.reportProvider===id)+'">'+label+'</button>').join('')+'</div>';
 }
 function changeReportProvider(provider){
  if(!validProvider(provider)||provider===state.reportProvider)return;
@@ -39,15 +40,15 @@ function fallbackControls(){
   '</div></div>').join('');
  return '<div class="fallbackPanel">'+eyebrow('Fallback models (if primary fails)')+
   (list.length?'<div class="fallbackList">'+rows+'</div>':
-   '<small>Optional. Add backup models (such as NVIDIA Kimi or Nemotron) to try automatically if the primary model fails.</small>')+
+   '<small>Optional. Add backup models (such as OpenCode GLM or DeepSeek) to try automatically if the primary model fails.</small>')+
   (list.length<MAX_FALLBACKS?'<div class="tools">'+btn('addFallback','Add fallback model','soft','book')+'</div>':'')+
   '</div>';
 }
 function reportControls(inSettings=false){
  const p=state.reportProvider,id=selectedModel(p);
  const choose=btn('pickModel',id?'Change model':'Choose '+providerName(p)+' model',id?'link':'btn','book',p);
- const key=p==='google'?'googleKey':'nvidiaKey';
- const label=p==='google'?'Google':'NVIDIA';
+ const key=p==='google'?'googleKey':p==='opencode'?'opencodeKey':'nvidiaKey';
+ const label=p==='google'?'Google':p==='opencode'?'OpenCode':'NVIDIA';
  const setup=!hasKey(p)?btn(key,'Add '+label+' API key','btn','lock'):'';
  return reportOptions()+
   (id?'<small class="modelId">'+esc(id)+'</small>':'<p>Select a Gemini text model. Your Live voice model stays the same.</p>')+
@@ -57,7 +58,7 @@ function reportControls(inSettings=false){
   (setup&&!id?'':choose)+
   fallbackControls();
 }
-const hasKey=p=>p==='nvidia'?nvidiaReady:p==='google'?googleReady:false;
+const hasKey=p=>p==='opencode'?opencodeReady:p==='nvidia'?nvidiaReady:p==='google'?googleReady:false;
 const isDraft=()=>page==='report'&&item?.mode==='live'&&!state.log.includes(item);
 function modePicker(){
  const selected=modeKey(state.coaching);
@@ -223,8 +224,8 @@ function reviewText(r){
  return lines.join('\n');
 }
 function reviewConsent(provider){
- if(!transcriptReady20(item)||item.flagged||!['nvidia','google'].includes(provider)||!selectedModel(provider))return;
- if(!hasKey(provider)){send(provider==='nvidia'?'nvidiaKey':'googleKey');return}
+ if(!transcriptReady20(item)||item.flagged||!['nvidia','opencode','google'].includes(provider)||!selectedModel(provider))return;
+ if(!hasKey(provider)){send(provider==='opencode'?'opencodeKey':provider==='nvidia'?'nvidiaKey':'googleKey');return}
  const gOnly=item.esl23?.kind==='grammar';
  const name=providerName(provider),primaryModel=selectedModel(provider);
  const fallbacks=readyFallbacks(provider,primaryModel).slice(0,Math.max(0,allowance8(false).left-1));
@@ -235,7 +236,7 @@ function reviewConsent(provider){
   fallbacks.map((fb,i)=>'<small class="modelId">'+(i+1)+'. '+esc(providerName(fb.provider)+' · '+fb.model)+'</small>').join('')+'</div>':'';
  const retryNote=item.ai?'Temporary second opinion only. Choose Keep original report or confirm Replace report.':fallbacks.length?'If the primary model fails, Cadence tries the listed fallback models in order. A successful report saves this conversation in Progress on your phone.':
   'A successful report saves this conversation in Progress on your phone. No automatic retries or provider changes.';
- const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(item)?(D.deviceInstruction31?.()||''):(provider==='nvidia'&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
+ const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(item)?(D.deviceInstruction31?.()||''):((provider==='nvidia'||provider==='opencode')&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
  sheet(gOnly?'Grammar review preview':'Review before sending',
   '<b class="modelId">'+esc(name+' · '+consent.model)+'</b>'+fallbackInfo+'<p>'+policy+' No audio is attached.'+(gOnly?' Grammar feedback only (vocabulary and other skills excluded).':'')+' Check any included notes or excerpts in the preview.</p>'+(asReview20(item).check?'<small>Tutor memory is off for this check.</small>':memoryOption(true))+
   '<details class="preview"><summary>See the exact text</summary><p class="transcript">'+esc(consent.text)+'</p></details>'+
@@ -244,7 +245,7 @@ function reviewConsent(provider){
   btn('confirmReview','Send to '+name,'btn','arrow',provider)+btn('dismiss','Keep private','btn alt'));
 }
 function requestReview(provider){
- if(!transcriptReady20(item)||item.flagged||!['nvidia','google'].includes(provider)||!selectedModel(provider)||!hasKey(provider)||busy)return;
+ if(!transcriptReady20(item)||item.flagged||!['nvidia','opencode','google'].includes(provider)||!selectedModel(provider)||!hasKey(provider)||busy)return;
  if(consent?.provider!==provider||consent.model!==selectedModel(provider)||consent.id!==item.id||consent.text!==reviewText(item))return;
  const text=consent.text,fallbacks=consent.fallbacks||[],grammar23=!!consent.grammar23;
  upgradeJob37=consent.compare&&document.getElementById('include37')?.checked?consent.compare:null;
@@ -453,7 +454,7 @@ function restoreConversation(x,r){
  }
  if(r.ai){
   x.ai=normaliseReview(x,r.ai);
-  x.provider=['google','free'].includes(r.provider)?r.provider:'nvidia';
+  x.provider=['google','opencode','free'].includes(r.provider)?r.provider:'nvidia';
   if(validId('nvidia',r.reportedModel))x.reportedModel=r.reportedModel;
   if(x.provider==='free')x.reportModel=typeof r.reportModel==='string'&&!r.reportModel.includes('..')&&!/^(sk-|nvapi-|AIza)/i.test(r.reportModel)&&/^[\w./:-]{1,160}$/.test(r.reportModel)?r.reportModel:'legacy';
   else if(validId(x.provider,r.reportModel))x.reportModel=r.reportModel;

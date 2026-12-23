@@ -50,7 +50,7 @@ function setBrainCache10(log,now,value){
  brainCache={key:memoryFingerprint(log,'brain10',now),value};
 }
 const classifySkillStage=info=>typeof C!=='undefined'&&typeof C.classifySkillStage==='function'?C.classifySkillStage(info):'first_observation';
-const defaultSharing=()=>({google:false,geminiText:false,nvidia:false});
+const defaultSharing=()=>({google:false,geminiText:false,opencode:false,nvidia:false});
 const cleanPhraseKey=s=>{
  const str=typeof s==='string'?s:'';
  if(typeof C!=='undefined'&&typeof C.cleanPhrase==='function')return C.cleanPhrase(str);
@@ -523,8 +523,8 @@ function initJournal(){
  invalidateMemoryCache();
  state.papers=restorePapers(state.papers);
  state.grammar=bookState(state.grammar);
- if(!validProvider(state.reportProvider))state.reportProvider=nvidiaReady&&!state.googleText?'nvidia':'google';
- state.sharing={google:state.sharing?.google===true,geminiText:state.sharing?.geminiText===true,nvidia:state.sharing?.nvidia===true};
+ if(!validProvider(state.reportProvider))state.reportProvider=opencodeReady&&!state.googleText?'opencode':'google';
+ state.sharing={google:state.sharing?.google===true,geminiText:state.sharing?.geminiText===true,opencode:state.sharing?.opencode===true,nvidia:state.sharing?.nvidia===true};
  if(!Array.isArray(state.log)||state.version!==1||!C.levels.includes(state.level)||!Object.keys(C.scenes).includes(state.goal))throw Error();
  const ids=new Set();
  for(const row of state.log){
@@ -739,9 +739,9 @@ function editAim(){
 }
 function sharingOptions(){
  const option=(key,title)=>'<button class="switchline" role="switch" aria-checked="'+state.sharing[key]+'" data-a="memoryDefault" data-v="'+key+'">'+title+'<span class="switch '+(state.sharing[key]?'yes':'')+'"></span></button>';
- return fold('sharing','Sharing defaults',[state.sharing.google?'Gemini Live':'',state.sharing.geminiText?'Gemini text':'',state.sharing.nvidia?'NVIDIA':''].filter(Boolean).join(' · ')||'Off',
+ return fold('sharing','Sharing defaults',[state.sharing.google?'Gemini Live':'',state.sharing.geminiText?'Gemini text':'',state.sharing.opencode?'OpenCode':''].filter(Boolean).join(' · ')||'Off',
   '<p>Include your learning summary in calls or reports. You can change this for each session.</p>'+
-  option('google','Gemini Live calls')+option('geminiText','Gemini text reports')+option('nvidia','NVIDIA text reports')+
+  option('google','Gemini Live calls')+option('geminiText','Gemini text reports')+option('opencode','OpenCode text reports')+
   '<small>Off by default. These choices stay on this device. Sharing always starts off.</small>','lock');
 }
 function learningPatterns(p){

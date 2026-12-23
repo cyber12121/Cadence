@@ -141,7 +141,7 @@ assert.equal(legacyBackup.seeded.firstAt, Date.UTC(2026, 5, 1, 10, 0, 0));
 assert(run(`['A1','A2','B1','B2','C1','C2'].every(level=>[15,30,45,60].every(minutes=>{
  const {pack}=DayLanguage.focused({level,minutes},{},[],[],Date.now(),{});
  return pack.length===6&&new Set(pack.map(x=>x.term.toLowerCase())).size===6&&
-  pack.every((x,i)=>i%2?['Phrase','Collocation','Phrasal verb'].includes(x.kind):x.kind==='Vocabulary');
+  pack.every((x,i)=>i%2?['Phrase','Collocation','Phrasal verb','Connector'].includes(x.kind):x.kind==='Vocabulary');
 }))`),'six unique alternating targets at every level and duration');
 const roundTrip=run(`(() => {
  const ledger=DayLanguage.recordLessonLedger(null,{date:'2026-12-22',theme:'Words and expressions',singleFocus:true,
@@ -166,7 +166,7 @@ const preview = run(`(() => {
   compact:ids.length===6&&html.includes('3 new words')&&html.includes(lesson.pack[1].term),
   example:html.split(lesson.pack[0].example).length===2,
   hidden:!review.includes('id="dayLanguage"'),
-  mixed:extended.pack.length===6&&extended.pack.every((x,i)=>i%2?['Phrase','Collocation','Phrasal verb'].includes(x.kind):x.kind==='Vocabulary'),
+  mixed:extended.pack.length===6&&extended.pack.every((x,i)=>i%2?['Phrase','Collocation','Phrasal verb','Connector'].includes(x.kind):x.kind==='Vocabulary'),
   complete:DayLanguage.listObjectives().filter(x=>x.week>=4).every(x=>x.example.toLowerCase().includes(x.term.toLowerCase())&&x.meaning)};
 })()`);
 for(const [key,value] of Object.entries(preview))assert(value,'Today preview: '+key);

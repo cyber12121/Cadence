@@ -140,7 +140,8 @@ for(const [name,expected] of Object.entries(cases)){
  if(name==='models')assert.doesNotMatch(output,/Search models/);
  if(name==='providers'){
   assert.match(output,/id="googleSettings"/);
-  assert.match(output,/id="nvidiaSettings"/);
+  assert.match(output,/id="opencodeSettings"/);
+  assert.doesNotMatch(output,/id="nvidiaSettings"/);
  }
  if(name==='home'){
   assert.match(output,/id="moreToday"><summary>/);
@@ -228,8 +229,8 @@ for(const [name,expected] of Object.entries(cases)){
  if(name==='returning'){
   assert.match(output,/todayRevision/);
   assert.doesNotMatch(output,/moreSteps|moreToday|pipToday|resume7|studioStrip/);
-  const foundNv=vm.runInContext("findMarkup('NVIDIA')",ctx);
-  assert.match(foundNv,/NVIDIA API key/);
+  const foundOc=vm.runInContext("findMarkup('OpenCode')",ctx);
+  assert.match(foundOc,/OpenCode API key/);
   const found=vm.runInContext("findMarkup('OpenRouter')",ctx);
   assert.match(found,/Nothing matched “OpenRouter”/);
   vm.runInContext("act('runFind','settingsCat|advanced-reports|1')",ctx);
@@ -242,7 +243,7 @@ for(const [name,expected] of Object.entries(cases)){
   assert.match(output,/aria-checked="false"[^>]*data-a="toggleAdvanced"/);
   assert.doesNotMatch(output,/AI usage limits/);
   vm.runInContext("act('settingsCat','connections')",ctx);
-  assert.match(elements.app.innerHTML,/Add NVIDIA key|Replace NVIDIA key/);
+  assert.match(elements.app.innerHTML,/Add OpenCode key|Replace OpenCode key/);
   vm.runInContext("act('settingsHome');act('toggleAdvanced')",ctx);
   assert.equal(vm.runInContext('state.prefs.advanced',ctx),true);
   assert.match(elements.app.innerHTML,/AI usage limits/);

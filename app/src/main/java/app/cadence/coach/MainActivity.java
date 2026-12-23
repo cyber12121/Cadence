@@ -86,15 +86,25 @@ public final class MainActivity extends CadenceHost {
             String ref=x.optString("reference39","");
             boolean wantPitch=x.optBoolean("offline31")&&ref.matches("[0-9a-f]{32}");
             if(wantPitch)token="pitch-"+ref+"-"+java.util.UUID.randomUUID();
-            String text=x.getString("text");
+            final String text=x.getString("text");
+            final String reader=x.optString("reader","");
+            final boolean offline31=x.optBoolean("offline31");
             if(piper!=null&&piper.isReadyToSpeak()){
                 final String finalToken=token;
                 if(!requestPlaybackFocus()){
                     if(finalToken.startsWith("exam-"))send("paperError",finalToken);
                     return;
                 }
-                piper.speak(text,rate,finalToken,wantPitch,(id,ok,pcm,hz)->{
-                    runOnUiThread(()->abandonPlaybackFocus());
+                final int[] genHolder=new int[1];
+                genHolder[0]=piper.speak(text,rate,finalToken,wantPitch,(id,ok,pcm,hz)->{
+                    runOnUiThread(()->{
+                        abandonPlaybackFocus();
+                        if(!ok&&!dead&&piper!=null&&!piper.wasCancelled(genHolder[0])){
+                            speakWithAndroidTts(text,reader,rate,offline31,finalToken);
+                            return;
+                        }
+                        if(id!=null&&id.startsWith("exam-"))send(ok?"paperDone":"paperError",id);
+                    });
                     if(ok&&pcm!=null&&hz>0&&id!=null&&id.startsWith("pitch-")){
                         submitWorker(()->{
                             try{
@@ -104,19 +114,28 @@ public final class MainActivity extends CadenceHost {
                             }catch(Exception ignored){}
                         });
                     }
-                    if(id!=null&&id.startsWith("exam-"))send(ok?"paperDone":"paperError",id);
                 });
                 return;
             }
+            speakWithAndroidTts(text,reader,rate,offline31,token);
+        }
+        private void speakWithAndroidTts(String text,String reader,float rate,boolean offline31,String token){
             if(!ttsReady){if(token.startsWith("exam-"))send("paperError",token);warn("Enable an English voice in Android text-to-speech settings.");return;}
-            android.speech.tts.Voice voice=installed.get(x.optString("reader",""));
-            if(voice==null&&x.optBoolean("offline31")){
+            if(live==null){
+                AudioManager manager=getSystemService(AudioManager.class);
+                if(manager!=null&&manager.getMode()==AudioManager.MODE_IN_COMMUNICATION){
+                    try{manager.setMode(AudioManager.MODE_NORMAL);}catch(RuntimeException ignored){}
+                }
+            }
+            tts.setAudioAttributes(speechAttributes());
+            android.speech.tts.Voice voice=installed.get(reader);
+            if(voice==null&&offline31){
                 for(android.speech.tts.Voice candidate:installed.values())
                     if(voice==null||candidate.getQuality()>voice.getQuality())voice=candidate;
             }
             if(voice==null)voice=installed.get(defaultEnglish);
             if(voice==null||tts.setVoice(voice)!=TextToSpeech.SUCCESS){
-                if(x.optBoolean("offline31")||tts.setLanguage(Locale.US)<0){if(token.startsWith("exam-"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
+                if(offline31||tts.setLanguage(Locale.US)<0){if(token.startsWith("exam-"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
             }
             tts.setSpeechRate(rate);
             if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,token)==TextToSpeech.ERROR){
@@ -129,7 +148,7 @@ public final class MainActivity extends CadenceHost {
     MediaPlayer player;
     volatile Take take;
     volatile Coach coach;
-    volatile String googleToken="",nvidiaToken="";
+    volatile String googleToken="",nvidiaToken="",opencodeToken="";
     private String themePref="system";
     LiveSession live;
     int pendingLive;
@@ -194,6 +213,7 @@ public final class MainActivity extends CadenceHost {
         if(!"light".equals(themePref)&&!"dark".equals(themePref))themePref="system";
         googleToken=unlockSaved("google-","Google AI Studio",failedKeys);
         nvidiaToken=unlockSaved("nvidia-","NVIDIA",failedKeys);
+        opencodeToken=unlockSaved("opencode-","OpenCode",failedKeys);
         if(!failedKeys.isEmpty()){
             String msg=failedKeys.size()==1
                 ?"Could not unlock your saved "+failedKeys.get(0)+" API key. Please add it again."
@@ -219,6 +239,7 @@ public final class MainActivity extends CadenceHost {
         initWebView();
         tts=new TextToSpeech(this,status->runOnUiThread(()->{
             if(!dead&&status==TextToSpeech.SUCCESS&&tts!=null){
+                tts.setAudioAttributes(speechAttributes());
                 ttsReady=tts.setLanguage(Locale.US)>=0;
                 if(ttsReady){
                     tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
@@ -300,6 +321,7 @@ public final class MainActivity extends CadenceHost {
     }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
+        if(level>=TRIM_MEMORY_BACKGROUND)ZipaReader.release();
         if(web!=null&&level>=TRIM_MEMORY_RUNNING_LOW){
             web.clearCache(false);
         }
@@ -366,8 +388,8 @@ public final class MainActivity extends CadenceHost {
         }
     }
     void setToken(String prefix,String value,boolean remember)throws Exception{
-        boolean google="google-".equals(prefix),nvidia="nvidia-".equals(prefix);
-        if(!google&&!nvidia)return;
+        boolean google="google-".equals(prefix),nvidia="nvidia-".equals(prefix),opencode="opencode-".equals(prefix);
+        if(!google&&!nvidia&&!opencode)return;
         SharedPreferences.Editor e=prefs().edit().remove(prefix+"cipher").remove(prefix+"iv");
         if(remember&&!value.isEmpty()){
             Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
@@ -378,32 +400,36 @@ public final class MainActivity extends CadenceHost {
         }
         if(!e.commit())throw new IOException();
         if(google)googleToken=value;
-        else nvidiaToken=value;
-        send(google?"googleKey":"nvidiaKey",!value.isEmpty());
+        else if(nvidia)nvidiaToken=value;
+        else opencodeToken=value;
+        send(google?"googleKey":nvidia?"nvidiaKey":"opencodeKey",!value.isEmpty());
     }
     void keyDialog(String prefix){
-        boolean google="google-".equals(prefix),nvidia="nvidia-".equals(prefix);
-        if(!google&&!nvidia)return;
-        String provider=google?"Google AI Studio":"NVIDIA";
+        boolean google="google-".equals(prefix),nvidia="nvidia-".equals(prefix),opencode="opencode-".equals(prefix);
+        if(!google&&!nvidia&&!opencode)return;
+        String provider=google?"Google AI Studio":nvidia?"NVIDIA":"OpenCode";
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
         int d=(int)(20*getResources().getDisplayMetrics().density);box.setPadding(d,d/2,d,0);
         EditText input=new EditText(this);input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint(google?"Gemini API key":"nvapi-…");
+        input.setHint(google?"Gemini API key":nvidia?"nvapi-…":"API key or public");
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         CheckBox remember=new CheckBox(this);remember.setText("Remember on this device (encrypted)");
         box.addView(input);box.addView(remember);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Your "+provider+" key")
             .setMessage((google?"Use a free-tier AI Studio project for live speaking.":
-                "Use your NVIDIA developer key for text reviews.")+
+                nvidia?"Use your NVIDIA developer key for text reviews.":
+                "Use your OpenCode Zen API key for text reviews and vocab formatting (or enter public for free models).")+
                 " Leave the box unticked for this session only.")
             .setView(box).setNegativeButton("Cancel",null).setPositiveButton("Use key",null).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String k=input.getText().toString().trim();
-            boolean wrongProvider=google?(k.startsWith("sk-")||k.startsWith("nvapi-")):!k.startsWith("nvapi-");
-            if(wrongProvider||!k.matches("[!-~]{20,300}")){
+            boolean ok=opencode?("public".equals(k)||(!k.startsWith("AIza")&&!k.startsWith("nvapi-")&&k.matches("[!-~]{10,300}"))):
+                google?(!k.startsWith("sk-")&&!k.startsWith("nvapi-")&&k.matches("[!-~]{20,300}")):
+                (k.startsWith("nvapi-")&&k.matches("[!-~]{20,300}"));
+            if(!ok){
                 input.setError("Enter a valid "+provider+" API key.");return;
             }
             try{setToken(prefix,k,remember.isChecked());input.setText("");dialog.dismiss();}
@@ -457,13 +483,14 @@ public final class MainActivity extends CadenceHost {
                 clip.seek(44);clip.readFully(samples,0,readLen);
                 java.util.List<int[]> clips=new java.util.ArrayList<>();
                 java.util.List<Object[]> units=new java.util.ArrayList<>();
+                int snrDb=ZipaReader.estimateSnrDb(samples);
                 ZipaFeatures.Decoded result=ZipaReader.readSentence(getAssets(),samples,clips,units);
                 if(result.ipa.isEmpty()){
                     send("shadowIpa21",new JSONObject().put("id",id).put("issue","No clear speech sounds detected. Try again in a quiet room."));
                 }else{
                     send("shadowIpa21",new JSONObject().put("id",id).put("ipa",result.ipa)
                         .put("clips",new org.json.JSONArray(clips)).put("units",new org.json.JSONArray(units))
-                        .put("truncated",avail>maxBytes||result.truncated));
+                        .put("truncated",avail>maxBytes||result.truncated).put("snrDb",snrDb));
                 }
             }catch(Exception|LinkageError e){
                 String msg=e instanceof IOException?e.getMessage():"Offline ZIPA analysis is unavailable on this device.";
@@ -492,6 +519,7 @@ public final class MainActivity extends CadenceHost {
                 PhonemeScore.Result result=PhonemeScore.score(samples,bank,target);
                 String ipa="";
                 java.util.List<Object[]> units=new java.util.ArrayList<>();
+                int snrDb=ZipaReader.estimateSnrDb(samples);
                 if(result.hasScore()){
                     try{
                         ZipaFeatures.Decoded decoded=ZipaReader.readWord(getAssets(),samples,units);
@@ -499,7 +527,7 @@ public final class MainActivity extends CadenceHost {
                     }
                     catch(Exception|LinkageError unavailable){android.util.Log.w("Cadence","ZIPA unavailable: "+unavailable.getClass().getSimpleName());}
                 }
-                send("phoneMatch21",new JSONObject().put("ipa",ipa).put("units",new org.json.JSONArray(units)).put("id",id).put("target",target).put("issue",result.issue)
+                send("phoneMatch21",new JSONObject().put("ipa",ipa).put("units",new org.json.JSONArray(units)).put("snrDb",snrDb).put("id",id).put("target",target).put("issue",result.issue)
                     .put("score",result.score).put("votes",result.agreement).put("start",result.start).put("end",result.end));
             }catch(Exception e){send("phoneFailure21",id);}
         });
@@ -522,6 +550,9 @@ public final class MainActivity extends CadenceHost {
     private boolean requestPlaybackFocus(){
         AudioManager manager=getSystemService(AudioManager.class);
         if(manager==null)return true;
+        if(live==null&&manager.getMode()==AudioManager.MODE_IN_COMMUNICATION){
+            try{manager.setMode(AudioManager.MODE_NORMAL);}catch(RuntimeException ignored){}
+        }
         abandonPlaybackFocus();
         AudioFocusRequest request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(speechAttributes())
@@ -721,7 +752,26 @@ public final class MainActivity extends CadenceHost {
     private AudioFocusRequest liveFocus;
     private BroadcastReceiver noisyReceiver;
     private int savedAudioMode=AudioManager.MODE_NORMAL;
-    private boolean audioModeChanged,commDeviceSet;
+    private boolean audioModeChanged,commDeviceSet,speakerphoneChanged,savedSpeakerphone;
+    private static boolean hasExternalAudioOutput(AudioManager manager){
+        if(manager==null)return false;
+        try{
+            for(android.media.AudioDeviceInfo dev:manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)){
+                int t=dev.getType();
+                if(t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET
+                    ||t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                    ||t==android.media.AudioDeviceInfo.TYPE_USB_HEADSET
+                    ||t==android.media.AudioDeviceInfo.TYPE_USB_DEVICE
+                    ||t==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                    ||t==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                    ||t==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+                    ||t==android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER){
+                    return true;
+                }
+            }
+        }catch(RuntimeException ignored){}
+        return false;
+    }
     private boolean focusForLive(int id){
         AudioManager manager=getSystemService(AudioManager.class);
         if(manager==null)return false;
@@ -745,9 +795,12 @@ public final class MainActivity extends CadenceHost {
         if(Build.VERSION.SDK_INT>=31){
             try{
                 android.media.AudioDeviceInfo preferred=null;
+                android.media.AudioDeviceInfo builtinSpeaker=null;
                 for(android.media.AudioDeviceInfo dev:manager.getAvailableCommunicationDevices()){
                     int t=dev.getType();
-                    if(t==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                    if(t==android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER){
+                        builtinSpeaker=dev;
+                    }else if(t==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
                         ||t==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
                         ||t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET
                         ||t==android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
@@ -758,7 +811,15 @@ public final class MainActivity extends CadenceHost {
                             ||t==android.media.AudioDeviceInfo.TYPE_USB_HEADSET)break;
                     }
                 }
-                if(preferred!=null&&manager.setCommunicationDevice(preferred))commDeviceSet=true;
+                android.media.AudioDeviceInfo target=preferred!=null?preferred:builtinSpeaker;
+                if(target!=null&&manager.setCommunicationDevice(target))commDeviceSet=true;
+            }catch(RuntimeException ignored){}
+        }
+        if(!commDeviceSet&&!hasExternalAudioOutput(manager)){
+            try{
+                savedSpeakerphone=manager.isSpeakerphoneOn();
+                manager.setSpeakerphoneOn(true);
+                speakerphoneChanged=true;
             }catch(RuntimeException ignored){}
         }
         BroadcastReceiver receiver=new BroadcastReceiver(){
@@ -835,15 +896,22 @@ public final class MainActivity extends CadenceHost {
         }finally{
             liveTapeId="";
             AudioManager manager=getSystemService(AudioManager.class);
+            if(speakerphoneChanged){
+                boolean prevSpk=savedSpeakerphone;speakerphoneChanged=false;
+                if(manager!=null){
+                    try{manager.setSpeakerphoneOn(prevSpk);}catch(RuntimeException ignored){}
+                }
+            }
             if(commDeviceSet){
                 commDeviceSet=false;
                 if(Build.VERSION.SDK_INT>=31&&manager!=null){
-                    // Best-effort Bluetooth/headset route reset.
+                    // Best-effort Bluetooth/headset/speaker route reset.
                     try{manager.clearCommunicationDevice();}catch(RuntimeException ignored){}
                 }
             }
             if(audioModeChanged){
-                int mode=savedAudioMode;audioModeChanged=false;
+                int mode=savedAudioMode==AudioManager.MODE_IN_COMMUNICATION?AudioManager.MODE_NORMAL:savedAudioMode;
+                audioModeChanged=false;
                 if(manager!=null){
                     // Best-effort audio mode restoration.
                     try{manager.setMode(mode);}catch(RuntimeException ignored){}
@@ -945,14 +1013,17 @@ public final class MainActivity extends CadenceHost {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){warn("Visit "+url+" in a browser.");}
     }
     private String secretFor(Coach.Service service){
+        if(service==Coach.Service.OPENCODE)return opencodeToken;
         return service==Coach.Service.GOOGLE?googleToken:nvidiaToken;
     }
     private static Coach.Service serviceFor(String provider){
         if("google".equals(provider))return Coach.Service.GOOGLE;
         if("nvidia".equals(provider))return Coach.Service.NVIDIA;
+        if("opencode".equals(provider))return Coach.Service.OPENCODE;
         return null;
     }
     private static String providerKey(Coach.Service service){
+        if(service==Coach.Service.OPENCODE)return "opencode";
         return service==Coach.Service.GOOGLE?"google":"nvidia";
     }
     private static String errorMessage(Exception e){
@@ -1434,6 +1505,7 @@ public final class MainActivity extends CadenceHost {
             return piper==null?"{\"engineBundled\":false,\"ready\":false,\"active\":\"\",\"voices\":[]}":piper.statusJson();
         }
         @JavascriptInterface public boolean nvidiaReady(){return !nvidiaToken.isEmpty();}
+        @JavascriptInterface public boolean opencodeReady(){return !opencodeToken.isEmpty();}
         @JavascriptInterface public boolean googleReady(){return !googleToken.isEmpty();}
         @JavascriptInterface public String deviceInstruction31(){return Coach.DEVICE_ESL_INSTRUCTION;}
         @JavascriptInterface public String reportInstruction(){return Coach.REVIEW_INSTRUCTION;}
@@ -1654,16 +1726,20 @@ public final class MainActivity extends CadenceHost {
         switch(action){
             case "nvidiaKey":keyDialog("nvidia-");return true;
             case "forgetNvidia":setToken("nvidia-","",false);return true;
+            case "opencodeKey":keyDialog("opencode-");return true;
+            case "forgetOpencode":setToken("opencode-","",false);return true;
             case "googleKey":keyDialog("google-");return true;
             case "forgetGoogle":endLive();setToken("google-","",false);return true;
             case "googleModels":ask(x,true,Coach.Service.GOOGLE);return true;
             case "testNvidia":ask(x,true,Coach.Service.NVIDIA);return true;
+            case "testOpencode":ask(x,true,Coach.Service.OPENCODE);return true;
             case "transcribe20":
                 x.remove("fallbacks");x.put("captionJob",true);
                 ask(x,false,Coach.Service.GOOGLE);return true;
             case "liveReview":
                 x.remove("captionJob");
                 if("nvidia".equals(x.optString("provider")))ask(x,false,Coach.Service.NVIDIA);
+                else if("opencode".equals(x.optString("provider")))ask(x,false,Coach.Service.OPENCODE);
                 else if("google".equals(x.optString("provider")))ask(x,false,Coach.Service.GOOGLE);
                 else warn("Unknown coach.");
                 return true;
@@ -1753,6 +1829,7 @@ public final class MainActivity extends CadenceHost {
         Take activeTake=take;take=null;
         if(activeTake!=null){activeTake.finish();activeTake.file.delete();}
         if(captions!=null)captions.complete(true);
+        ZipaReader.release();
         if(piper!=null)piper.release();
         if(tts!=null)tts.shutdown();
         if(web!=null){web.removeJavascriptInterface("Surface21");web.removeJavascriptInterface("Device");web.destroy();}pendingBackup=null;pendingSeal=null;imported=null;

@@ -1,13 +1,15 @@
 'use strict';
 const NV_MODEL='nvidia/nemotron-3-ultra-550b-a55b';
+const OC_MODEL='glm-5.3-flash';
 const roles={
  captions:{field:'captionModel',label:'Live captions for practice',base:LIVE_MODEL},
  transcription:{field:'transcriptionModel',label:'Saved recording transcription',base:''},
  live:{field:'liveModel',label:'Google · Live voice',base:LIVE_MODEL},
  google:{field:'googleText',label:'Gemini · Text reports',base:''},
- nvidia:{field:'nvidiaModel',label:'NVIDIA · Text reports',base:NV_MODEL}
+ nvidia:{field:'nvidiaModel',label:'NVIDIA · Text reports',base:NV_MODEL},
+ opencode:{field:'opencodeModel',label:'OpenCode · Text reports',base:OC_MODEL}
 };
-const catalog={google:[],nvidia:[]};
+const catalog={google:[],nvidia:[],opencode:[]};
 const capability=role=>role==='captions'?'live':['google','transcription'].includes(role)?'text':role;
 const audioRole=role=>role==='captions'||role==='transcription';
 // Older profiles shared these two choices. Copy each once so future changes are independent.
@@ -17,9 +19,9 @@ function transcriptionSettings(source){
  return {captionModel:validId('captions',live)?live:LIVE_MODEL,
          transcriptionModel:validId('transcription',saved)?saved:''};
 }
-const providerFor=role=>role==='nvidia'?'nvidia':'google';
+const providerFor=role=>role==='nvidia'?'nvidia':role==='opencode'?'opencode':'google';
 const validId=(role,id)=>typeof id==='string'&&!id.includes('..')&&!/^(sk-|nvapi-|AIza)/i.test(id)&&
- (role==='nvidia'?/^[a-zA-Z0-9][\w./:-]{1,159}$/:/^[a-zA-Z0-9][\w.-]{1,159}$/).test(id);
+ (role==='nvidia'||role==='opencode'?/^[a-zA-Z0-9][\w./:-]{1,159}$/:/^[a-zA-Z0-9][\w.-]{1,159}$/).test(id);
 const selectedModel=role=>state[roles[role].field]||roles[role].base;
 const audioCoachModel=()=>selectedModel('transcription')||selectedModel('google');
 const MAX_FALLBACKS=8;
@@ -29,7 +31,7 @@ function validFallbacks(list){
  for(const item of list){
   if(!item||typeof item!=='object')continue;
   const provider=item.provider;
-  if(!['google','nvidia'].includes(provider))continue;
+  if(!['google','nvidia','opencode'].includes(provider))continue;
   const model=typeof item.model==='string'?item.model.trim().replace(/^models\//,''):'';
   if(!validId(provider,model))continue;
   const key=provider+':'+model;
@@ -45,7 +47,7 @@ function modelPanel(role){
  const m=roles[role],id=selectedModel(role);
  return '<div class="modelPanel">'+eyebrow(m.label)+'<b class="modelId">'+esc(id||'Optional · No model selected')+'</b>'+
  '<div class="tools">'+btn('pickModel','Choose model','soft','book',role)+
- (id&&(role==='nvidia'?nvidiaReady:googleReady)?btn('testModel','Test connection','soft','bolt',role):'')+'</div></div>';
+ (id&&hasKey(providerFor(role))?btn('testModel','Test connection','soft','bolt',role):'')+'</div></div>';
 }
 function openModels(role,test=false){
  if(!Object.prototype.hasOwnProperty.call(roles,role))return;
@@ -53,18 +55,18 @@ function openModels(role,test=false){
  drawPicker();
  if(!test&&state.studio.auto&&hasKey(providerFor(role)))pickerAction('importModels');
 }
-function openFallbackModels(provider='nvidia'){
- const role=['google','nvidia'].includes(provider)?provider:'nvidia';
+function openFallbackModels(provider='opencode'){
+ const role=['google','opencode','nvidia'].includes(provider)?provider:'opencode';
  const id=selectedModel(role)||roles[role].base||'';
  picker={role,fallback:true,test:false,id,prompt:'Say hello and give me one English practice question.',query:'',result:'',error:''};
  drawPicker();
 }
 function drawPicker(){
- const p=picker,fb=!!p.fallback,m=roles[p.role],nv=p.role==='nvidia',hasApiKey=nv?nvidiaReady:googleReady;
+ const p=picker,fb=!!p.fallback,m=roles[p.role],nv=p.role==='nvidia',oc=p.role==='opencode',hasApiKey=hasKey(providerFor(p.role));
  const audio=audioRole(p.role);
  const imported=catalog[providerFor(p.role)].length>0;
  const providerTabs=fb?'<div class="reportOptions" role="group" aria-label="Fallback provider">'+
-  ['google','nvidia'].map(id=>'<button data-a="fallbackProvider" data-v="'+id+'" aria-pressed="'+(p.role===id)+'">'+providerName(id)+'</button>').join('')+'</div>':'';
+  ['google','opencode'].map(id=>'<button data-a="fallbackProvider" data-v="'+id+'" aria-pressed="'+(p.role===id)+'">'+providerName(id)+'</button>').join('')+'</div>':'';
  const feedback=p.error?issue22(p.error):p.result?
   '<div class="probeAnswer" role="status">'+eyebrow((audio?'Sample transcript':'Reply')+' · '+p.ms+' ms')+'<b class="modelId">'+esc(p.tested)+'</b>'+(p.reported?'<small>Provider returned · '+esc(p.reported)+'</small>':'')+'<p class="transcript">'+esc(p.result)+'</p></div>':'';
  sheet(fb?'Add fallback model':m.label,
@@ -75,7 +77,7 @@ function drawPicker(){
   (imported?'<label>Search models<input id="modelSearch" autocomplete="off" placeholder="Search imported models" value="'+esc(p.query)+'"></label>'+
   '<div id="modelMatches"></div>':'')+
   '<label>Model ID<input id="candidate" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="167" value="'+esc(p.id)+'" placeholder="Choose or type a model ID"></label>'+
-  '<small>'+(p.role==='captions'?'For Surprise Me and other recorded exercises. Choose a Live model with input captions.':p.role==='transcription'?'Choose a Gemini model that accepts audio files (for Surprise Me, Shadowing and transcription). A Text label alone does not guarantee audio support.':p.role==='live'?'Voice calls require Live audio, captions and tools. The test uses a text prompt with the microphone off.':nv?'Type any NVIDIA model ID (such as moonshotai/kimi-k2-instruct or nvidia/nemotron-3-ultra-550b-a55b) or import from NVIDIA.':'Choose a text generation model. Voice calls keep their own model.')+'</small>'+
+  '<small>'+(p.role==='captions'?'For Surprise Me and other recorded exercises. Choose a Live model with input captions.':p.role==='transcription'?'Choose a Gemini model that accepts audio files (for Surprise Me, Shadowing and transcription). A Text label alone does not guarantee audio support.':p.role==='live'?'Voice calls require Live audio, captions and tools. The test uses a text prompt with the microphone off.':oc?'Type any OpenCode Zen model ID (such as glm-5.3-flash, minimax-m3, deepseek-v4-flash, or nemotron-3-ultra-free) or import from OpenCode.':nv?'Type any NVIDIA model ID (such as moonshotai/kimi-k2-instruct or nvidia/nemotron-3-ultra-550b-a55b) or import from NVIDIA.':'Choose a text generation model. Voice calls keep their own model.')+'</small>'+
   (hasApiKey?'<details class="testPanel"'+(p.test||feedback?' open':'')+'><summary>Test connection</summary>'+(audio?
   '<small>Send the built-in “Good morning” sample to Google. Your microphone stays off. This may use paid quota.</small>'+btn('probeModel','Test with sample','btn alt','bolt'):
   '<label>Test prompt<textarea id="probeText" rows="2" maxlength="600">'+esc(p.prompt)+'</textarea></label>'+
@@ -89,7 +91,7 @@ function drawPicker(){
 function matches(){
  const p=picker,all=catalog[providerFor(p.role)],q=p.query.trim().toLowerCase();
  const found=all.filter(x=>(x.id+' '+x.name).toLowerCase().includes(q));
- const score=x=>p.role==='nvidia'?0:x[capability(p.role)]?0:x.known?2:1;
+ const score=x=>p.role==='nvidia'||p.role==='opencode'?0:x[capability(p.role)]?0:x.known?2:1;
  found.sort((a,b)=>score(a)-score(b)||a.id.localeCompare(b.id));
  p.matches=found;
  $('modelMatches').innerHTML=all.length?'<small>'+found.length+' of '+all.length+' models · Access and price vary</small><div class="catalog">'+
@@ -107,8 +109,8 @@ function pickerAction(a,v){
  if(!picker)return;
  const p=picker;
  readPicker();
- if(a==='pickerKey'){hide();send(p.role==='nvidia'?'nvidiaKey':'googleKey');return}
- if(a==='fallbackProvider'&&p.fallback&&['google','nvidia'].includes(v)){
+ if(a==='pickerKey'){hide();send(p.role==='nvidia'?'nvidiaKey':p.role==='opencode'?'opencodeKey':'googleKey');return}
+ if(a==='fallbackProvider'&&p.fallback&&['google','nvidia','opencode'].includes(v)){
   p.role=v;p.id=selectedModel(v)||roles[v].base||'';
   p.query='';p.result='';p.error='';drawPicker();return;
  }
@@ -121,7 +123,7 @@ function pickerAction(a,v){
   drawPicker();return;
  }
  if(a==='defaultId'){p.id=roles[p.role].base;drawPicker();return}
- const endpoint=p.role==='nvidia'?'testNvidia':'googleModels';
+ const endpoint=p.role==='nvidia'?'testNvidia':p.role==='opencode'?'testOpencode':'googleModels';
  if(a==='importModels'){
   p.wait='list';showBusy('Importing models');send(endpoint,{catalog:true});return;
  }
@@ -150,7 +152,7 @@ function pickerAction(a,v){
    if(!audioRequest20&&canPlay(item)&&(['topic','shadow'].includes(item.mode)||liveAudio)&&!target21(item.phone21))return askGoogleAudio();
    return askAudio20();
   }
-  if(page==='report'&&['google','nvidia'].includes(p.role)&&p.id&&item&&!item.ai?.usable&&transcriptReady20(item)&&state.reportProvider===p.role){
+  if(page==='report'&&['google','nvidia','opencode'].includes(p.role)&&p.id&&item&&!item.ai?.usable&&transcriptReady20(item)&&state.reportProvider===p.role){
    return reviewConsent(p.role);
   }
   toast('Model selection saved.');return;

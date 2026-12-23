@@ -87,6 +87,7 @@ final class PiperTts {
     private String loadedVoiceId = "";
     private volatile AudioTrack activeTrack;
     private volatile boolean released;
+    private volatile String lastError = "";
 
     PiperTts(Context context) {
         this.app = context.getApplicationContext();
@@ -291,13 +292,21 @@ final class PiperTts {
         return !target.exists() || deleteRecursive(target);
     }
 
-    void speak(String text, float rate, String token, boolean capturePcm, Callback callback) {
+    String getLastError() {
+        return lastError;
+    }
+
+    boolean wasCancelled(int gen) {
+        return released || generation.get() != gen;
+    }
+
+    int speak(String text, float rate, String token, boolean capturePcm, Callback callback) {
         final String voiceId = getActiveVoiceId();
+        final int myGen = generation.incrementAndGet();
         if (released || !engineBundled || voiceId.isEmpty() || text == null || text.trim().isEmpty()) {
             if (callback != null) callback.onComplete(token, false, null, 0);
-            return;
+            return myGen;
         }
-        final int myGen = generation.incrementAndGet();
         stopActiveTrack();
         final float speed = Math.max(0.5f, Math.min(1.5f, rate));
         worker.execute(() -> {
@@ -311,29 +320,37 @@ final class PiperTts {
             try {
                 Object engine = ensureEngine(voiceId);
                 if (engine == null || released || generation.get() != myGen) {
+                    if (engine == null) lastError = "Voice pack files are missing.";
                     if (callback != null) callback.onComplete(token, false, null, 0);
                     return;
                 }
                 Object audio = invokeGenerate(engine, text, speed);
                 if (audio == null || released || generation.get() != myGen) {
+                    if (audio == null) lastError = "Piper returned no audio.";
                     if (callback != null) callback.onComplete(token, false, null, 0);
                     return;
                 }
                 float[] samples = extractSamples(audio);
                 sampleRate = extractSampleRate(audio);
                 if (samples == null || samples.length == 0 || sampleRate <= 0) {
+                    lastError = "Piper produced empty audio.";
                     if (callback != null) callback.onComplete(token, false, null, 0);
                     return;
                 }
                 pcmBytes = floatToPcm16(samples);
                 ok = playPcm(pcmBytes, sampleRate, myGen);
-            } catch (Throwable ignored) {
+                if (ok) lastError = "";
+            } catch (Throwable err) {
+                Throwable root = err.getCause() != null ? err.getCause() : err;
+                lastError = root.getClass().getSimpleName() + (root.getMessage() != null ? ": " + root.getMessage() : "");
+                android.util.Log.w("PiperTts", "Piper speak failed: " + lastError, root);
                 ok = false;
             }
             if (callback != null) {
                 callback.onComplete(token, ok, capturePcm && ok ? pcmBytes : null, sampleRate);
             }
         });
+        return myGen;
     }
 
     void stop() {
@@ -364,6 +381,7 @@ final class PiperTts {
     private boolean playPcm(byte[] pcm, int sampleRate, int myGen) {
         if (released || generation.get() != myGen) return false;
         int minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        if (minBuf <= 0) { lastError = "AudioTrack buffer unavailable."; return false; }
         int bufSize = Math.max(minBuf * 2, 16384);
         AudioTrack track = new AudioTrack.Builder()
             .setAudioAttributes(new AudioAttributes.Builder()
@@ -378,6 +396,11 @@ final class PiperTts {
             .setBufferSizeInBytes(bufSize)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build();
+        if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+            lastError = "AudioTrack failed to initialize.";
+            try { track.release(); } catch (Exception ignored) {}
+            return false;
+        }
         activeTrack = track;
         try {
             track.play();
@@ -386,12 +409,23 @@ final class PiperTts {
             while (offset < pcm.length) {
                 if (released || generation.get() != myGen) return false;
                 int len = Math.min(chunk, pcm.length - offset);
-                int written = track.write(pcm, offset, len);
-                if (written < 0) return false;
+                int written = track.write(pcm, offset, len, AudioTrack.WRITE_BLOCKING);
+                if (written < 0) { lastError = "AudioTrack write error " + written; return false; }
                 offset += written;
             }
+            if (released || generation.get() != myGen) return false;
+            // Let MODE_STREAM finish draining all queued frames before releasing.
+            track.stop();
+            long totalFrames = pcm.length / 2L;
+            long deadline = System.currentTimeMillis() + (totalFrames * 1000L / Math.max(8000, sampleRate)) + 1500L;
+            while (!released && generation.get() == myGen && System.currentTimeMillis() < deadline) {
+                long played = track.getPlaybackHeadPosition() & 0xffffffffL;
+                if (played >= totalFrames) break;
+                try { Thread.sleep(25); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
+            }
             return !released && generation.get() == myGen;
-        } catch (Exception ignored) {
+        } catch (Exception err) {
+            lastError = "AudioTrack playback error: " + err.getMessage();
             return false;
         } finally {
             if (activeTrack == track) activeTrack = null;
@@ -536,6 +570,7 @@ final class PiperTts {
                 .put("engineBundled", engineBundled)
                 .put("ready", isReadyToSpeak())
                 .put("active", active)
+                .put("lastError", lastError)
                 .put("voices", arr)
                 .toString();
         } catch (Exception e) {
