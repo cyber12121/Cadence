@@ -115,12 +115,73 @@ public abstract class SQLiteOpenHelper {
  public SQLiteDatabase getWritableDatabase(){if(db==null){db=new SQLiteDatabase();onCreate(db);}return db;}
  public void close(){db.close();}
 }''',
+'org/json/JSONException.java':'''package org.json;
+public class JSONException extends Exception {
+ public JSONException(String m){super(m);}
+}''',
+'org/json/JSONTokener.java':'''package org.json;
+import com.google.gson.*;
+public class JSONTokener {
+ private final String s;
+ public JSONTokener(String s){this.s=s;}
+ public Object nextValue()throws JSONException{
+  JsonElement e=JsonParser.parseString(s);
+  if(e.isJsonObject())return new JSONObject(e.getAsJsonObject());
+  if(e.isJsonArray())return new JSONArray(e.getAsJsonArray());
+  if(e.isJsonPrimitive()){
+   JsonPrimitive p=e.getAsJsonPrimitive();
+   if(p.isBoolean())return p.getAsBoolean();
+   if(p.isNumber())return p.getAsNumber();
+   return p.getAsString();
+  }
+  return JSONObject.NULL;
+ }
+}''',
 'org/json/JSONObject.java':'''package org.json;
 import com.google.gson.*;
+import java.util.*;
 public class JSONObject {
+ public static final Object NULL=new Object();
  final JsonObject o;
+ public JSONObject(){o=new JsonObject();}
+ JSONObject(JsonObject o){this.o=o;}
  public JSONObject(String s){o=JsonParser.parseString(s).getAsJsonObject();}
  public JSONObject put(String k,boolean v){o.addProperty(k,v);return this;}
+ public JSONObject put(String k,Object v){
+  if(v==null||v==NULL)o.add(k,JsonNull.INSTANCE);
+  else if(v instanceof JSONObject)o.add(k,((JSONObject)v).o);
+  else if(v instanceof JSONArray)o.add(k,((JSONArray)v).a);
+  else if(v instanceof Boolean)o.addProperty(k,(Boolean)v);
+  else if(v instanceof Number)o.addProperty(k,(Number)v);
+  else o.addProperty(k,v.toString());
+  return this;
+ }
+ public JSONObject optJSONObject(String k){
+  JsonElement e=o.get(k);
+  return e!=null&&e.isJsonObject()?new JSONObject(e.getAsJsonObject()):null;
+ }
+ public JSONArray optJSONArray(String k){
+  JsonElement e=o.get(k);
+  return e!=null&&e.isJsonArray()?new JSONArray(e.getAsJsonArray()):null;
+ }
+ public Object opt(String k){
+  JsonElement e=o.get(k);
+  if(e==null||e.isJsonNull())return null;
+  if(e.isJsonObject())return new JSONObject(e.getAsJsonObject());
+  if(e.isJsonArray())return new JSONArray(e.getAsJsonArray());
+  if(e.isJsonPrimitive()){
+   JsonPrimitive p=e.getAsJsonPrimitive();
+   if(p.isBoolean())return p.getAsBoolean();
+   if(p.isNumber())return p.getAsNumber();
+   return p.getAsString();
+  }
+  return null;
+ }
+ public String optString(String k,String fallback){
+  JsonElement e=o.get(k);
+  return e!=null&&e.isJsonPrimitive()?e.getAsString():fallback;
+ }
+ public Iterator<String> keys(){return o.keySet().iterator();}
  public void remove(String k){o.remove(k);}
  public String toString(){return o.toString();}
 }''',
@@ -128,8 +189,23 @@ public class JSONObject {
 import com.google.gson.*;
 public class JSONArray {
  final JsonArray a;
+ public JSONArray(){a=new JsonArray();}
+ JSONArray(JsonArray a){this.a=a;}
  public JSONArray(String s){a=JsonParser.parseString(s).getAsJsonArray();}
  public JSONArray getJSONArray(int i){return new JSONArray(a.get(i).toString());}
+ public JSONObject optJSONObject(int i){
+  if(i<0||i>=a.size())return null;
+  JsonElement e=a.get(i);
+  return e!=null&&e.isJsonObject()?new JSONObject(e.getAsJsonObject()):null;
+ }
+ public JSONArray put(Object v){
+  if(v instanceof JSONObject)a.add(((JSONObject)v).o);
+  else if(v instanceof JSONArray)a.add(((JSONArray)v).a);
+  else if(v instanceof String)a.add((String)v);
+  else if(v instanceof Number)a.add((Number)v);
+  else if(v instanceof Boolean)a.add((Boolean)v);
+  return this;
+ }
  public int length(){return a.size();}
  public String getString(int i){return a.get(i).getAsString();}
  public long getLong(int i){return a.get(i).getAsLong();}
@@ -160,13 +236,19 @@ public class Probe {
   Journal migrated=new Journal(new android.content.Context());
   var db=migrated.getWritableDatabase();
   db.execSQL("DROP TABLE envelope");
-  db.execSQL("INSERT INTO profile VALUES(0,?)",new Object[]{"{\"aim\":\"personal\"}".getBytes(StandardCharsets.UTF_8)});
+  db.execSQL("DROP TABLE ledger");
+  db.execSQL("INSERT INTO profile VALUES(0,?)",new Object[]{"{\"aim\":\"personal\",\"journal\":{\"ledger\":{\"objectives\":{\"B1-0-0\":{\"id\":\"B1-0-0\",\"stage\":\"recalled\"}},\"lessons\":[{\"date\":\"2026-12-20\",\"completed\":true}],\"mistakes\":{\"tense\":{\"tag\":\"tense\",\"count\":2}}}}}".getBytes(StandardCharsets.UTF_8)});
   db.execSQL("INSERT INTO sessions VALUES('abc',111,?,?)",new Object[]{"{\"turns\":\"private\"}","{\"id\":\"abc\"}"});
   db.execSQL("INSERT INTO sessions VALUES('dec','1700000000000.6',?,?)",new Object[]{"{\"turns\":\"decimal\"}","{\"id\":\"dec\"}"});
   db.execSQL("INSERT INTO sessions VALUES('big',9007199254740993,?,?)",new Object[]{"{\"turns\":\"precise\"}","{\"id\":\"big\"}"});
-  db.beginTransaction();migrated.onUpgrade(db,1,2);db.setTransactionSuccessful();db.endTransaction();
+  db.beginTransaction();migrated.onUpgrade(db,1,3);db.setTransactionSuccessful();db.endTransaction();
   var field=Journal.class.getDeclaredField("dataKey");field.setAccessible(true);field.set(migrated,null);
-  assert migrated.load().contains("personal")&&migrated.session("abc").contains("private");
+  String migLoaded=migrated.load();
+  assert migLoaded.contains("personal")&&migLoaded.contains("B1-0-0")&&migLoaded.contains("2026-12-20")&&migLoaded.contains("tense");
+  assert migrated.session("abc").contains("private");
+  try(var c=db.rawQuery("SELECT COUNT(*) FROM ledger",null)){
+   assert c.moveToFirst()&&Integer.parseInt(c.getString(0))==3;
+  }
   assert migrated.session("dec").contains("decimal")&&migrated.session("big").contains("precise");
   try(var c=db.rawQuery("SELECT stamp FROM sessions WHERE id='dec'",null)){
    assert c.moveToFirst()&&Long.parseLong(c.getString(0))==1700000000001L;
@@ -179,9 +261,13 @@ public class Probe {
   }
   // AAD tamper: swap ciphertext across rows and across columns.
   db.execSQL("UPDATE sessions SET data=(SELECT data FROM sessions WHERE id='dec') WHERE id='abc'");
-  try{migrated.session("abc");throw new AssertionError();}catch(IllegalStateException expected){}
+  try{migrated.session("abc");throw new AssertionError();}catch(IllegalStateException expected){assert migrated.lastError().equals("auth_failed");}
+  try{migrated.session("missing-id");throw new AssertionError();}catch(IllegalStateException expected){assert migrated.lastError().equals("session_missing");}
   db.execSQL("UPDATE sessions SET data=summary WHERE id='dec'");
-  try{migrated.session("dec");throw new AssertionError();}catch(IllegalStateException expected){}
+  try{migrated.session("dec");throw new AssertionError();}catch(IllegalStateException expected){assert migrated.lastError().equals("auth_failed");}
+  // Ledger AAD tamper: swap ciphertext across ledger keys.
+  db.execSQL("UPDATE ledger SET data=(SELECT data FROM ledger WHERE k='l/2026-12-20') WHERE k='o/B1-0-0'");
+  try{migrated.load();throw new AssertionError();}catch(IllegalStateException expected){assert migrated.lastError().equals("auth_failed");}
   Path old=Path.of("learning.json");Files.writeString(old,"legacy");
   assert j.load().equals("legacy");
   assert j.load(true).equals("legacy");
@@ -222,13 +308,16 @@ public class Probe {
   assert j.lastError().equals("commit_failed");
   assert j.load().contains("one")&&!j.load().contains("three");
   assert j.session("one").contains("dialogue");
-  assert j.commit(meta,change("one",1,"amended"),"[\"two\"]",0);
+  String metaWithLedger="{\"version\":1,\"aim\":\""+large+"\",\"allowCredits\":true,\"journal\":{\"ledger\":{\"objectives\":{\"A1-0-0\":{\"id\":\"A1-0-0\",\"stage\":\"introduced\"}},\"lessons\":[{\"date\":\"2026-12-22\",\"completed\":true},{\"date\":\"2026-12-21\",\"completed\":false}],\"mistakes\":{}}},\"log\":[]}";
+  assert j.commit(metaWithLedger,change("one",1,"amended"),"[\"two\"]",0);
   assert j.lastError().equals("");
   assert j.session("one").contains("amended");
-  assert !j.load().contains("two");
+  String loadedLedger=j.load();
+  assert !loadedLedger.contains("two")&&loadedLedger.contains("A1-0-0")&&loadedLedger.contains("2026-12-22")&&loadedLedger.contains("2026-12-21");
+  assert json(j.load(true)).getAsJsonObject("journal").getAsJsonObject("ledger").getAsJsonArray("lessons").get(0).getAsJsonObject().get("date").getAsString().equals("2026-12-22");
   byte[] plain=Archive.encode(j::export,null);
   String text=new String(plain,StandardCharsets.UTF_8);
-  assert text.contains("amended")&&!text.contains("\"keep\":true")&&!text.contains("\"audio\":true");
+  assert text.contains("amended")&&text.contains("A1-0-0")&&!text.contains("\"keep\":true")&&!text.contains("\"audio\":true");
   assert !text.contains("\"allowCredits\":true")&&!text.contains("indexed");
   char[] secret=password();
   byte[] data=Archive.encode(j::export,secret);

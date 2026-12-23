@@ -24,32 +24,56 @@ const DayFlow=(()=>{
  }
  function plan(){
   const past=clean(state.journal.dayLesson),p=profile(),cfg=config();
-  const base=DayPlan.build(p,cfg,null);
+  let base=DayPlan.build(p,cfg,null);
+  if(cfg.focus!=='pronunciation'){
+   base=DayPlan.focusDay(base,DayLanguage.focused(cfg,state.journal.language,past.ids,base.fixes,Date.now(),state.journal.ledger));
+  }
   for(const s of base.steps){
-   const old=past.steps.find(x=>x.key===s.key);
+   let old=past.steps.find(x=>x.key===s.key);
+   if(!old&&s.key==='learn'&&base.singleFocus)old=past.steps.find(x=>x.key==='review');
    if(old&&(!old.sessionId||state.log.some(r=>r.id===old.sessionId&&!r.flagged)))Object.assign(s,{status:old.status,sessionId:old.sessionId});
   }
   base.difficulty=cfg.difficulty;
-  base.theme=['Review and reflect','Tell a story','Defend an opinion','Choose precise words','Speak at work','Weigh both sides','Speak independently'][new Date().getDay()];
-  base.pack=DayLanguage.pack(p,cfg,Date.now(),past.ids.length?past.ids:undefined);
+  if(!base.singleFocus)base.theme=['Review and reflect','Tell a story','Defend an opinion','Choose precise words','Speak at work','Weigh both sides','Speak independently'][new Date().getDay()];
+  if(!base.singleFocus)base.pack=DayLanguage.pack(p,cfg,Date.now(),past.ids.length?past.ids:undefined);
   const rows=base.steps.map(s=>s.sessionId&&state.log.find(r=>r.id===s.sessionId)).filter(Boolean);
-  const seen=base.pack.filter(x=>state.journal.language?.[x.id]?.at&&C.dateKey(state.journal.language[x.id].at)===today());
+  if(base.singleFocus){
+   const source=base.steps.find(s=>s.key==='surprise')?.sessionId;
+   const attempt=rows.find(r=>r.id===source);
+   if(attempt)base.retryId=attempt.id;
+  }
+  const daily=DayLanguage.dailyEvidence(state.journal,today());
+  const seen=base.pack.filter(x=>daily.practised.has(x.id)||(!state.journal.evidence18&&
+   state.journal.language?.[x.id]?.at&&C.dateKey(state.journal.language[x.id].at)===today()));
   base.summary={minutes:Math.round(rows.reduce((n,r)=>n+(r.seconds||0),0)/60),practised:seen.map(x=>x.term),
-   independent:seen.filter(x=>['independent','new context','retained'].includes(x.stage)).length};
+   independent:seen.filter(x=>daily.independent.has(x.id)).length};
   return base;
+ }
+ function syncLedger(day,extra={}){
+  if(typeof DayLanguage==='undefined'||!DayLanguage.recordLessonLedger)return;
+  const cur=plan();
+  const stepsDone=cur.steps.filter(s=>s.status==='done').map(s=>s.key);
+  const stepsSkipped=cur.steps.filter(s=>s.status==='skipped').map(s=>s.key);
+  state.journal.ledger=DayLanguage.recordLessonLedger(state.journal.ledger,{
+   date:day.date,theme:cur.theme,level:cur.level,minutes:cur.minutes,singleFocus:cur.singleFocus,
+   objectiveIds:day.ids.length?day.ids:cur.pack.map(x=>x.id),
+   stepsDone,stepsSkipped,totalSteps:cur.steps.length,...extra
+  });
  }
  function mark(key,status,sessionId=''){
   const day=clean(state.journal.dayLesson);
-  if(!day.ids.length)day.ids=plan().pack.map(x=>x.id);
+  const cur=plan();
+  if(!day.ids.length)day.ids=cur.pack.map(x=>x.id);
   day.steps=day.steps.filter(x=>x.key!==key);
-  if(status!=='pending')day.steps.push({key,status,sessionId,minutes:plan().steps.find(s=>s.key===key)?.minutes||0});
+  if(status!=='pending')day.steps.push({key,status,sessionId,minutes:cur.steps.find(s=>s.key===key)?.minutes||0});
   state.journal.dayLesson=day;
+  syncLedger(day);
  }
  function change(key,status){
-  const prior=state.journal.dayLesson;
+  const prior=state.journal.dayLesson,priorLedger=state.journal.ledger;
   mark(key,status);
   if(persist())return true;
-  state.journal.dayLesson=prior;
+  state.journal.dayLesson=prior;state.journal.ledger=priorLedger;
   return false;
  }
  function bind(task,key){task.dayStep={date:today(),key}}
@@ -60,44 +84,79 @@ const DayFlow=(()=>{
   if(r.flagged||r.incomplete)return false;
   if(r.mode!=='live')return r.voice>=(r.mode==='shadow'?3:8);
   const replies=(r.turns||[]).filter(t=>t.who==='input').map(t=>String(t.text||'').match(/[a-z]+(?:['’][a-z]+)*/gi)||[]).filter(words=>words.length>=2);
-  return replies.length>=3&&replies.reduce((n,w)=>n+w.length,0)>=12;
+  const totalWords=replies.reduce((n,w)=>n+w.length,0);
+  return (replies.length>=3&&totalWords>=12)||(replies.length>=2&&totalWords>=18);
+ }
+ // Commit all derived learning state with the same transaction as its source.
+ function commitEvidence(change){
+  const j=state.journal;
+  const before={dayLesson:j.dayLesson,language:j.language,ledger:j.ledger,evidence18:j.evidence18};
+  let ok=false;
+  try{change();ok=persist();return ok}
+  finally{if(!ok)Object.assign(j,before)}
+ }
+ function removeSessions(rows){
+  const ids=new Set([...rows].map(r=>r.id));
+  return commitEvidence(()=>{
+   const j=state.journal,day=clean(j.dayLesson);
+   DayLanguage.updateEvidence(j,ids,null);
+   if(day.steps.some(s=>ids.has(s.sessionId))){
+    day.steps=day.steps.filter(s=>!ids.has(s.sessionId));
+    j.dayLesson=day;syncLedger(day);
+   }
+  });
+ }
+ function completedStep(key){
+  return plan().steps.some(s=>s.key===key&&s.status==='done');
  }
  function save(r){
-  if(!linked(r))return persist();
-  const old=state.journal.dayLesson,language=state.journal.language;
-  if(participated(r))
-   mark(r.dayStep.key,'done',r.id);
-  observe(r);
-  if(persist())return true;
-  state.journal.language=language;
-  state.journal.dayLesson=old;
-  return false;
+  return commitEvidence(()=>{
+   if(linked(r)&&participated(r)&&!completedStep(r.dayStep.key))mark(r.dayStep.key,'done',r.id);
+   observe(r);
+  });
  }
  function observe(r){
-  if(!linked(r)||r.edited||!participated(r))return;
-  const pack=plan().pack;
-  const guided=['learn','grammar','review','listen'].includes(r.dayStep.key);
+  const j=state.journal;
+  if(!r?.id||r.mode==='shadow'||isFeedback(r)||typed28(r)||r.time<(j.since||0))return;
+  const ids=new Set([r.id]);
+  if(r.edited||r.flagged||r.incomplete||!Number.isFinite(r.time)||r.dayStep&&!participated(r)){
+   DayLanguage.updateEvidence(j,ids,null);return;
+  }
+  const key=r.dayStep?.key||'';
+  const guided=['learn','grammar','review','listen'].includes(key);
   const checks=r.dayChecks||[];
-  const wordUse=[...(r.ai?.wordUse||[]),...checks];
-  const row={...r,topic:r.mode==='live'?r.dayStep.key+' '+(r.dayTheme||''):r.prompt,usedHint:r.usedHint||guided,ai:{...r.ai,usable:!!(r.ai?.usable||checks.length),wordUse}};
-  state.journal.language=DayLanguage.observe(state.journal.language,row,pack);
+  const row={...r,topic:r.mode==='live'&&key?key+' '+(r.dayTheme||''):r.prompt,
+   usedHint:r.usedHint||guided,ai:{...r.ai,usable:!!(r.ai?.usable||checks.length),
+    corrections:activeCorrections(r),wordUse:[...(r.ai?.wordUse||[]),...checks]}};
+  const date=r.dayStep?.date||C.dateKey(r.time);
+  const targets=linked(r)?clean(j.dayLesson).ids:
+   j.ledger?.lessons?.find(l=>l.date===DayLanguage.lessonDate(date))?.objectiveIds||[];
+  const event=DayLanguage.sessionEvidence(row,date,key,targets);
+  DayLanguage.updateEvidence(j,ids,key||event.uses.length||event.tags.length?event:null);
  }
  function after(r){
   if(!r||r.flagged)return '';
+  if(linked(r)&&completedStep(r.dayStep.key)&&!state.journal.dayLesson?.steps?.some(s=>s.sessionId===r.id))
+   return isDraft()?box(btn('daySaveLive','Save practice','btn','tick')):box(btn('dayHome','Back to lesson','btn alt','arrow'));
   if(linked(r)&&isDraft())return box(btn('daySaveLive',participated(r)?'Save and continue lesson':'Save attempt','btn','arrow'));
   if(!state.journal.dayLesson?.steps?.some(s=>s.sessionId===r.id)||state.journal.dayLesson.date!==today())
    return linked(r)?box('<p>'+(r.mode==='live'?'Give three replies of at least two words each, 12 words in total.':'Record at least '+(r.mode==='shadow'?'three':'eight')+' seconds of speech.')+' Your attempt is saved.</p>'+btn('dayStart','Try again','btn alt','refresh',r.dayStep.key)):'';
   return DayView.next(plan());
  }
  let drill=null;
- function start(key,offline=false){
-  const p=plan(),s=p.steps.find(x=>x.status==='pending'&&(!key||key===x.key));
+ function start(key,offline=false,revisit=false){
+  const p=plan(),s=p.steps.find(x=>x.status===(revisit?'done':'pending')&&(!key||key===x.key));
   if(!s)return go('home');
+  if(!revisit&&s.key==='learn'&&drill?.key==='learn'&&!drill.revisit&&drill.date===p.date&&
+   drill.cards.map(c=>c.languageId).join()===p.pack.map(x=>x.id).join())return show();
   const day=clean(state.journal.dayLesson);
-  if(!day.ids.length){
-   const prior=state.journal.dayLesson;
-   day.ids=p.pack.map(x=>x.id);state.journal.dayLesson=day;
-   if(!persist()){state.journal.dayLesson=prior;return}
+  const refresh=p.singleFocus&&day.ids.join()!==p.pack.map(x=>x.id).join();
+  if(refresh||!day.ids.length||!state.journal.ledger?.lessons?.some(l=>l.date===DayLanguage.lessonDate(today()))){
+   if(!commitEvidence(()=>{
+    if(refresh||!day.ids.length)day.ids=p.pack.map(x=>x.id);
+    state.journal.dayLesson=day;
+    syncLedger(day);
+   }))return;
   }
   if(!['review','learn','grammar'].includes(s.key))return DayActions.start(s,p);
   if(s.key==='grammar'&&p.focus==='pronunciation'){
@@ -119,16 +178,17 @@ const DayFlow=(()=>{
   const grammar=p.pack.find(x=>x.kind.toLowerCase()==='grammar');
   const pick=sessionChapters(fixes)[0];
   const patternUnits={'I can':26,'used to':18,'going to':20,'If I were':39,'have been':9,'might have':29,'would have':40,'had we known':40,'were it not for':39};
-  const unitId=pick?.id||(!fixes.length&&grammar?patternUnits[grammar.term]||topicUnit(grammar.term,grammar.example):0);
-  if(!offline&&googleReady){
+  const unitId=p.singleFocus?0:pick?.id||(!fixes.length&&grammar?patternUnits[grammar.term]||topicUnit(grammar.term,grammar.example):0);
+  // Show private targets individually on device when sharing is off.
+  if(!offline&&googleReady&&!p.singleFocus){
    DayActions.start(s,{...p,fixes});
    liveTask.dayFixes=fixes;
    liveTask.dayUnit=unitId;
    render(false);return;
   }
   const cards=[];
-  for(const x of p.pack.filter(x=>s.key==='learn'?!x.due:s.key==='review'&&x.due)){
-   cards.push({cue:x.due?x.meaning:x.term,answer:x.due?x.term:x.meaning,why:x.example,languageId:x.id,due:x.due});
+  for(const x of p.pack.filter(x=>p.singleFocus||(s.key==='learn'?!x.due:s.key==='review'&&x.due))){
+   cards.push({cue:x.due?x.meaning:x.term,answer:x.due?x.term:x.meaning,why:x.example,languageId:x.id,kind:x.kind,due:x.due});
   }
   if(s.key==='review'){
    for(const f of fixes)cards.push({cue:f.said,answer:f.better,why:f.why});
@@ -163,24 +223,26 @@ const DayFlow=(()=>{
      ['Yesterday we ___ to the park. (go)','Yesterday we went to the park.','Use the simple past for a finished event.']];
    for(const [cue,answer,why] of samples)cards.push({cue,answer,why});
   }
-  drill={date:p.date,key:s.key,title:s.title,cards,index:0,revealed:false};
+  drill={date:p.date,key:s.key,title:s.title,revisit,cards,index:0,revealed:false,offerLive:p.singleFocus&&googleReady&&!offline};
   show();
  }
  function show(){
   const d=drill,c=d.cards[d.index],last=d.index===d.cards.length-1;
-  const task=c.languageId?c.due?'Recall the expression.':'Say it aloud. What does it mean?':c.phrase?'Recall the expression.':d.key==='review'?'Respond or correct this aloud.':'Say the complete sentence aloud.';
-  const body=eyebrow((d.index+1)+' of '+d.cards.length)+'<p>'+task+'</p><h3>'+esc(c.cue)+'</h3>'+
+  const task=c.languageId?c.due?'Recall it without looking.':'Say it aloud. What does it mean?':c.phrase?'Recall the expression.':d.key==='review'?'Respond or correct this aloud.':'Say the complete sentence aloud.';
+  const body=eyebrow((c.kind?c.kind+' · ':'')+(d.index+1)+' of '+d.cards.length)+'<p>'+task+'</p><h3>'+esc(c.cue)+'</h3>'+
    (d.revealed?'<p class="quote">'+esc(c.answer)+'</p>'+(c.why?'<p>'+esc(c.why)+'</p>':''):'')+
+   (d.offerLive&&!d.index&&!d.revealed?btn('dayLivePreview','Preview Live practice','link','mic'):'')+
    (c.unit?btn('dayUnit','Murphy · Unit '+c.unit,'link','book',c.unit):'');
   const apply=d.revealed;
   sheet(d.title,body+(apply?'<p>'+(c.due?'Use it in a different situation. Imagine you are explaining a change of plans.':'Now use it in a new sentence of your own.')+'</p>':''),
+   apply&&d.revisit?btn('dayApply',last?'Back to lesson':'Next','btn','arrow'):
    apply?c.languageId?btn('dayApply',c.due?'I recalled it':'I understand','btn','tick','good')+btn('dayApply','Review again','btn alt','','again'):c.wordKey?btn('dayApply','I recalled it','btn','tick','good')+btn('dayApply','Review tomorrow','btn alt','','again'):
     btn('dayApply',last?'Finish step':'Next','btn','arrow'):btn('dayReveal','Check answer','btn','tick'));
  }
  function preview(t){
   const key=t.dayStep.key,listen=key==='listen',solo=key==='live';
   const pron=listen&&plan().focus==='pronunciation';
-  const offline=listen?btn('dayStory',pron?'Listen and repeat aloud':'Listen to a saved story','btn alt','sound')+btn('dayVideo',videoAvailable21?'Resume video':'Choose video','link','play'):
+  const offline=listen?btn('dayStory',pron?'Listen and repeat aloud':'Listen to a saved story','btn alt','sound'):
    solo?btn('solo','Record solo offline','btn alt','mic'):btn('dayOffline','Practise offline','btn alt','book');
   const book=key==='grammar'&&t.dayUnit?btn('dayBook','Murphy · Unit '+t.dayUnit,'link','book'):'';
   const intro=pron?'Listen to the story, then echo it aloud for pronunciation practice.':
@@ -207,16 +269,54 @@ const DayFlow=(()=>{
     if(savePreferences(changes)){hide();render(false)}else state.journal.dayLesson=prior;
     break;
    }
+   case 'dayWeek':{
+    const j=state.journal;
+    const week=DayPlan.weeklyPlan({...profile(),language:j.language,ledger:j.ledger,todayIds:clean(j.dayLesson).ids},config());
+    const rows=week.days.map(day=>{
+     const [y,m,d]=day.date.split('-').map(Number);
+     const label=new Date(y,m-1,d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+     return '<li><small>'+esc(label)+'</small><b>'+esc(day.theme)+'</b></li>';
+    });
+    sheet('Next 7 days','<p>Focus areas may change as you practise.</p><ol class="dayLanguageList">'+rows.join('')+'</ol>',btn('dismiss','Done','btn'));
+    break;
+   }
    case 'dayStart':start(v);break;
-   case 'dayOffline':if(page==='live'&&liveTask.dayStep){const key=liveTask.dayStep.key;go('home');start(key,true)}break;
+   case 'dayWord':{
+    const p=plan(),targetIdx=p.pack.findIndex(x=>x.id===v);
+    if(targetIdx<0)break;
+    const key=p.steps.some(s=>s.key==='learn')?'learn':p.steps[0]?.key;
+    if(!key)break;
+    start(key,true,completedStep(key));
+    if(drill&&Array.isArray(drill.cards)){
+     const idx=drill.cards.findIndex(c=>c.languageId===v);
+     if(idx>=0){drill.index=idx;drill.revealed=false;show();}
+    }
+    break;
+   }
+   case 'dayHome':go('home');break;
+   case 'dayRevisit':if(keys.includes(v))start(v,true,true);break;
+   case 'dayLivePreview':{
+    if(!drill?.offerLive||drill.date!==today()||!googleReady)break;
+    const p=plan(),step=p.steps.find(s=>s.key===drill.key&&s.status==='pending');
+    if(!step)break;
+    drill=null;hide();DayActions.start(step,p);break;
+   }
+   case 'dayOffline':if(page==='live'&&liveTask.dayStep){const key=liveTask.dayStep.key;go('home');start(key,true,completedStep(key))}break;
    case 'dayBook':if(page==='live'&&liveTask.dayUnit)showBook(liveTask.dayUnit,1);break;
    case 'dayDifficulty':if(['easy','right','hard'].includes(v)){
-    const old=state.journal.dayDifficulty;state.journal.dayDifficulty=v;
-    if(!persist())state.journal.dayDifficulty=old;
+    const old=state.journal.dayDifficulty,old31=state.journal.learning31;
+    state.journal.dayDifficulty=v;
+    if(state.journal.learning31){
+     const mapped={easy:'stretch',right:'auto',hard:'gentle'}[v];
+     state.journal.learning31={...state.journal.learning31,mode:mapped};
+    }
+    if(!persist()){state.journal.dayDifficulty=old;state.journal.learning31=old31;}
     render(false);$('dayDifficulty')?.querySelector?.('[aria-pressed=true]')?.focus();
    }break;
    case 'daySaveLive':
-    if(linked(item)&&isDraft()&&saveConversation(true)){
+    if(linked(item)&&isDraft()&&completedStep(item.dayStep.key)){
+     if(saveConversation(true))go('home');
+    }else if(linked(item)&&isDraft()&&saveConversation(true)){
      if(participated(item))start();else render(false);
     }
     break;
@@ -228,20 +328,30 @@ const DayFlow=(()=>{
    case 'dayApply':
     if(!drill||drill.date!==today()){hide();go('home');break}
     const card=drill.cards[drill.index];
+    const lastCard=drill.index===drill.cards.length-1;
+    if(drill.revisit){
+     if(!drill.revealed)break;
+     if(lastCard){drill=null;hide();go('home')}
+     else{drill.index++;drill.revealed=false;show()}
+     break;
+    }
     if(card.languageId){
-     const j=state.journal,previous=j.language,prior=j.dayLesson;
-     const day=clean(j.dayLesson);
+     const j=state.journal,day=clean(j.dayLesson);
      if(!day.ids.length)day.ids=plan().pack.map(x=>x.id);
-     j.dayLesson=day;
-     j.language=DayLanguage.record(previous,card.languageId,v==='again'?'again':card.due?'recalled':'understood');
-     if(!persist()){j.language=previous;j.dayLesson=prior;break}
+     const ev=v==='again'?'again':card.due?'recalled':'understood';
+     if(!commitEvidence(()=>{
+      j.dayLesson=day;
+      if(lastCard)mark(drill.key,'done');else syncLedger(day);
+      DayLanguage.updateEvidence(j,new Set(),{id:'',at:Date.now(),date:day.date,step:'',
+       uses:[[card.languageId,ev]],tags:[],context:''});
+     }))break;
     }
     if(card.wordKey&&['again','good'].includes(v)){
      const i=profile().deck.findIndex(w=>w.key===card.wordKey);
      if(i>=0&&gradePhrase(i,v)===false)break;
     }
     if(drill.index+1<drill.cards.length){drill.index++;drill.revealed=false;show();break}
-    if(change(drill.key,'done')){
+    if(card.languageId||change(drill.key,'done')){
      drill=null;hide();go('home');
      const next=plan().steps.find(s=>s.status==='pending');
      if(next)start(next.key);
@@ -251,5 +361,5 @@ const DayFlow=(()=>{
   }
   return true;
  }
- return {participated,clean,plan,config,bind,linked,observe,preview,save,after,action,resumeDrill(){if(drill&&drill.date===today())show()}};
+ return {commitEvidence,removeSessions,participated,clean,plan,config,bind,linked,observe,preview,save,after,action,resumeDrill(){if(drill&&drill.date===today())show()}};
 })();

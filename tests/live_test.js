@@ -1128,12 +1128,12 @@ vm.runInContext('('+function(){
  caption('The cashier looked it up.');assert.equal(assess('6','The cashier looked it up.',true,'independent'),true);
  act('finishCall');fire(650);assert.equal(saved.length,1);
  startMistakeLive28({practiceType:'word',recall:true,tag:'Recall in context',better:'at short notice',practice:'An appointment moved to this afternoon.',why:'With little warning'});
- assert.match($('app').innerHTML,/<details><summary>Preview reference sent to Google<\/summary><p><b>at short notice/);
+ assert.match($('app').innerHTML,/<details\b[^>]*><summary>Preview reference sent to Google<\/summary><p><b>at short notice/);
  assert.match($('app').innerHTML,/An appointment moved to this afternoon/);
  assert.match(mistakeInstructions28({...liveTask,level:'B1'}),/without saying the expression first/);
  const batch=[mistake,...['focused','on time'].map(better=>({practiceType:'word',tag:'Recall in context',better,recall:true}))].map(cleanMistake28);
  startRound36(batch);
- assert.match($('app').innerHTML,/Grammar .1.*Vocabulary .1.*Phrases .1/);
+ assert.match($('app').innerHTML,/Grammar · 1.*Vocabulary · 1.*Phrases · 1/);
  act('mistakeOutcome28');socket=start();
  assert.doesNotMatch(socket.sent[0].setup.systemInstruction.parts[0].text,/on time/);
  for(const [i,text] of ['I bought a coat.','I focused on work.','We arrived on time.'].entries()){
@@ -1152,9 +1152,9 @@ vm.runInContext('('+function(){
  console.log('PASS: optional manual turns, contextual recall, editable private continuation, distinct grounded attempts and per-session outcome consent');
 }.toString()+')()',ctx);
 vm.runInContext('('+function(){
- state=defaults();state.setup=true;state.prefs.minutes=60;googleReady=true;
+ state=defaults();state.setup=true;state.prefs.minutes=60;state.prefs.dayFocus='pronunciation';googleReady=true;
  const ev=(type,data)=>nativeEvent('live',{id:call.id,type,data});
- for(const key of ['review','learn','live','grammar','listen']){
+ for(const key of ['review','learn','live','listen']){
   go('home');act('dayStart',key);
   assert.equal(liveTask.dayStep.key,key);
   assert.equal(liveTask.dailyShared,false);

@@ -303,6 +303,27 @@ function snap(){
  }
  if(view==='levels'){act('chooseLevel','')}
  if(view==='practice')go('practice');
+ if(view==='roundPreview36'){
+   saveLevel('B1');googleReady=true;
+   const grammar=(tag,said,better,why,practice)=>({tag,said,better,why,practice});
+   const batch=[
+    grammar('Present simple','Usually, I didn’t drink coffee at a café.','Usually, I don’t drink coffee at a café.','Use the present simple (“don’t”, “buy”, “mix”, “know”) for regular habits, general facts, and current likes or dislikes. Use past simple (“didn’t”, “bought”) only for finished actions at a specific time in the past.','What is one drink or food you don’t usually have at cafés, and how do you make it at home?'),
+    grammar('Past simple','Yesterday I go to the market.','Yesterday I went to the market.','Use the past form for a finished action at a specific past time.','Tell me about a trip you took last month.'),
+    grammar('For or since','I waited since an hour.','I waited for an hour.','Use “for” with a length of time and “since” with a starting point.','How long have you lived in your town?'),
+    grammar('Verb preposition','I reached to the office.','I reached the office.','“Reach” takes a direct object here, with no preposition.','Tell me how you get to work.'),
+    grammar('Articles','I am going to a school.','I am going to school.','Use no article for school as a student.','Where did you study as a child?'),
+    grammar('Comparatives','This bag is more heavier.','This bag is heavier.','Do not use “more” with -er comparatives.','Compare two bags you own.'),
+    {tag:'Delay',said:'I did not tell them',better:'notify',why:'Use “notify” when you formally tell someone about a change.',practice:'Tell a colleague why you are late.',practiceType:'word'},
+    {tag:'Travel',said:'We miss connection',better:'miss a connection',why:'“Miss a connection” means arriving too late for the next bus or train.',practice:'Describe a journey that went wrong.',practiceType:'word'},
+    {tag:'Reason',said:'So I was late',better:'as a result',why:'“As a result” introduces a consequence.',practice:'Explain why a plan changed.',practiceType:'word'},
+    {tag:'Time',said:'We make up lost time soon',better:'catch up',why:'“Catch up” means recovering time after a delay.',practice:'Talk about catching up after a holiday.',practiceType:'word'},
+    {tag:'Work',said:'We discuss about the plan.',better:'talk it over',why:'“Talk it over” means discuss something together.',practice:'Talk a plan over with a friend.',practiceType:'word'},
+    {tag:'Plans',said:'Let me know if you are running late',better:'run late',why:'“Run late” means arriving later than planned.',practice:'Tell me what you do when you run late.',practiceType:'word'}
+   ];
+   startRound36(batch);
+   document.querySelector('.roundPreview36')?.setAttribute('open','');
+   document.documentElement.setAttribute('data-theme','light');
+ }
  if(['live','call','liveSmall','callSmall'].includes(view)){
    googleReady=true;act('live');liveScene=0;render();
    if(view.startsWith('call')){
@@ -334,7 +355,7 @@ function snap(){
     }
    }
  }
- if(['setup','record','small','progress','report','returning','settings','tutor','recall','sharing','plain'].includes(view)){
+ if(['setup','record','small','progress','progressOverview','progressHistory','report','returning','settings','tutor','recall','sharing','plain'].includes(view)){
    saveLevel('B1');begin('topic');lesson.prompt='Which small habit has made your life easier?';
    lesson.heading='Daily life';render();
    if(view!=='setup'&&view!=='small'){
@@ -342,8 +363,17 @@ function snap(){
      if(view==='record'){act('start','');nativeEvent('started',{seconds:0});clearInterval(timer);for(let i=0;i<36;i++)meter()}
      else{
        state.saveAudio=true;state.googleText='gemini-text';recordFixture();googleReady=true;askGoogleAudio();requestGoogleAudio();nativeEvent('result',demoResult);
-       if(view==='returning')go('home');
-       if(view==='progress')go('progress');
+        if(view==='returning')go('home');
+        if(view==='progress'||view==='progressOverview'||view==='progressHistory'){
+          if(view!=='progress'){
+            const seed=(ch,days,title20,mode)=>({...item,id:ch.repeat(32),time:Date.now()-days*86400000,title20,mode,prompt:title20,...(mode==='shadow'?{text:title20}:{})});
+            state.log.push(seed('b',1,'A trip to the coast','topic'),seed('c',3,'My daily routine','topic'),seed('d',6,'A memorable meal','topic'),seed('e',9,'A job interview','shadow'));
+            state.log.sort((a,b)=>b.time-a.time);
+          }
+          go('progress');
+          if(view==='progressHistory'){act('progressSeg','history');document.querySelectorAll('.histGroup').forEach(d=>d.open=true);}
+          if(view!=='progress')document.documentElement.setAttribute('data-theme','light');
+        }
        if(view==='settings')go('settings');
        if(view==='tutor'||view==='recall'){go('home');act('tutor');if(view==='recall')act('recall',0)}
        if(view==='sharing'){googleReady=true;go('home');act('live');act('shareCall')}

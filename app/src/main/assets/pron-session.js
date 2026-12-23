@@ -13,7 +13,13 @@
     { id: 'th', sound: 'θ', label: 'TH in thin', cue: 'Let the tip of your tongue touch the edge of your top teeth and breathe out gently.', words: ['thin', 'three', 'Thursday'], line: 'Three friends meet on Thursday.' },
     { id: 'short-i', sound: 'ɪ', label: 'Short I in sit', cue: 'Keep your tongue high and relaxed, with your lips slightly open.', words: ['six', 'little', 'fish'], line: 'Six little fish swam past the rocks.' },
     { id: 'long-ee', sound: 'i', label: 'EE in see', cue: 'Raise the front of your tongue and hold the vowel steadily.', words: ['green', 'leaves', 'breeze'], line: 'Green leaves moved in the breeze.' },
-    { id: 'v', sound: 'v', label: 'V in van', cue: 'Touch your lower lip to your top teeth and let your voice vibrate.', words: ['van', 'five', 'visitors'], line: 'Five visitors waited beside the van.' }
+    { id: 'v', sound: 'v', label: 'V in van', cue: 'Touch your lower lip to your top teeth and let your voice vibrate.', words: ['van', 'five', 'visitors'], line: 'Five visitors waited beside the van.' },
+    { id: 'voiced-th', sound: 'ð', label: 'TH in there', cue: 'Rest the tongue tip lightly between your teeth and add voice.', words: ['there', 'this', 'brother'], line: 'My brother lives over there.' },
+    { id: 'r', sound: 'ɹ', label: 'R in right', cue: 'Draw the tongue slightly back without touching the roof of your mouth.', words: ['right', 'around', 'story'], line: 'Read the right story around noon.' },
+    { id: 'l', sound: 'l', label: 'L in light', cue: 'Touch the tongue tip to the ridge behind your upper teeth and let air pass the sides.', words: ['light', 'clearly', 'table'], line: 'Leave the light clearly on the table.' },
+    { id: 'w', sound: 'w', label: 'W in water', cue: 'Round your lips tightly, then open smoothly into the vowel.', words: ['water', 'window', 'Wednesday'], line: 'We waited by the window on Wednesday.' },
+    { id: 'sh', sound: 'ʃ', label: 'SH in sugar', cue: 'Round your lips slightly and let steady air brush past the raised tongue.', words: ['sugar', 'should', 'finish'], line: 'She should finish the fresh dish.' },
+    { id: 'ae', sound: 'æ', label: 'A in back', cue: 'Open your jaw wide and keep the front of your tongue low and forward.', words: ['back', 'practice', 'matter'], line: 'Pack the black bag before practice.' }
   ];
 
   const screens = ['hub', 'assessment', 'strengths', 'focus', 'practice', 'free'];

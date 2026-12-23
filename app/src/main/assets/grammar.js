@@ -434,6 +434,42 @@ function unitCountLabel(row){
  if(!row)return '';
  return 'Recommended '+row.count+(row.count===1?' time':' times')+' \u00b7 Last '+new Date(row.last).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 }
+// Study ratings are separate from the book's completion checkboxes.
+const murphyReviewIntervals=[1,3,7,14,30,60,90];
+function murphyRevisionUnits(sessions,now){
+ const totals=unitHistory(false);
+ const owner=state.grammar;
+ let changed=false;
+ for(const r of sessions){
+  const pick=grammarPick({...r,ai:{...r.ai,corrections:activeCorrections(r)}});
+  for(const unitId of [pick.id,pick.second?.id].filter(Boolean)){
+   const row=totals.get(unitId)||{id:unitId,count:0,last:0};
+   if(!state.grammar.recommendations?.[r.id]?.includes(unitId))row.count++;
+   row.last=Math.max(row.last,r.time);
+   totals.set(unitId,row);
+  }
+  if(rememberUnits(r,pick))changed=true;
+ }
+ if(changed){
+  Promise.resolve().then(()=>{if(owner===state.grammar)persist()});
+ }
+ const day=C.dayNo(now);
+ return [...totals.values()].filter(row=>{
+  if(row.last>now)return false;
+  const review=state.grammar.reviews?.[row.id];
+  return !review||row.last>review.at||C.dayNo(review.at)+murphyReviewIntervals[review.stage]<=day;
+ }).sort((a,b)=>b.count-a.count||b.last-a.last||a.id-b.id).slice(0,3);
+}
+
+function rateMurphyReview(id,remembered,now=Date.now()){
+ const old=state.grammar.reviews,review=old?.[id];
+ const stage=remembered?Math.min((review?.stage??-1)+1,murphyReviewIntervals.length-1):0;
+ state.grammar.reviews={...old,[id]:{at:now,stage}};
+ if(persist())return true;
+ state.grammar.reviews=old;
+ return false;
+}
+
 function recommendedUnits(totals){
  const rows=[...totals.values()].sort((a,b)=>b.count-a.count||b.last-a.last||a.id-b.id);
  return rows.length?more22('recommendedUnits','Recommended chapters ('+rows.length+')',
@@ -490,7 +526,14 @@ function bookState(value){
  for(const [id,ids] of Object.entries(value?.recommendations||{})){
   if(/^[a-f0-9]{32}$/.test(id)&&Array.isArray(ids))recommendations[id]=[...new Set(ids.filter(valid))];
  }
- return {recommendations,last:valid(value?.last)?value.last:0,done,dismissed:Array.isArray(value?.dismissed)?value.dismissed.filter(v=>typeof v==='string'&&/^\d{1,3}-\d{1,10}$/.test(v)):[]};
+ const reviews={};
+ for(const [id,review] of Object.entries(value?.reviews||{})){
+  if(valid(Number(id))&&Number.isFinite(review?.at)&&review.at>0&&review.at<=Date.now()+86400000&&
+    Number.isInteger(review.stage)&&review.stage>=0&&review.stage<murphyReviewIntervals.length){
+   reviews[Number(id)]={at:review.at,stage:review.stage};
+  }
+ }
+ return {recommendations,reviews,last:valid(value?.last)?value.last:0,done,dismissed:Array.isArray(value?.dismissed)?value.dismissed.filter(v=>typeof v==='string'&&/^\d{1,3}-\d{1,10}$/.test(v)):[]};
 }
 const bookRow=()=>line('Murphy grammar',state.grammar.done.length+' of '+murphyCount()+' units complete','book','book');
 const bookLink=()=>list(bookRow());
@@ -505,13 +548,14 @@ const studyBands={
 };
 const bandOfUnit=new Map(Object.entries(studyBands).flatMap(([band,ids])=>ids.map(id=>[id,band])));
 let reading=null;
-function showBook(n=0,part=0){
+function showBook(n=0,part=0,review=false){
  if(!reading){
   clearSound();
   reading={scroll:window.scrollY||0,n:0,query:'',band:'',answers:{},fromList:false};
   document.body.classList.add('reading');
  }
  const b=reading,book=$('reader'),units=murphyUnits();
+ if(review)b.revisionUnit=n;
  b.n=n;b.part=part;if(!n)b.fromList=true;
  if(!units.length){
   book.innerHTML=header(n?'Unit '+n:'Murphy grammar',pil('Offline'),n?'bookBack':'bookClose')+
@@ -565,6 +609,8 @@ function showBook(n=0,part=0){
    (part===1?'<small>Answers stay here until you close the book. Mark the unit complete to save your progress.</small>':'')+
    brief+(brief?'<details><summary>Full lesson and examples</summary>':'')+
    '<div class="unitBody">'+unit.parts[part]+'</div>'+(brief?'</details>':'')+
+   (b.revisionUnit===n?'<div class="group murphyReview"><b>How well did you remember?</b><div class="tools">'+
+    btn('murphyReviewRate','Review again','btn alt','','again')+btn('murphyReviewRate','Remembered','btn','tick','good')+'</div></div>':'')+
    (part<3?btn('unitPart','Next · '+partLabels[part+1],'btn','arrow',part+1):'')+
    btn('unitDone',state.grammar.done.includes(n)?'Completed · Undo':'Mark unit complete','btn alt','tick')+
    '<div class="row">'+(prev?btn('unit','← Unit '+prev,'link','',prev):'<span></span>')+(next?btn('unit','Unit '+next+' →','link','',next):'')+'</div>';
@@ -848,6 +894,17 @@ function bookAction(action,v){
    for(const button of $('bookBands').querySelectorAll?.('button')||[])button.setAttribute('aria-pressed',String(button.dataset.v===v));
    filterBook();break}
   case 'unit':case 'unitExercises':if(reading)reading.loop=null;showBook(+v,action==='unit'?0:1);break;
+  case 'murphyReview':{
+   const id=Number(v);
+   if(Number.isInteger(id)&&id>=1&&id<=murphyCount())showBook(id,1,true);
+   break;
+  }
+  case 'murphyReviewRate':
+   if(n&&reading.revisionUnit===n&&['again','good'].includes(v)&&rateMurphyReview(n,v==='good')){
+    closeBook(false);
+    toast('Chapter review saved.');
+   }
+   break;
   case 'unitLive':{
    if(!reading||n!==+v||!murphyUnits()[n-1])break;
    const topic=unitTerms[n-1];

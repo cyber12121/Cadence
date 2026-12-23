@@ -780,6 +780,21 @@ input:not([type=checkbox]),textarea,select{border-color:var(--gray)}
 .taskGrid28 .choice[aria-pressed=true]{color:var(--on-primary);background:var(--primary);border-color:var(--primary)}
 .voiceHero28 h1{font-size:var(--t24);margin-block:var(--s8);line-height:1.25}
 .voiceHero28>svg{float:right;color:var(--lime)}
+/* Consent previews live on light cards below the dark hero; never white-on-white inside .coach/.hero */
+.coach details,.hero details{background:transparent;border-color:var(--hero-border);color:var(--on-dark);box-shadow:none}
+.roundCounts36{display:flex;flex-wrap:wrap;gap:var(--s8);margin:var(--s8) 0 var(--s16)}
+.roundPreview36,.mistakePreview28{color:var(--ink)}
+.roundPreview36>summary,.mistakePreview28>summary{color:var(--ink);flex-wrap:wrap}
+.roundPreview36>summary small,.mistakePreview28>summary small{margin-top:var(--s4);flex-basis:100%}
+.roundTargets36{margin:0;padding:0;list-style:none}
+.roundTargets36>li{padding:var(--s16) 0;border-top:1px solid var(--muted)}
+.roundTargets36>li:first-child{border-top:0;padding-top:var(--s4)}
+.roundTargetHead36{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s12)}
+.roundTargetHead36 b{overflow-wrap:anywhere}
+.roundField36{margin-top:var(--s12)}
+.roundField36 small{font-size:var(--t12);font-weight:var(--w700);letter-spacing:.035em;text-transform:uppercase;color:var(--teal)}
+.roundField36 p{margin:var(--s4) 0 0;color:var(--ink)}
+.roundField36 p.said{color:var(--danger)}
 #practiceBody .catCard{background:var(--white);border:1px solid var(--border);box-shadow:var(--shadow-card);min-height:116px;min-width:0;text-align:start;overflow-wrap:anywhere}
 #practiceBody .catCard .bubble{color:var(--teal);background:var(--pale)}
 #practiceBody .catCard b{font-weight:var(--w500);line-height:1.25}

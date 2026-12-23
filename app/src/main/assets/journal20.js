@@ -137,10 +137,8 @@ function change20(r,fields,revise=false){
  const prior={...r};
  Object.assign(r,fields);
  if(revise)r.rev20=(r.rev20||0)+1;
- const language=state.journal.language;
- if(fields.ai&&r.dayStep&&!isDraft())DayFlow.observe(r);
- if(isDraft()||persist())return true;
- state.journal.language=language;
+ const affectsEvidence=['ai','flagged','edited','incomplete','caption','turns','dayChecks'].some(k=>Object.hasOwn(fields,k));
+ if(isDraft()||(affectsEvidence?DayFlow.commitEvidence(()=>DayFlow.observe(r)):persist()))return true;
  for(const k of Object.keys(fields))if(!(k in prior))delete r[k];
  Object.assign(r,prior);
  if(!('rev20' in prior))delete r.rev20;
@@ -370,12 +368,6 @@ function showDayReport20(d){
     (i?'<p>'+esc(r.strength)+'</p>'+btn('drill20','Practise this focus','link','mic',i):'')+
     corrections+'<p>'+esc(r.strategy)+'</p>'+r.plan.map(s=>'<p>'+esc(s)+'</p>').join('')+'<small>'+esc(r.by)+'</small>');
  }).join('')+btn('clearDay20','Remove report','link negative')+'</div>';
-}
-function nextDay20(){
- const today=C.dayNo(Date.now());
- const d=currentDays20().filter(d=>d.day<=today&&d.day>=today-1).sort((a,b)=>b.day-a.day)[0];
- if(!d)return '';
- return group(line('From your speaking journal',d.parts[0].focus,'target','dayPlan20',d.day));
 }
 function action20(a,v){
  if(extra20(a,v))return true;

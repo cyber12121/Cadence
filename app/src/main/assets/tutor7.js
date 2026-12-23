@@ -151,12 +151,6 @@ const soundLessons=[
  ['Sentence rhythm','Can you send it today?','Can you send it today or should I wait until Friday?','Tap the important words send, today, wait and Friday. Keep the smaller words light.'],
  ['Polite intonation','Would that work for you?','We could try Thursday. Would that work for you?','Compare a tentative suggestion with a firm decision. Notice how the pitch changes the impression.']
 ];
-function practiceStudio(){
- const sounds=soundLessons.map(([label,pair],i)=>line(label,pair,'sound','soundLesson7',i)).join('');
- const advanced=Object.entries(advancedRoles).map(([id,[title,detail]])=>line(title,detail,'chat','roleLab',id)).join('');
- return fold('sounds7','Pronunciation studio','Twelve listening and recording drills',list(sounds),'sound')+
-  fold('advanced7','Advanced English · C1–C2','Nuance, synthesis, irony and more','<small>Gemini Live · Choose your level before starting.</small>'+list(advanced),'target');
-}
 function startSoundLesson(i){
  const [heading,pair,text,prompt]=soundLessons[i];
  begin('shadow',{seconds:120,override:{heading,prompt:prompt+' Listen, repeat, then make a sentence of your own.',text:pair===text?text:pair+'. '+text,soundKey:heading,hint:[]}});

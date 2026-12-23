@@ -375,5 +375,31 @@ test('boot() recovers safely from corrupt data, loadPage errors, and failed boot
  }
 });
 
+test('commitState() rolls back mutations and surfaces auth_failed storage errors',()=>{
+ const ctx=makeCtx();
+ attachIndexedStore(ctx);
+ vm.runInContext(`(()=>{
+  state.level='B1';state.goal='Everyday';state.coaching='natural';state.saveAudio=false;
+  const origModel=state.liveModel;
+  __store.failCommit=true;
+  D.lastStorageError=()=>'auth_failed';
+  act('goal','Work');
+  assert.equal(state.goal,'Everyday','goal must roll back on failed commit');
+  assert.ok($('toast').textContent.includes('Unable to unlock saved data'),'auth_failed must show unlock guidance');
+  D.lastStorageError=()=>'commit_failed';
+  act('coachMode','strict');
+  assert.equal(state.coaching,'natural','coaching mode must roll back on failed commit');
+  assert.ok($('toast').textContent.includes('Check device storage'),'generic commit failure must keep storage toast');
+  act('audio');
+  assert.equal(state.saveAudio,false,'saveAudio toggle must roll back on failed commit');
+  assert.equal(saveLevel('C1'),false,'saveLevel must return false on failed commit');
+  assert.equal(state.level,'B1','level must roll back on failed commit');
+  assert.equal(state.liveModel,origModel,'liveModel must remain unchanged');
+  __store.failCommit=false;
+  assert.equal(saveLevel('B2'),true,'saveLevel succeeds once storage recovers');
+  assert.equal(state.level,'B2','level updates on successful commit');
+ })()`,ctx);
+});
+
 if(failures)process.exit(1);
 console.log('ALL PHASE 1 TESTS PASSED');

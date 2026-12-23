@@ -223,7 +223,7 @@ function personalAction8(a,v){
  }else if(a==='flag8')flagSheet8(item);
  else if(a==='confirmFlag8'&&item){
   const old=item.flagged;item.flagged=!old;
-  if(!isDraft()&&!persist()){item.flagged=old;return true}
+  if(!isDraft()&&!DayFlow.commitEvidence(()=>DayFlow.observe(item))){item.flagged=old;return true}
   hide();render(false);
  }else return false;
  return true;

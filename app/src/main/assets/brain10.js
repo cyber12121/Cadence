@@ -29,7 +29,19 @@ const skills10={
  ['The door was ___ at six.','locked','lock'],['The forms were ___ online.','sent','send'],['All meals are ___ on site.','prepared','prepare'],['Our car was ___ yesterday.','stolen','stole'],['The book was ___ in 1990.','written','wrote'],['Cards are ___ here.','accepted','accept'],['The winner will be ___ soon.','chosen','chose'],['The goods were ___ by rail.','taken','took']]],
  gerund:['Verb patterns',56,'Discuss a hobby you enjoy and something you avoid doing.',/gerund|infinitive|verb pattern/,
  'The first verb determines whether an ing form or a to-infinitive comes next.',[
- ['We enjoy ___ together.','cooking','to cook'],['I hope ___ soon.','to return','returning'],['She avoids ___ at night.','driving','to drive'],['He decided ___ early.','to leave','leaving'],['I miss ___ by the sea.','living','to live'],['We agreed ___ outside.','to meet','meeting'],['They finished ___ the wall.','painting','to paint'],['He offered ___ us.','to help','helping']]]
+ ['We enjoy ___ together.','cooking','to cook'],['I hope ___ soon.','to return','returning'],['She avoids ___ at night.','driving','to drive'],['He decided ___ early.','to leave','leaving'],['I miss ___ by the sea.','living','to live'],['We agreed ___ outside.','to meet','meeting'],['They finished ___ the wall.','painting','to paint'],['He offered ___ us.','to help','helping']]],
+ modals:['Modal verbs',26,'Explain two rules at work or school and one piece of advice for newcomers.',/modal|obligation|must|should|have to|could have/,
+ 'Follow modal verbs like must, should, can and might with the base verb without to.',[
+ ['You must ___ your badge at the gate.','show','to show'],['She should ___ earlier tomorrow.','leave','leaving'],['We might ___ a different route.','take','to take'],['He can ___ three languages.','speak','speaks'],['They could ___ the train if they hurry.','catch','caught'],['You ought ___ him today.','to call','call'],['We don’t have ___ on Sunday.','to work','working'],['She must have ___ her phone at home.','left','leave']]],
+ prepositions:['Prepositions of time & place',121,'Describe when and where you usually meet friends or colleagues.',/preposition.*(time|place|location)|time preposition|place preposition/,
+ 'Use at for exact times and points, on for days and surfaces, and in for months, years and enclosed spaces.',[
+ ['The train leaves ___ 7:30.','at','on'],['We have a team meeting ___ Monday.','on','in'],['She was born ___ October.','in','on'],['He waited for us ___ the bus stop.','at','in'],['I left the keys ___ the kitchen table.','on','at'],['They moved to this city ___ 2021.','in','at'],['Are you free ___ the weekend?','at','in'],['The office is ___ the third floor.','on','in']]],
+ phrasal:['Phrasal verbs',137,'Describe a plan that changed unexpectedly and how you handled it.',/phrasal verb/,
+ 'Phrasal verbs pair a verb with a particle whose combined meaning often differs from the single verb.',[
+ ['We had to ___ the meeting until Friday.','put off','put out'],['Could you ___ the address online?','look up','look after'],['She ___ the job offer politely.','turned down','turned off'],['We have ___ milk again.','run out of','run into'],['Please ___ the form before noon.','fill in','fill up'],['He ___ a practical solution quickly.','came up with','came across'],['Don’t ___ — you are almost finished.','give up','give away'],['The flight will ___ in twenty minutes.','take off','take out']]],
+ relatives:['Relative clauses',92,'Describe a person and a place that made a lasting impression on you.',/relative clause|relative pronoun|who which whose/,
+ 'Use who for people, which for things, whose for possession and where for places.',[
+ ['The engineer ___ fixed the server left early.','who','which'],['This is the book ___ helped me most.','which','who'],['I met a colleague ___ sister lives in Pune.','whose','who'],['That is the café ___ we first met.','where','which'],['The report ___ you sent was very clear.','that','who'],['She thanked the doctor ___ treated her.','who','which'],['We visited the town ___ my father grew up.','where','what'],['He owns a bike ___ brakes need repair.','whose','which']]]
 };
 const has10=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
 const skillTags10={
@@ -40,7 +52,11 @@ const skillTags10={
  duration:'for and since',
  hypothetical:'conditionals',
  passive:'passive voice',
- gerund:'verb patterns'
+ gerund:'verb patterns',
+ modals:'modal verbs',
+ prepositions:'prepositions of time',
+ phrasal:'phrasal verbs',
+ relatives:'relative clauses'
 };
 function skill10(tag){
  if(typeof C!=='undefined'&&typeof C.skillKey==='function'){
@@ -173,7 +189,10 @@ function brain10(log=learningState().log,now=Date.now()){
   for(const s of snap.brain){
    if(!has10(skills10,s.key)||byKey.has(s.key))continue;
    const tag=C.skillTag(skillTags10[s.key]);
-   const rec={key:s.key,tag,c:{tag,said:s.said||'',better:s.better||''},r:{time:s.rTime||0,prompt:''},count:s.count||1,uses:new Set(),contexts:new Set(),examples:new Set(),stage:s.stage||0,fails:s.fails||0,last:s.last||0,lastFail:s.lastFail||0,due:s.due??b.today,seen:new Set(),solid:!!s.solid,failed:!!(s.lastFail&&s.lastFail>=(s.last||0)),next:method10(b.stats,''),fromSnapshot:true};
+   const snapUses=new Set();
+   for(let u=0;u<(s.usesCount||0);u++)snapUses.add('snap:'+u);
+   const snapSeen=new Set(Array.isArray(s.seen)?s.seen.filter(n=>Number.isInteger(n)&&n>=0&&n<8):[]);
+   const rec={key:s.key,tag,c:{tag,said:s.said||'',better:s.better||''},r:{time:s.rTime||0,prompt:''},count:s.count||1,uses:snapUses,contexts:new Set(),examples:new Set(),stage:s.stage||0,fails:s.fails||0,last:s.last||0,lastFail:s.lastFail||0,due:s.due??b.today,seen:snapSeen,solid:!!s.solid,failed:!!(s.lastFail&&s.lastFail>=(s.last||0)),next:method10(b.stats,''),fromSnapshot:true};
    byKey.set(s.key,rec);
   }
   const all=[...byKey.values()].sort((a,b2)=>a.due-b2.due||b2.count-a.count);
@@ -181,12 +200,6 @@ function brain10(log=learningState().log,now=Date.now()){
  }
  if(cacheable)setBrainCache10(log,now,out);
  return out;
-}
-function targets10(p){
- const model=brain10(p.log);
- const t=model.due[0];
- if(!t)return '';
- return list(line('Check your recall',skills10[t.key][0]+' · '+model.due.length+' due today','refresh','recall10',t.key));
 }
 function daily10(plan,p){
  const b=brain10(p.log);
@@ -212,10 +225,6 @@ function showRecall10(key){
  recall10={key,index,method:practice?.method10||t.next,practised:!!practice};
  sheet('Delayed review',eyebrow('One missing word or phrase')+'<h2>'+esc(bank[index][0])+'</h2><p>Say the whole sentence aloud. Then choose the missing part.</p><div class="tools">'+[bank[index][1],bank[index][2]].sort().map(s=>btn('pickRecall32',esc(s),'btn alt','',s)).join('')+'</div><input type="hidden" id="blank10">',
   btn('dismiss','Later','link'));
-}
-function lemma10(row){
- const pair=[row[1],row[2]];
- return pair.sort().join(' / ');
 }
 function grade10(){
  const a=recall10,answer=$('blank10')?.value?.trim();if(!a||!answer)return toast('Enter an answer first.');
@@ -246,7 +255,7 @@ function panel10(p){
  }).join('');
  return fold('strategy10','Learning strategy',b.all.length?b.due.length+' due · '+b.all.filter(t=>t.solid).length+' retained':'How your tutor adapts',
  '<p>Corrections from your speech start short checks after 1, 3, 7, 14, 30, 60 and 90 days. Another mistake restarts the sequence.</p>'+
- '<small>Eight grammar patterns have spoken prompts and choice checks. Retention needs five successful checks plus coach evidence from two other days in new contexts. Other topics stay in your notebook. AI can misinterpret speech.</small>'+
+ '<small>Twelve grammar patterns have spoken prompts and choice checks. Retention needs five successful checks plus coach evidence from two other days in new contexts. Other topics stay in your notebook. AI can misinterpret speech.</small>'+
  cards+section('After practice')+Object.entries(b.stats).map(([k,v])=>dataLine(techniques10[k],v.n?v.right+' / '+v.n+' later correct':'No checks yet')).join('')+
  '<small>Cadence tries unused methods, then favours better delayed results. It changes method after a miss. These patterns are tentative.</small>','target')+
  fold('memory10','Memory notes',notes.length+' saved · local only',

@@ -21,6 +21,28 @@ const DayActions=(()=>{
   const key=task.dayStep.key,parts=[generic[key]];
   task.dailyShared=!!shared;
   task.dailyTargets=[];
+  if(p.singleFocus){
+   // The general lesson uses public weekday themes only. Personal targets
+   // and the learner's correction stay local unless preview sharing is on.
+   const general=['Recall a familiar expression','Vocabulary and collocations','Grammar in conversation',
+    'Connecting ideas','Natural expressions','Self-correction','Storytelling'][new Date().getDay()];
+   const lines=['Focus: '+(shared?p.theme:general)];
+   if(key==='live')lines.push('Situation: '+(shared?p.scene:task.own.title));
+   if(shared){
+    for(const t of p.pack){
+     task.dailyTargets.push({id:t.id,term:t.term});
+     lines.push('Target '+task.dailyTargets.length+': '+[t.term,t.meaning,t.example].filter(Boolean).join(' / '));
+    }
+    const fix=p.fixes[0];
+    if(fix){
+     lines.push('Practice pattern: '+fix.tag);
+     if(key==='review')lines.push('Earlier attempt: '+fix.said+' / Correction: '+fix.better);
+    }
+   }
+   if(!task.dailyTargets.length&&!shared)lines.push('Ask me to choose one example. Do not add a list of expressions.');
+   task.text=lines.join('\n');
+   return;
+  }
   if(task.dailyShared){
    const pack=(p.pack||[]).filter(t=>t?.id&&t.term);
    const selected=(key==='grammar'&&p.fixes?.length?[]:key==='grammar'?pack.filter(t=>t.kind==='Grammar'):key==='learn'?pack.filter(t=>!t.due):key==='review'?pack.filter(t=>t.due):pack).slice(0,2);
@@ -51,7 +73,8 @@ const DayActions=(()=>{
  }
  function start(step,p){
   if(Object.hasOwn(scenes,step.key)){
-   startConversation({scene:scenes[step.key],seconds:step.minutes*60});
+   const scene=p.singleFocus?(step.key==='live'?p.scene:step.title):scenes[step.key];
+   startConversation({scene,seconds:step.minutes*60});
    DayFlow.bind(liveTask,step.key);
    shareCall=false;
    liveTask.skipRecap31=true;
@@ -61,10 +84,10 @@ const DayActions=(()=>{
    return;
   }
   switch(step.key){
-   case 'surprise':record('topic',step,{heading:'Surprise Me',prompt:p.challenge});break;
+   case 'surprise':record('topic',step,{heading:p.singleFocus?step.title:'Surprise Me',prompt:p.challenge});break;
    case 'retry':{
     const r=learningState().log.find(x=>x.id===p.retryId);
-    record(r?.mode||'topic',step,{heading:'Try again',prompt:r?.prompt||p.challenge,parent:r?.id||''});
+    record(r?.mode||'topic',step,{heading:p.singleFocus?step.title:'Try again',prompt:r?.prompt||p.challenge,parent:r?.id||''});
     break;
    }
   }
@@ -89,24 +112,8 @@ const DayActions=(()=>{
    }
    return true;
   }
-  if(a==='dayVideo'||a==='dayNewVideo'){
-   videoDate=C.dateKey(Date.now());
-   hide();clearSound();send(a==='dayVideo'&&videoAvailable21?'resumeVideo21':'video21');
-   return true;
-  }
-  if(['pickVideo21','resumeVideo21','back','home'].includes(a))videoDate='';
   return false;
  }
- function video(v){
-  const daily=videoDate===C.dateKey(Date.now());
-  videoDate='';
-  if(!daily||!v||v.shadow!==false)return false;
-  const before=lesson;
-  videoLesson21(v);
-  if(lesson!==before&&lesson?.video21){
-   DayFlow.bind(lesson,'listen');lesson.transfer40=true;render(false);
-  }
-  return true;
- }
+ function video(){return false;}
  return {start,action,video};
 })();

@@ -117,12 +117,6 @@ function journey10(story){
  const last=log.find(r=>r.episode?.story===story&&r.episode.choice&&validEpisode10(r.episode));
  return {step:last?(last.episode.step+1)%stories10[story][1].length:0,last};
 }
-function storyActivities(){
- return fold('series10','Story practice','Continue a fictional conversation across sessions',
-  '<small>Save your decision after each episode. Only the scene and your chosen summary carry forward to the next conversation.</small>'+
-  stories10.map(([title,scenes],i)=>line(title,'Episode '+(journey10(i).step+1)+' of '+scenes.length,'chat','story10',i)).join(''),'chat')+
- fold('think10','Think in English','Six spontaneous speaking exercises',thinking10.map(([title],i)=>line(title,'Speak without preparation','mic','think10',i)).join(''),'mic');
-}
 function packActivities(){
  return fold('packs10','Learning packs',state.studio.packs.length+' installed · add topics and tests',
  btn('file10','Open a JSON pack','btn alt','book')+btn('example10','Try a sample pack','link')+

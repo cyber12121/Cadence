@@ -74,10 +74,13 @@
       you: '<path d="M4 12v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/>',
       check: '<path d="M20 6 9 17l-5-5"/>',
       trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+      bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
       history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
       paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
       sparkles: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
       wave: '<path d="M3 12h3l2-6 4 12 3-9 2 3h4"/>',
+      live: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8M19 4l1 1M20.5 7.5 22 8"/>',
+      scale: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
       grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
       edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
       info: '<circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/>',
@@ -256,14 +259,31 @@
       '</div>';
   }
 
+  function scoreBand(score) {
+    if (typeof window !== 'undefined' && typeof window.zipaBand === 'function') return window.zipaBand(score);
+    if (!Number.isFinite(score)) return null;
+    if (score >= 90) return { id: 'excellent', label: 'Excellent' };
+    if (score >= 80) return { id: 'good', label: 'Good' };
+    if (score >= 60) return { id: 'fair', label: 'Fair' };
+    return { id: 'weak', label: 'Weak' };
+  }
+
   function renderGauge(ev) {
     if (!ev.hasScore || ev.score === null) return '';
     var clamped = Math.max(0, Math.min(100, ev.score));
+    var band = ev.band && typeof ev.band === 'object' ? ev.band : scoreBand(clamped);
     var r = 60;
     var circ = Math.PI * r;
     var offset = circ * (1 - clamped / 100);
     var deltaHtml = '';
-    if (ev.hasDelta && ev.delta !== null) {
+    if (ev.delta && typeof ev.delta === 'object' && ev.delta.previous !== null && Number.isFinite(ev.delta.previous)) {
+      var d = Math.round(clamped - ev.delta.previous);
+      var prev = Math.round(ev.delta.previous);
+      var pCls = d > 0 ? 'is-up' : (d < 0 ? 'is-down' : 'is-flat');
+      var pText = d > 0 ? ('\u25b2 +' + d + '% from ' + prev + '%')
+        : (d < 0 ? ('\u25bc ' + Math.abs(d) + '% from ' + prev + '%') : ('Same as last take \u00b7 ' + prev + '%'));
+      deltaHtml = '<div class="psDelta psDeltaPill ' + pCls + '">' + esc(pText) + '</div>';
+    } else if (ev.hasDelta && ev.delta !== null) {
       var sign = ev.delta > 0 ? '+' : '';
       var dText = ev.prevScore !== null
         ? (ev.prevScore + '% \u2192 ' + clamped + '% (' + sign + ev.delta + ' pp)')
@@ -271,17 +291,22 @@
       var dCls = ev.delta > 0 ? 'is-up' : (ev.delta < 0 ? 'is-down' : 'is-flat');
       deltaHtml = '<div class="psDelta ' + dCls + '">' + esc(dText) + '</div>';
     }
-    return '<div class="psGaugeBlock">' +
-      '<div class="psGauge" role="img" aria-label="Practice estimate ' + clamped + ' percent">' +
+    var bandHtml = band && !ev.pair
+      ? '<span class="psBand is-' + esc(band.id || 'fair') + '">' + esc(band.label || '') + '</span>'
+      : '';
+    var hiddenEstimate = '<span class="dayVisuallyHidden">' + clamped + '% \u00b7 Practice estimate</span>';
+    var gaugeLabel = ev.pair ? '<span>Relative pair match</span>' + hiddenEstimate : ev.agreementOnly ?
+      '<span>Sound agreement</span>' : bandHtml + hiddenEstimate;
+    return '<div class="psGaugeBlock' + (ev.pair || ev.agreementOnly ? '' : ' band-' + esc(band.id)) + '">' + deltaHtml +
+      '<div class="psGauge" role="img" aria-label="' + (ev.pair?'Relative pair match ':ev.agreementOnly?'Sound agreement ':'Practice estimate ') + clamped + ' percent">' +
       '<svg viewBox="0 0 160 96" aria-hidden="true">' +
       '<path class="psGaugeTrack" d="M 20 82 A 60 60 0 0 1 140 82" fill="none" stroke-width="14" stroke-linecap="round"/>' +
       '<path class="psGaugeArc" d="M 20 82 A 60 60 0 0 1 140 82" fill="none" stroke-width="14" stroke-linecap="round" ' +
       'stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>' +
       '</svg>' +
-      '<strong class="psGaugeValue">' + (ev.pair ? 'Match' : clamped >= 85 ? 'Clear' : clamped >= 65 ? 'Almost' : 'Needs work') + '</strong>' +
+      '<strong class="psGaugeValue">' + (clamped + '%') + '</strong>' +
       '</div>' +
-      '<div class="psGaugeLabel">' + clamped + '% · Practice estimate</div>' +
-      deltaHtml +
+      '<div class="psGaugeLabel">' + gaugeLabel + '</div>' +
       '</div>';
   }
 
@@ -520,52 +545,64 @@
         '</div>';
     }
 
-    // Standard Pronunciation Hub
+    // Standard Pronunciation Hub — BoldVoice Today's Plan layout
     var firstItem = items.length ? items[0] : null;
     var recId = firstItem ? safeId(firstItem.id, 'daily') : safeId(model.itemId, 'daily');
-    var recTitle = firstItem ? str(firstItem.prompt || firstItem.label || "Today's plan") : "Today's plan";
-    var recCue = firstItem && firstItem.cue ? str(firstItem.cue) : str(model.cue || 'A short guided set tailored to your current focus.');
+    var altRows =
+      renderAltRow('free', 'Practice my own text', 'Type or paste any word or sentence', 'edit') +
+      renderAltRow('twisters', 'Tongue twisters', 'Practise tricky sounds offline', 'wave');
 
-    var assessmentOffer = '';
-    if (model.offerAssessment || (!model.complete && progress.total === 0 && !items.length)) {
-      assessmentOffer = '<div class="psOfferCard">' +
-        '<div class="psOfferText"><strong>Sound check</strong>' +
-        '<small>Find sounds to practise in five sentences.</small></div>' +
-        '<button ' + btnAttr('pronStart', 'assessment', 'class="psSoftBtn"') + '>Start</button>' +
-        '</div>';
-    }
+    var days = Array.isArray(model.days) ? model.days : [];
+    var doneDays = days.filter(function (d) { return typeof d === 'object' && d.done; }).length;
+    var activeDay = Math.min(3, Math.max(1, doneDays || 1));
+    var hubDayStrip = '<div class="psScanDays" role="group" aria-label="SpeechScan progress">' +
+      [1, 2, 3].map(function (n) {
+        var isDone = n <= doneDays;
+        var isNow = n === activeDay;
+        return '<div class="psScanDay' + (isDone ? ' is-done' : '') + (isNow ? ' is-active' : '') + '">' +
+          '<span class="psScanBar"></span><small>Day ' + n + '</small></div>';
+      }).join('') + '</div>';
 
-    var altRows = '';
-    if (items.length > 1) {
-      var customAlts = [];
-      for (var a = 1; a < Math.min(items.length, 4); a++) {
-        var alt = items[a];
-        if (!alt) continue;
-        var aId = safeId(alt.id, 'alt-' + a);
-        var aTitle = str(alt.prompt || alt.label || 'Practice');
-        var aSub = str(alt.cue || '');
-        var aIcon = alt.icon || (a === 1 ? 'edit' : (a === 2 ? 'wave' : 'grid'));
-        customAlts.push(renderAltRow(aId, aTitle, aSub, aIcon));
-      }
-      altRows = customAlts.join('');
-    } else {
-      altRows =
-        renderAltRow('shadowing', 'Shadowing', 'Listen, record and compare', 'wave') +
-        renderAltRow('free', 'Free practice', 'Type or paste your own text', 'edit') +
-        renderAltRow('skills', 'All skills', 'Pairs, stress, intonation & quiz', 'grid');
-    }
+    var hubCoach = '<div class="psHubCoachBv">' +
+      '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 20) + '</span>' +
+      '<p>' + esc(model.coachNote || model.cue || 'Great work. Next, let\u2019s practise the words that were difficult for you.') + '</p>' +
+      '</div>';
 
-    return header + '<div class="psBody">' +
-      '<section class="psCard psHeroCard">' +
-      '<span class="psEyebrow">Recommended</span>' +
-      '<h2 class="psHeroTitle">' + esc(recTitle) + '</h2>' +
-      '<p class="psCardCue">' + esc(recCue) + '</p>' +
-      (progress.hasTotal ? renderProgressBar(progress) : '') +
-      '<button ' + btnAttr('pronStart', recId, 'class="psCtaBtn"' + (guard.allows('pronStart', true) ? '' : ' disabled')) + '>' +
-      'Continue ' + icon('arrow', 18) + '</button>' +
-      '</section>' +
-      '<div class="psAltList" role="list" aria-label="More pronunciation activities">' + altRows + '</div>' +
-      assessmentOffer +
+    var assessSummary = model.assessmentSummary && typeof model.assessmentSummary === 'object' ? model.assessmentSummary : null;
+    var assessScore = assessSummary && Number.isFinite(assessSummary.score) ? Math.round(assessSummary.score) : null;
+    var assessProgress = assessSummary && assessSummary.count ? assessSummary.count + '/' + assessSummary.total : 'Start';
+    var assessRow = '<div class="psRailStep is-assess"><span class="psRailDot is-star" aria-hidden="true">' + icon('sparkles', 14) + '</span>' +
+      '<details class="psAssessRow"><summary>' +
+      '<span class="psAssessName">Initial Assessment</span>' +
+      '<b class="psAssessScore' + (assessScore !== null ? ' has-score' : '') + '">' + (assessScore !== null ? esc(assessScore + '%') : esc(assessProgress)) + '</b>' +
+      '</summary><div class="psAssessDetail"><p>' +
+      esc(assessScore !== null
+        ? 'Average of five accepted sentences in your latest sound check.'
+        : 'Read five short sentences to find the sounds to focus on. Offline ZIPA gives a practice estimate only when sounds align reliably.') +
+      '</p><button ' + btnAttr('pronStart', 'assessment', 'class="psSoftBtn"') + '>' + (assessScore !== null ? 'Retake sound check' : 'Start sound check') + '</button></div></details></div>';
+
+    var challengeWords = Array.isArray(model.challengeWords)
+      ? model.challengeWords.filter(function (w) { return typeof w === 'string' && /^[\p{L}'’-]{1,40}$/u.test(w); }).slice(0, 8)
+      : [];
+    var challengeCard = '<div class="psRailStep is-plan"><span class="psRailDot" aria-hidden="true"></span>' +
+      '<section class="psCard psChallengeCard psBvChallenge">' +
+      '<div class="psChips psBvPreviewChips" role="group" aria-label="Challenge words">' +
+      challengeWords.map(function (w) {
+        return '<button ' + btnAttr('pronDrillWord21', w, 'class="psExChip"') + '>' + esc(w) + '</button>';
+      }).join('') + '</div>' +
+      '<span class="psEyebrow">Practice Set</span>' +
+      '<h2 class="psHeroTitle">Challenge Words</h2>' +
+      '<button ' + btnAttr(challengeWords.length ? 'pronChallenges21' : 'pronStart', challengeWords.length ? 'set' : recId, 'class="psCtaBtn psBvCta"') + '>Continue</button>' +
+      '</section></div>';
+
+    return header + '<div class="psBody psHubBody psBvHub">' +
+      hubDayStrip +
+      '<h2 class="psPlanHeading">Today\u2019s Plan</h2>' +
+      hubCoach +
+      '<div class="psPlanRail">' + assessRow + challengeCard + '</div>' +
+      '<div class="psAltList psBvAlts" role="list" aria-label="More pronunciation practice">' + altRows + '</div>' +
+      '<div class="psHubFoot"><button ' + btnAttr('pronScale21', 'scale', 'class="psSoftBtn"') + '>' +
+      icon('scale', 18) + '<span>Scoring scale</span></button></div>' +
       '</div>';
   }
 
@@ -608,6 +645,13 @@
       '</div>';
 
     var sentence = prompt.text || 'Read this sentence aloud when you are ready.';
+    var assessState = recording ? 'Listening\u2026 speak naturally.'
+      : checking ? 'Checking your sounds\u2026'
+      : review ? 'Here is your recording. Replay, redo, or accept to continue.'
+      : 'Listen first, then read the sentence clearly.';
+    var assessCoach = '<div class="psCoachBubble' + (recording ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
+      '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 18) + '</span>' +
+      '<span class="psCoachBubbleText">' + esc(assessState) + '</span></div>';
     var stage = '<div class="psBody psAssessmentBody">' +
       '<div class="psCenteredHead"><h1 class="psTitle">' + esc(stepLabel) + '</h1></div>' +
       coachCard +
@@ -615,6 +659,7 @@
       matchGauge + (markedTarget || '<p class="psSentence">' + esc(sentence) + '</p>') +
       (prompt.ipa ? '<p class="psIpa">' + esc(prompt.ipa) + '</p>' : '') +
       '</div>' +
+      assessCoach +
       renderPhaseStatus(phase, model.error || model.errorMessage, 'assessment') + (hostControls || '') +
       '</div>';
 
@@ -871,12 +916,14 @@
     var canRecord = !checking && !recording && guard.allows('pronRecord', true);
     var canStop = recording && guard.allows('pronStop', true);
     var canDiscard = recording && guard.allows('pronDiscard', true);
-    var canAccept = review && guard.allows('pronAccept', true);
+    var canAccept = (review || (checking && skill === 'assessment')) && guard.allows('pronAccept', true);
     var canNext = review && guard.allows('pronNext', true);
 
     var header = '<header class="psHeader psHeader--compact">' +
       '<button ' + btnAttr('pronDone', itemId, 'class="psIconBtn" aria-label="Close practice"') + '>' + icon('close', 22) + '</button>' +
       (progress.hasTotal ? renderProgressBar(progress) : '<span class="psHeaderLabel">' + esc(skillLabel) + '</span>') +
+      (hostControls && review ? '<button ' + btnAttr('pronMark21',itemId,'class="psIconBtn psBookmark" aria-label="Bookmark take" aria-pressed="'+!!model.bookmarked+'"') + '>' + icon('bookmark',20) + '</button>' : '') +
+      (hostControls && !recording && !checking ? '<button ' + btnAttr('pronScale21','scale','class="psIconBtn" aria-label="Scoring scale"') + '>' + icon('scale',20) + '</button>' : '') +
       '</header>';
 
     if (model.complete) {
@@ -943,12 +990,29 @@
       feedbackBlock = '';
     }
 
+    var coachState = '';
+    if (phase === 'recording') coachState = 'Listening\u2026 speak naturally.';
+    else if (checking) coachState = 'Checking your sounds\u2026';
+    else if (phase === 'error') coachState = 'That take did not come through. Try again.';
+    else if (review) coachState = str(model.coachMessage || model.cue) || 'Compare your take with Coach, then try again.';
+    else coachState = cueText;
+    var coachBubble = hostControls ? '<div class="psCoachBubble' + (recording ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
+      '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 18) + '</span>' +
+      '<span class="psCoachBubbleText">' + esc(coachState) + '</span></div>' : '';
+    var reviewCards = '';
+    if (hostControls && review) {
+      reviewCards = '<div class="psInlineTips">' +
+        '<button ' + btnAttr('pronTip',itemId,'class="psTipTrigger"') + '>' + icon('sparkles',16) + '<span>' + (model.hasStress ? 'Stress tip' : 'Coach tip') + '</span></button>' +
+        (model.hasBreakdown ? '<button ' + btnAttr('pronBreakdown21',itemId,'class="psSoftBtn"') + '>Breakdown ' + icon('right',16) + '</button>' : '') +
+        '</div>';
+    }
+
     var body = '<div class="psBody psPracticeBody">' +
-      '<div class="psCueStrip">' + (progress.hasTotal ? '<span class="psSkillTag">' + esc(skillLabel) + '</span>' : '') +
-      '<p class="psCue">' + esc(cueText) + '</p></div>' +
+      '<div class="psCueStrip">' + (coachBubble || '<p class="psCue">' + esc(cueText) + '</p>') + '</div>' +
       extraParts.join('') +
       (targetText ? '<div class="psTargetStage">' +
         (hostControls ? matchGauge || renderGauge(ev) : '') + (markedTarget || '<div class="psTarget ' + (isWord ? 'is-word' : 'is-phrase') + '">' + esc(targetText) + '</div>') +
+        reviewCards +
         (prompt.ipa ? '<div class="psIpa">' + esc(prompt.ipa) + '</div>' : '') +
         '</div>' : '') +
       patternHtml +
@@ -962,21 +1026,25 @@
       icon('coach', 20) + '<span>Coach</span></button>' +
       '<button ' + btnAttr('pronYou', itemId, 'class="psPillBtn"' + (canReplay ? '' : ' disabled')) + '>' +
       icon('you', 20) + '<span>You</span></button>' +
+      (hostControls ? '<button ' + btnAttr('pronSpeed21',itemId,'class="psPillBtn psSpeed" aria-label="Playback speed '+esc(model.speed||1)+' times"'+(checking?' disabled':'')) + '>' + esc(model.speed||1) + '×</button>' : '') +
       '</div>';
 
-    if (recording && hostControls && model.meter) playbackRow = model.meter;
+    if (recording) {
+      playbackRow = '<div class="psListenPill" role="status"><span class="psListenDot" aria-hidden="true"></span><strong>Listening\u2026</strong><small id="vadHint">Listening for your voice</small></div>';
+    }
     var actionRow;
     if (recording) {
       actionRow = '<div class="psMicRow">' +
-        '<button ' + btnAttr('pronDiscard', itemId, 'class="psSideBtn"' + (canDiscard ? '' : ' disabled')) + '>' +
-        icon('trash', 20) + '<span>Discard</span></button>' +
+        '<button ' + btnAttr('pronDiscard', itemId, 'class="psSideBtn psDiscardIcon" aria-label="Discard recording"' + (canDiscard ? '' : ' disabled')) + '>' +
+        icon('trash', 22) + '</button>' +
         '<button ' + btnAttr('pronStop', itemId, 'class="psMicBtn is-recording" aria-label="Stop recording"' + (hostControls ? ' data-double-stop' : '') + (canStop ? '' : ' disabled')) + '>' +
         (hostControls ? icon('mic', 30) : icon('stop', 28)) + '</button>' +
         '<span class="psDockSpacer" aria-hidden="true"></span>' +
         '</div>';
     } else {
       actionRow = '<div class="psMicRow">' +
-        (review && guard.allows('pronAccept', false)
+        (model.hasPrevious && !checking ? '<button '+btnAttr('pronPrevious21',itemId,'class="psSideBtn" aria-label="Previous item"')+'>'+icon('back',22)+'</button>' :
+         review && guard.allows('pronAccept', false)
           ? '<button ' + btnAttr('pronAccept', itemId, 'class="psAcceptBtn" aria-label="Accept take"' + (canAccept ? '' : ' disabled')) + '>' +
             icon('check', 24) + '</button>'
           : '<span class="psDockSpacer" aria-hidden="true"></span>') +
@@ -1125,8 +1193,12 @@
     var guard = makeActionGuard(m);
     var ev = analyzeEvidence(m.evidence);
     // Local sound agreement is a practice estimate only. Never feed it to assessment decisions.
+    var gaugeModel = {hasScore:true, score:zipaScore, pair:skill==='pairs'};
+    gaugeModel.agreementOnly = !!m.agreementOnly;
+    if (m.band && typeof m.band === 'object') gaugeModel.band = m.band;
+    if (m.delta && typeof m.delta === 'object') gaugeModel.delta = m.delta;
     var matchGauge = hostControls && phase === 'review' && Number.isFinite(zipaScore)
-      ? renderGauge({hasScore:true, score:zipaScore, pair:skill==='pairs'}) : '';
+      ? renderGauge(gaugeModel) : '';
 
     var inner = '';
     if (screen === 'assessment' && !hostControls) {

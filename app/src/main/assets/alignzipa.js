@@ -1,6 +1,35 @@
-// Snapshot of CMUdict loaded by zipadictionary.js. Binary search keeps lookup local.
+// Snapshot of CMUdict loaded on demand by zipadictionary.js. Binary search keeps lookup local.
+let zipaDictPromise=null;
+function loadZipaDictionary(onReady){
+  if(typeof zipaDictionaryRows!=="undefined"){
+    if(typeof onReady==="function")onReady(true);
+    return Promise.resolve(true);
+  }
+  if(typeof document==="undefined"||typeof document.createElement!=="function"){
+    if(typeof onReady==="function")onReady(false);
+    return Promise.resolve(false);
+  }
+  if(!zipaDictPromise){
+    zipaDictPromise=new Promise(resolve=>{
+      const existing=document.querySelector?.('script[src="zipadictionary.js"]');
+      if(existing&&existing.dataset?.failed!=="true"){
+        existing.addEventListener("load",()=>resolve(typeof zipaDictionaryRows!=="undefined"),{once:true});
+        existing.addEventListener("error",()=>{existing.dataset.failed="true";zipaDictPromise=null;resolve(false);},{once:true});
+        return;
+      }
+      const el=document.createElement("script");
+      el.src="zipadictionary.js";
+      el.async=true;
+      el.onload=()=>resolve(typeof zipaDictionaryRows!=="undefined");
+      el.onerror=()=>{el.remove?.();zipaDictPromise=null;resolve(false);};
+      (document.head||document.documentElement||document.body).appendChild(el);
+    });
+  }
+  if(typeof onReady==="function")zipaDictPromise.then(onReady);
+  return zipaDictPromise;
+}
 function zipaPronunciations(word) {
-  if (typeof zipaDictionaryRows === "undefined") return null;
+  if (typeof zipaDictionaryRows === "undefined") { loadZipaDictionary(); return null; }
   let lo = 0, hi = zipaDictionaryRows.length - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1;
@@ -92,6 +121,30 @@ function zipaPhones(ipa) {
   return cleaned.match(/tʃ|dʒ|aɪ|aʊ|eɪ|oʊ|ɔɪ|./gu) || [];
 }
 
+// Offline practice estimates (0-100) built from ZIPA confidence and how closely
+// a heard sound resembles the expected sound. Never official CEFR/exam scores.
+const zipaConfusionPairs = [
+  ["θ","ð",0.72],["θ","t",0.48],["θ","s",0.4],["θ","f",0.35],["ð","d",0.48],["ð","z",0.4],["ð","v",0.35],
+  ["t","d",0.6],["t","ʈ",0.8],["d","ɖ",0.8],["p","b",0.6],["k","ɡ",0.6],["f","v",0.6],["s","z",0.6],["ʃ","ʒ",0.6],["tʃ","dʒ",0.6],
+  ["s","ʃ",0.45],["z","ʒ",0.45],["tʃ","ʃ",0.4],["dʒ","ʒ",0.4],["t","tʃ",0.35],["d","dʒ",0.35],
+  ["l","ɹ",0.5],["ɹ","ɾ",0.75],["w","v",0.62],["w","u",0.3],["j","i",0.32],["m","n",0.35],["n","ŋ",0.42],["m","ŋ",0.25],
+  ["n","l",0.28],["ɹ","ɚ",0.38],["ɹ","ɝ",0.38],
+  ["i","ɪ",0.68],["u","ʊ",0.68],["ɛ","æ",0.62],["ɛ","e",0.58],["ɛ","ɪ",0.45],["æ","ɑ",0.58],["ɑ","ɔ",0.55],["ɔ","ɒ",0.85],["ɑ","ʌ",0.5],
+  ["ɔ","oʊ",0.5],["oʊ","o",0.72],["oʊ","u",0.42],["ʌ","ə",0.55],["ə","ɪ",0.35],["ə","ɚ",0.4],["ɚ","ɝ",0.55],
+  ["eɪ","e",0.7],["eɪ","ɛ",0.48],["eɪ","æ",0.38],["aɪ","æ",0.35],["aɪ","ɑ",0.32],["aʊ","ɑ",0.38],["ɔɪ","ɔ",0.42],
+  ["aɪ","eɪ",0.3],["i","eɪ",0.3],["i","j",0.3]
+];
+const zipaConfusionMap = new Map();
+for (const [a, b, value] of zipaConfusionPairs) {
+  zipaConfusionMap.set(a + "\u0000" + b, value);
+  zipaConfusionMap.set(b + "\u0000" + a, value);
+}
+function zipaSimilarity(expected, heard) {
+  if (!expected || !heard) return 0;
+  if (expected === heard) return 1;
+  return zipaConfusionMap.get(expected + "\u0000" + heard) ?? 0.05;
+}
+
 function alignZipa(text, ipa) {
   const labels = String(text || "").replace(/’/g,"'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || [];
   const words = labels.map(word => ({word, status:"uncertain", stress:null, phones:[]}));
@@ -105,17 +158,30 @@ function alignZipa(text, ipa) {
   if (!words.length || typeof ipa !== "string" || !ipa.trim()) return uncertain("No aligned speech");
   if (ipa.length > 1200) return uncertain("Recording exceeds alignment window");
   const heard = zipaPhones(ipa);
-  if (!heard.length || dictionary.some(entry => !entry)) return uncertain("Reference pronunciation unavailable");
-  // Every variant branches from the same preceding word boundary. Retain the
-  // lowest-cost path for each observed prefix before starting the next word.
-  const step = (prev, word, expected, actual) => ({
-    cost:prev.cost + Number(expected !== actual), prev, word, expected, actual
+  if (!heard.length || dictionary.every(entry => !entry)) return uncertain("Reference pronunciation unavailable");
+  // Every variant branches from the same preceding word boundary. Use phonetic
+  // substitution cost so accented sounds stay aligned to their target phone.
+  const subCost = (expected, actual) => expected === actual ? 0
+    : !expected || !actual ? 1
+    : Math.round((1 - 0.65 * zipaSimilarity(expected, actual)) * 1000) / 1000;
+  const step = (prev, word, expected, actual, extraCost) => ({
+    cost:prev.cost + (extraCost !== undefined ? extraCost : subCost(expected, actual)), prev, word, expected, actual
   });
   let boundary = [{cost:0}];
   for (const phone of heard) boundary.push(step(boundary[boundary.length-1],0,"",phone));
-  dictionary.forEach(({variants}, word) => {
+  dictionary.forEach((entry, word) => {
+    if (!entry) {
+      // Allow out-of-dictionary words to absorb heard phones without aborting known words.
+      const merged = [boundary[0]];
+      for (let i=1; i<=heard.length; i++) {
+        const skip = step(merged[i-1], word, "", heard[i-1], 0.45);
+        merged.push(boundary[i].cost <= skip.cost ? boundary[i] : skip);
+      }
+      boundary = merged;
+      return;
+    }
     const merged = [];
-    for (const variant of variants) {
+    for (const variant of entry.variants) {
       let row = boundary;
       for (const phone of variant) {
         const next = [step(row[0], word, phone, "")];
@@ -133,17 +199,27 @@ function alignZipa(text, ipa) {
     boundary = merged;
   });
   const end = boundary[heard.length];
-  let count = 0;
+  let count = 0, totalCredit = 0;
   for (let node=end; node.prev; node=node.prev) {
+    if (!dictionary[node.word]) continue;
     const {expected, actual} = node;
     const kind = expected === actual ? "match" : !actual ? "omission" : !expected ? "insertion" : "substitution";
+    const credit = kind === "match" ? 1 : kind === "substitution" ? zipaSimilarity(expected, actual) : 0;
+    totalCredit += credit;
     words[node.word].phones.unshift({expected, heard:actual, kind, status:kind === "match" ? "match":"practice", tip:""});
     count++;
   }
-  const reliable = end.cost / count <= 0.45;
-  for (const word of words) {
+  const reliable = count > 0 && totalCredit / count >= 0.42;
+  words.forEach((word, i) => {
+    if (!dictionary[i]) {
+      word.status = "uncertain";
+      word.reason = "Not in offline dictionary";
+      word.phones = [];
+      return;
+    }
     const matched = word.phones.filter(p => p.kind === "match").length;
-    if (!reliable || matched < word.phones.length / 2) {
+    const wordCredit = word.phones.reduce((s, p) => s + (p.kind === "match" ? 1 : p.kind === "substitution" ? zipaSimilarity(p.expected, p.heard) : 0), 0);
+    if (!reliable || (matched < word.phones.length / 2 && wordCredit / Math.max(1, word.phones.length) < 0.42)) {
       word.status = "uncertain";
       word.reason = "Too little agreement to locate a sound reliably";
       word.phones.forEach(p => {p.status = "uncertain";});
@@ -153,8 +229,72 @@ function alignZipa(text, ipa) {
         if (p.status === "practice") p.tip = p.expected ? zipaTips[p.expected] : "Try joining the surrounding sounds in one smooth movement.";
       });
     }
+  });
+  const knownWords = words.filter((_, i) => !!dictionary[i]);
+  return {words, status:knownWords.some(w => w.status === "uncertain") ? "uncertain" : knownWords.some(w => w.status === "practice") ? "practice":"match"};
+}
+const zipaBandRows = [
+  { id: "excellent", min: 90, label: "Excellent" },
+  { id: "good", min: 80, label: "Good" },
+  { id: "fair", min: 60, label: "Fair" },
+  { id: "weak", min: 0, label: "Weak" }
+];
+function zipaBand(score) {
+  if (!Number.isFinite(score)) return null;
+  return zipaBandRows.find(row => score >= row.min) || zipaBandRows[zipaBandRows.length - 1];
+}
+function zipaVowelPhone(phone) {
+  return !!phone && /^[ɑæʌɔaɛɝeɪioʊuəɚaɪaʊeɪoʊɔɪ]/u.test(phone);
+}
+
+function zipaScoreWords(words) {
+  const rows = Array.isArray(words) ? words : [];
+  let total = 0, weight = 0;
+  for (const word of rows) {
+    if (!word || word.status === "uncertain" || !Array.isArray(word.phones)) {
+      if (word) word.score = null;
+      continue;
+    }
+    let wordTotal = 0, wordWeight = 0, complete = true;
+    for (const phone of word.phones) {
+      const expected = phone.expected || "";
+      const heard = phone.heard || "";
+      const confidence = Number.isFinite(phone.confidence)
+        ? Math.max(0, Math.min(1, phone.confidence)) : null;
+      // Legacy IPA has no acoustic probabilities. Keep the comparison without inventing precision.
+      if (heard && confidence === null) {
+        complete = false;
+        phone.score = null;
+        continue;
+      }
+      let similarity = 1;
+      let w = 1;
+      if (!expected) {
+        // Insertions lower the word estimate without pretending they are targets.
+        similarity = 0; w = 0.6;
+      } else if (phone.kind === "match") {
+        similarity = 1;
+      } else if (phone.kind === "substitution") {
+        similarity = zipaSimilarity(expected, heard);
+      } else {
+        similarity = 0;
+      }
+      if (expected) w = zipaVowelPhone(expected) ? 1.25 : 1;
+      const score = Math.max(0, Math.min(100, Math.round(100 * confidence * similarity)));
+      phone.score = score;
+      phone.similarity = Math.round(similarity * 100) / 100;
+      if (confidence !== null) phone.confidence = Math.round(confidence * 1000) / 1000;
+      wordTotal += score * w;
+      wordWeight += w;
+      total += score * w;
+      weight += w;
+    }
+    word.score = complete && wordWeight ? Math.round(wordTotal / wordWeight) : null;
   }
-  return {words, status:words.some(w => w.status === "uncertain") ? "uncertain" : words.some(w => w.status === "practice") ? "practice":"match"};
+  const missingKnown = rows.some(w => w && w.reason !== "Not in offline dictionary" && !Number.isFinite(w.score));
+  if (!weight || missingKnown) return { score: null, band: null };
+  const score = Math.max(0, Math.min(100, Math.round(total / weight)));
+  return { score, band: zipaBand(score) };
 }
 
 

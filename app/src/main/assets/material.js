@@ -38,9 +38,6 @@ function showTabPosition(name){
  }
  window.scrollTo(0,view.y);
 }
-function mainColumns(first,second){
- return '<div class="panes"><div class="pane">'+first+'</div><div class="pane">'+second+'</div></div>';
-}
 function practiceLaunchers(){
  return '<div class="launchers">'+
   '<button data-a="live" class="startLive"><span>'+ic('sound',26)+ic('arrow',19)+'</span><b>Live speaking</b><small>Talk with Gemini</small></button>'+
@@ -48,7 +45,7 @@ function practiceLaunchers(){
 }
 const practiceCategories=[
  ['speak','Speaking','Conversation, role-play and solo drills','chat'],
- ['listen','Listening','Listening clips, shadowing and sounds','sound'],
+ ['pron','Pronunciation','Coach, custom text and tongue twisters','mic'],
  ['grammar','Grammar','Grammar lessons and mistake repair','book'],
  ['vocab','Vocabulary','Saved words, recall and upgrades','chat'],
  ['exams','Assessments & custom practice','Speaking checks, exams and packs','target']
@@ -64,10 +61,16 @@ function categoryItems(cat){
   ...Object.entries(roleLab).filter(([id])=>!['listen','sound'].includes(id)).map(([id,[t,d]])=>({title:t,sub:d,icon:'chat',a:'roleLab',v:id})),
   ...thinking10.map(([t],i)=>({title:t,sub:'Think in English · Unprepared',icon:'mic',a:'think10',v:String(i)}))
  ];
- if(cat==='listen')return [
+ if(cat==='pron'||cat==='listen')return [
+  {title:'Pronunciation coach',sub:'Today\u2019s plan, challenge words and offline ZIPA scoring',icon:'mic',a:'coach21',v:''},
+  {title:'Shadowing',sub:'Listen, echo and score every sound offline',icon:'sound',a:'shadow39',v:''},
   {title:'Sound pairs',sub:'Compare 18 word pairs offline',icon:'sound',a:'lab21',v:''},
-  {title:'Pronunciation coach',sub:'Shadowing, sounds and rhythm',icon:'sound',a:'coach21',v:''},
+  {title:'Mouth and tongue guide',sub:'See the shape, listen and try a sound',icon:'mic',a:'studioLesson',v:'sound'},
+  {title:'Word stress',sub:'Find the strong syllable, then shadow',icon:'sound',a:'studioLesson',v:'stress'},
+  {title:'Connected speech',sub:'Link words, then shadow phrase by phrase',icon:'chat',a:'studioLesson',v:'link'},
   {title:'Tongue twisters',sub:'Practise tricky sounds offline',icon:'sound',a:'twisterHub21',v:''},
+  {title:'Sound match',sub:'Choose what you hear, then practise with ZIPA',icon:'ear',a:'studioGame',v:'match'},
+  {title:'Odd sound out',sub:'Find the different word, then practise with ZIPA',icon:'shuffle',a:'studioGame',v:'odd'},
   ...soundLessons.map(([label,pair],i)=>({title:label,sub:pair,icon:'sound',a:'soundLesson7',v:String(i)}))
  ];
  if(cat==='grammar')return [
@@ -113,7 +116,7 @@ function recentActivities(){
 }
 function searchCatalog(){
  const items=[
-  {title:'Speaking studio',sub:'Sounds, word stress, dictation, pictures, rapid responses, storytelling, debate and sentence games',icon:'sound',a:'studioOpen',v:''},
+  {title:'Speaking studio',sub:'Sounds, word stress, connected speech, pictures, rapid responses, storytelling, debate and sentence games',icon:'sound',a:'studioOpen',v:''},
   {title:'Offline collections',sub:'Download-free practice packs',icon:'book',a:'library31',v:''},
   {title:'Saved recordings',sub:'Compare recordings or free up space',icon:'sound',a:'files31',v:''},
   {title:'Personal dictionary',sub:'Add a word or expression',icon:'book',a:'word31',v:'new'},

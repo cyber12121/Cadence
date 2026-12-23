@@ -187,15 +187,6 @@ function monthlySamples(){
  }
  return samples;
 }
-function monthlyCard(){
- const samples=monthlySamples(),now=Date.now(),last=samples[0],done=last&&monthCode(last.time)===monthCode(now);
- const summary=done?'Completed this month':last?'Last completed in '+monthName(last.time):'Set your starting point';
- return fold('monthly','Monthly assessment',summary+' · 2 min',
-  '<h2>Tell the same story</h2><p>Repeat one task each month. Compare your speaking time, pauses and self-ratings on this phone.</p>'+
-  (done?btn('history','See this month’s result','btn alt','chart',last.id):'')+
-  btn('mode',done?'Take it again':'Start assessment',done?'link':'btn','mic','monthly')+
-  (samples.length>(done?1:0)?'<details><summary>Previous results</summary>'+list(samples.slice(done?1:0,13).map(r=>line(monthName(r.time),clock(r.voice)+' estimated speech','chart','history',r.id)).join('')||'<p>Your next comparison will appear here.</p>')+'</details>':''),'clock');
-}
 function monthlyResult(r){
  if(!qualifies(r))return box('<b>Try the full task</b><p>Speak for at least 20 seconds in total. Give each part at least eight seconds and use the follow-up button.</p>'+btn('retry','Repeat assessment','btn alt','refresh'));
  const old=monthlySamples().find(x=>monthCode(x.time)<monthCode(r.time)&&x.prompt===r.prompt&&x.question===r.question);
@@ -316,12 +307,6 @@ function skillTargets22(){
   targets.set(r.key,{key:r.key,task,label:task.better||task.tag,stats,pace,due});
  }
  return [...targets.values()].sort((a,b)=>a.pace-b.pace||b.stats.last-a.stats.last);
-}
-function nextLiveTarget22(){
- const today=C.dayNo(Date.now());
- const target=skillTargets22().find(t=>t.due<=today);
- if(!target)return '';
- return line('Practise with Gemini Live',target.task.practiceType==='word'?'Recall an expression in a new situation':target.label,'mic','skillLive22',target.key);
 }
 function skillPanel22(){
  const rows=skillTargets22();

@@ -97,14 +97,26 @@ const Learning31=(()=>{
  }
  // Keep a small index without captions, feedback prose or timestamps for clips.
  function sounds(r){
-  if(r.mode!=='shadow'||!r.ai?.usable||!r.ai.shadow||r.textReview20||r.edited||r.flagged)return [];
+  if(r.mode!=='shadow'||r.textReview20||r.edited||r.flagged)return [];
+  const hasAi=!!(r.ai?.usable&&r.ai.shadow);
+  const zipaIpa=r.zipa21?.ipa||(typeof target21==='function'&&target21(r.phone21)?r.match21?.ipa:'');
+  if(!hasAi&&!zipaIpa)return [];
   if(compactRows.has(r))return older.get(r)||arr(r.sounds31).filter(t=>typeof t?.word==='string'&&t.word.length<=40&&typeof t.retry==='boolean').slice(0,16);
   const map=new Map();
-  if(typeof r.text!=='string'||!Array.isArray(r.ai.word_notes)||r.ai.word_notes.some(n=>!n))return [];
-  for(const n of Studio.words(r)){
-   const word=n.word.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g,'');
-   if(!word||word.length>40||n.status==='uncertain')continue;
-   map.set(word,{word,retry:n.status==='retry'||!!map.get(word)?.retry});
+  if(hasAi&&typeof r.text==='string'&&Array.isArray(r.ai.word_notes)&&!r.ai.word_notes.some(n=>!n)){
+   for(const n of Studio.words(r)){
+    const word=n.word.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g,'');
+    if(!word||word.length>40||n.status==='uncertain')continue;
+    map.set(word,{word,retry:n.status==='retry'||!!map.get(word)?.retry});
+   }
+  }
+  if(!map.size&&zipaIpa&&typeof r.text==='string'&&!r.zipa21?.truncated&&typeof alignZipa==='function'&&typeof zipaDictionaryRows!=='undefined'){
+   const aligned=alignZipa(r.text,zipaIpa);
+   for(const w of arr(aligned?.words)){
+    const word=String(w?.word||'').toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g,'');
+    if(!word||word.length>40||w.status==='uncertain')continue;
+    map.set(word,{word,retry:w.status==='practice'||!!map.get(word)?.retry});
+   }
   }
   return [...map.values()].sort((a,b)=>Number(b.retry)-Number(a.retry)).slice(0,16);
  }
@@ -233,7 +245,11 @@ const Learning31=(()=>{
     break;
    case 'saveProfile31':{
     const {name,interests,mode}=clean({name:$('name31').value,interests:$('interests31').value,mode:$('level31').value});
-    done({name,interests,mode});break;
+    const mapped={gentle:'hard',auto:'right',stretch:'easy'}[mode];
+    const oldDiff=state.journal.dayDifficulty;
+    if(mapped)state.journal.dayDifficulty=mapped;
+    if(!save({name,interests,mode})){state.journal.dayDifficulty=oldDiff;break;}
+    hide();render(false);toast('Tutor memory updated.');break;
    }
    case 'topic31':{
     const last=d.confidence[d.confidence.length-1];

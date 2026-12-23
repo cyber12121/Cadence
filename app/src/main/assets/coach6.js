@@ -22,10 +22,6 @@ const roleLab={
  sound:['Pronunciation workshop','Work on stress, rhythm and clarity with short listen-and-repeat turns.',
   'Ask for a short phrase in the learner’s own voice. Based on what you actually hear, isolate one intelligibility issue such as word stress, endings or linking. Model the phrase naturally and invite a retry. Compare the attempts when coaching permits. If there is no clear issue, model a change of emphasis. Respect accent differences.']
 };
-function roleMenu(){
- return fold('lifeLab','Real-world simulations','Interviews, negotiations, debates and more',
-  Object.entries(roleLab).filter(([id])=>!advancedRoles[id]&&!['listen','sound'].includes(id)).map(([id,[name,description]])=>line(name,description,'chat','roleLab',id)).join(''),'chat');
-}
 function openRole(id){
  if(id==='sound')return startVoice28();
  if(!Object.prototype.hasOwnProperty.call(roleLab,id))return;

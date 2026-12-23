@@ -5,8 +5,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.util.AtomicFile;
-import org.json.JSONArray;
-import org.json.JSONObject;
+import org.json.*;
 import java.io.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
@@ -18,21 +17,33 @@ final class Journal extends SQLiteOpenHelper {
     private static final String ROW = "(id TEXT PRIMARY KEY, stamp INTEGER NOT NULL, data BLOB NOT NULL, summary BLOB NOT NULL)";
     private int staged;
     private volatile String lastError="";
+    private final java.util.Map<String,String> ledgerCache=new java.util.HashMap<>();
+    private boolean ledgerCached;
     String lastError(){return lastError;}
 
     Journal(Context context){
-        super(context,"journal.db",null,2);
+        super(context,"journal.db",null,3);
         legacy=new AtomicFile(new File(context.getFilesDir(),"learning.json"));
     }
+    @Override public void onConfigure(SQLiteDatabase db){
+        super.onConfigure(db);
+        db.enableWriteAheadLogging();
+        try(Cursor c=db.rawQuery("PRAGMA busy_timeout = 3000",null)){c.moveToFirst();}
+        catch(Exception ignored){}
+    }
     @Override public void onCreate(SQLiteDatabase db){
+        ledgerCache.clear();ledgerCached=false;
         provision(db);
         db.execSQL("CREATE TABLE profile(part INTEGER PRIMARY KEY, data BLOB NOT NULL)");
+        db.execSQL("CREATE TABLE ledger(k TEXT PRIMARY KEY, data BLOB NOT NULL)");
         db.execSQL("CREATE TABLE sessions"+ROW);
         db.execSQL("CREATE INDEX timeline ON sessions(stamp DESC)");
         db.execSQL("CREATE TABLE pending"+ROW);
     }
     @Override public void onUpgrade(SQLiteDatabase db,int before,int after){
-        if(before!=1||after!=2)throw new IllegalStateException("Unknown journal version");
+        if(before<1||before>=after||after>3)throw new IllegalStateException("Unknown journal version");
+        ledgerCache.clear();ledgerCached=false;
+        if(before==1){
         // SQLiteOpenHelper runs this migration inside one transaction. Copy into a
         // separate table so a moving cursor never sees partially migrated rows.
         provision(db);
@@ -48,12 +59,21 @@ final class Journal extends SQLiteOpenHelper {
             }
         }
         byte[] profile=parts(db);
-        if(profile.length>0)saveMeta(db,profile);
+        if(profile.length>0)saveProfileBytes(db,profile);
         db.execSQL("DROP TABLE sessions");
         db.execSQL("ALTER TABLE secured RENAME TO sessions");
         db.execSQL("CREATE INDEX timeline ON sessions(stamp DESC)");
         db.execSQL("DROP TABLE pending");
         db.execSQL("CREATE TABLE pending"+ROW);
+        }
+        if(before<3&&after>=3){
+            db.execSQL("CREATE TABLE IF NOT EXISTS ledger(k TEXT PRIMARY KEY, data BLOB NOT NULL)");
+            byte[] raw=parts(db);
+            if(raw.length>0){
+                String meta=open(db,"profile",raw);
+                try{saveMeta(db,meta);}catch(Exception e){throw new IllegalStateException(e);}
+            }
+        }
     }
     private static long parseStamp(String raw){
         if(raw==null)throw new IllegalStateException("Invalid journal timestamp");
@@ -99,7 +119,13 @@ final class Journal extends SQLiteOpenHelper {
     private String open(SQLiteDatabase db,String label,byte[] data){
         return new String(crypt(key(db),label,data,false),StandardCharsets.UTF_8);
     }
-    private void saveMeta(SQLiteDatabase db,byte[] raw){
+    private static String errorKind(Throwable e,String fallback){
+        for(Throwable t=e;t!=null;t=t.getCause()){
+            if(t.getMessage()!=null&&t.getMessage().contains("Journal authentication failed"))return "auth_failed";
+        }
+        return fallback;
+    }
+    private void saveProfileBytes(SQLiteDatabase db,byte[] raw){
         byte[] bytes=seal(db,"profile",raw);
         db.delete("profile",null,null);
         for(int i=0;i<bytes.length;i+=131072){
@@ -107,12 +133,123 @@ final class Journal extends SQLiteOpenHelper {
             db.execSQL("INSERT INTO profile VALUES(?,?)",new Object[]{i,part});
         }
     }
+    private static java.util.Map<String,String> flattenLedger(JSONObject ledger)throws JSONException{
+        java.util.Map<String,String> rows=new java.util.HashMap<>();
+        if(ledger==null)return rows;
+        JSONObject objs=ledger.optJSONObject("objectives");
+        if(objs!=null){
+            java.util.Iterator<String> it=objs.keys();
+            while(it.hasNext()){
+                String id=it.next();
+                Object v=objs.opt(id);
+                if(v!=null&&v!=JSONObject.NULL)rows.put("o/"+id,v.toString());
+            }
+        }
+        JSONArray lessons=ledger.optJSONArray("lessons");
+        if(lessons!=null){
+            for(int i=0;i<lessons.length();i++){
+                JSONObject l=lessons.optJSONObject(i);
+                if(l==null)continue;
+                String d=l.optString("date","");
+                if(!d.isEmpty())rows.put("l/"+d,l.toString());
+            }
+        }
+        JSONObject mistakes=ledger.optJSONObject("mistakes");
+        if(mistakes!=null){
+            java.util.Iterator<String> it=mistakes.keys();
+            while(it.hasNext()){
+                String id=it.next();
+                Object v=mistakes.opt(id);
+                if(v!=null&&v!=JSONObject.NULL)rows.put("m/"+id,v.toString());
+            }
+        }
+        java.util.Iterator<String> top=ledger.keys();
+        while(top.hasNext()){
+            String k=top.next();
+            if("objectives".equals(k)||"lessons".equals(k)||"mistakes".equals(k))continue;
+            Object v=ledger.opt(k);
+            if(v!=null&&v!=JSONObject.NULL)rows.put("x/"+k,v.toString());
+        }
+        return rows;
+    }
+    private java.util.Map<String,String> readLedgerRows(SQLiteDatabase db){
+        java.util.Map<String,String> rows=new java.util.HashMap<>();
+        try(Cursor c=db.rawQuery("SELECT k,data FROM ledger",null)){
+            while(c.moveToNext()){
+                String k=c.getString(0);
+                rows.put(k,open(db,"ledger/"+k,c.getBlob(1)));
+            }
+        }
+        ledgerCache.clear();
+        ledgerCache.putAll(rows);
+        ledgerCached=true;
+        return rows;
+    }
+    private static JSONObject buildLedger(java.util.Map<String,String> rows)throws JSONException{
+        JSONObject ledger=new JSONObject();
+        JSONObject objs=new JSONObject();
+        JSONObject mistakes=new JSONObject();
+        java.util.List<String> dates=new java.util.ArrayList<>();
+        for(java.util.Map.Entry<String,String> e:rows.entrySet()){
+            String k=e.getKey(),v=e.getValue();
+            if(k.startsWith("o/"))objs.put(k.substring(2),new JSONObject(v));
+            else if(k.startsWith("l/"))dates.add(k);
+            else if(k.startsWith("m/"))mistakes.put(k.substring(2),new JSONObject(v));
+            else if(k.startsWith("x/"))ledger.put(k.substring(2),new JSONTokener(v).nextValue());
+        }
+        java.util.Collections.sort(dates,java.util.Collections.reverseOrder());
+        JSONArray lessons=new JSONArray();
+        for(String k:dates)lessons.put(new JSONObject(rows.get(k)));
+        ledger.put("objectives",objs);
+        ledger.put("lessons",lessons);
+        ledger.put("mistakes",mistakes);
+        return ledger;
+    }
+    private void saveMeta(SQLiteDatabase db,String meta)throws Exception{
+        JSONObject root=new JSONObject(meta);
+        JSONObject journalObj=root.optJSONObject("journal");
+        JSONObject ledgerObj=journalObj!=null?journalObj.optJSONObject("ledger"):null;
+        if(ledgerObj!=null){
+            journalObj.remove("ledger");
+            java.util.Map<String,String> next=flattenLedger(ledgerObj);
+            if(!ledgerCached)readLedgerRows(db);
+            for(java.util.Map.Entry<String,String> e:next.entrySet()){
+                String k=e.getKey(),v=e.getValue();
+                if(!v.equals(ledgerCache.get(k))){
+                    db.execSQL("INSERT OR REPLACE INTO ledger VALUES(?,?)",
+                        new Object[]{k,seal(db,"ledger/"+k,v.getBytes(StandardCharsets.UTF_8))});
+                }
+            }
+            for(String oldKey:new java.util.ArrayList<>(ledgerCache.keySet())){
+                if(!next.containsKey(oldKey))db.delete("ledger","k=?",new String[]{oldKey});
+            }
+            saveProfileBytes(db,root.toString().getBytes(StandardCharsets.UTF_8));
+            ledgerCache.clear();
+            ledgerCache.putAll(next);
+            ledgerCached=true;
+        }else{
+            db.delete("ledger",null,null);
+            saveProfileBytes(db,meta.getBytes(StandardCharsets.UTF_8));
+            ledgerCache.clear();
+            ledgerCached=true;
+        }
+    }
     private byte[] parts(SQLiteDatabase db){
         try{return readParts(db);}catch(IOException ex){throw new IllegalStateException(ex);}
     }
     private String metadata(SQLiteDatabase db){
         byte[] raw=parts(db);
-        return raw.length==0?"":open(db,"profile",raw);
+        if(raw.length==0)return "";
+        String meta=open(db,"profile",raw);
+        java.util.Map<String,String> rows=readLedgerRows(db);
+        if(rows.isEmpty())return meta;
+        try{
+            JSONObject root=new JSONObject(meta);
+            JSONObject journalObj=root.optJSONObject("journal");
+            if(journalObj==null){journalObj=new JSONObject();root.put("journal",journalObj);}
+            journalObj.put("ledger",buildLedger(rows));
+            return root.toString();
+        }catch(Exception e){throw new IllegalStateException(e);}
     }
     private byte[] readParts(SQLiteDatabase db)throws IOException{
         // Keep each row small enough for the Android cursor window.
@@ -126,38 +263,63 @@ final class Journal extends SQLiteOpenHelper {
         return load(false);
     }
     synchronized String load(boolean paged) throws Exception {
-        SQLiteDatabase db=getWritableDatabase();
-        db.delete("pending",null,null);
-        staged=0;
-        String meta=metadata(db);
-        if(meta.isEmpty()){
-            try{return new String(legacy.readFully(),StandardCharsets.UTF_8);}
-            catch(FileNotFoundException ex){
-                if(legacy.getBaseFile().exists())throw ex;
-                return "";
+        try{
+            SQLiteDatabase db=getWritableDatabase();
+            db.delete("pending",null,null);
+            staged=0;
+            String meta=metadata(db);
+            if(meta.isEmpty()){
+                try{
+                    String out=new String(legacy.readFully(),StandardCharsets.UTF_8);
+                    lastError="";
+                    return out;
+                }catch(FileNotFoundException ex){
+                    if(legacy.getBaseFile().exists()){lastError="load_failed";throw ex;}
+                    lastError="";
+                    return "";
+                }
             }
+            // Legacy files above contain full sessions and must bypass summary paging.
+            if(paged){
+                JSONObject header=new JSONObject(meta);
+                header.remove("log");
+                lastError="";
+                return header.put("indexed",true).toString();
+            }
+            StringWriter out=new StringWriter();
+            write(db,meta,out,true);
+            lastError="";
+            return out.toString();
+        }catch(Exception e){
+            lastError=errorKind(e,"load_failed");
+            throw e;
         }
-        // Legacy files above contain full sessions and must bypass summary paging.
-        if(paged){
-            JSONObject header=new JSONObject(meta);
-            header.remove("log");
-            return header.put("indexed",true).toString();
-        }
-        StringWriter out=new StringWriter();
-        write(db,meta,out,true);
-        return out.toString();
     }
     synchronized String loadPage(int limit,int offset)throws Exception{
-        if(limit<=0)return "[]";
-        SQLiteDatabase db=getReadableDatabase();
-        StringWriter out=new StringWriter();
-        writeRows(db,out,true,limit,Math.max(0,offset));
-        return out.toString();
+        if(limit<=0){lastError="";return "[]";}
+        try{
+            SQLiteDatabase db=getReadableDatabase();
+            StringWriter out=new StringWriter();
+            writeRows(db,out,true,limit,Math.max(0,offset));
+            lastError="";
+            return out.toString();
+        }catch(Exception e){
+            lastError=errorKind(e,"page_failed");
+            throw e;
+        }
     }
     synchronized String session(String id){
         try(Cursor c=getReadableDatabase().rawQuery("SELECT data FROM sessions WHERE id=?",new String[]{id})){
-            if(c.moveToFirst())return open(getReadableDatabase(),"data/"+id,c.getBlob(0));
+            if(c.moveToFirst()){
+                String out=open(getReadableDatabase(),"data/"+id,c.getBlob(0));
+                lastError="";
+                return out;
+            }
+        }catch(RuntimeException e){
+            lastError=errorKind(e,"session_failed");
+            throw e;
         }
+        lastError="session_missing";
         throw new IllegalStateException("Missing session");
     }
     synchronized void export(Writer out)throws Exception{
@@ -233,10 +395,9 @@ final class Journal extends SQLiteOpenHelper {
             if(count!=staged){lastError="count_mismatch";discard();return false;}
             SQLiteDatabase db=getWritableDatabase();
             JSONArray ids=new JSONArray(removed);
-            byte[] bytes=meta.getBytes(StandardCharsets.UTF_8);
             db.beginTransaction();
             try{
-                saveMeta(db,bytes);
+                saveMeta(db,meta);
                 for(int i=0;i<ids.length();i++)db.delete("sessions","id=?",new String[]{ids.getString(i)});
                 if(staged!=0){
                     db.execSQL("INSERT OR REPLACE INTO sessions SELECT * FROM pending");
@@ -249,6 +410,6 @@ final class Journal extends SQLiteOpenHelper {
             lastError="";
             legacy.delete(); // The old JSON remains intact until the first successful transaction.
             return true;
-        }catch(Exception e){lastError="commit_failed";discard();return false;}
+        }catch(Exception e){ledgerCache.clear();ledgerCached=false;lastError=errorKind(e,"commit_failed");discard();return false;}
     }
 }

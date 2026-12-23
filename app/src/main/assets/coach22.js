@@ -484,6 +484,30 @@ function partialNote31(a){
   (missing.includes('exercise')?'Cadence supplied a practice exercise. ':'')+
   (missing.includes('assessment eligibility')?'No level estimate was saved.':'')+'</p>';
 }
+function successfulUsage22(r){
+ const a=r?.ai||{};
+ const wins=[];
+ const seen=new Set();
+ for(const g of Array.isArray(a.grammarUse)?a.grammarUse:[]){
+  if(!g?.quote)continue;
+  const key='g:'+C.cleanPhrase(g.quote);
+  if(seen.has(key))continue;
+  seen.add(key);
+  wins.push({label:g.key?C.skillTag(g.key):'Grammar',quote:g.quote});
+  if(wins.length>=3)break;
+ }
+ for(const w of Array.isArray(a.wordUse)?a.wordUse:[]){
+  if(wins.length>=3)break;
+  if(w?.verdict!=='fits'||!w.quote)continue;
+  const key='w:'+C.cleanPhrase(w.quote);
+  if(seen.has(key))continue;
+  seen.add(key);
+  wins.push({label:w.phrase||'Vocabulary',quote:w.quote});
+ }
+ if(!wins.length)return '';
+ return '<div class="usageWins11"><small>What worked well</small>'+
+  wins.map(w=>'<p><b>'+esc(w.label)+'</b> · “'+esc(w.quote)+'”</p>').join('')+'</div>';
+}
 function quickReview22(r,summaryOnly=false){
  const a=r.ai;
  const focus=clean20(a.focus,1500),strength=clean20(a.strength,1500);
@@ -496,7 +520,8 @@ function quickReview22(r,summaryOnly=false){
   };
   return partialNote31(a)+'<article class="coach review22">'+eyebrow(a.grammarOnly?'Grammar focus':'Your next step')+
    preview(focus,'Focus')+
-   (strength&&strength!==focus?preview(strength,'Strengths'):'')+'</article>';
+   (strength&&strength!==focus?preview(strength,'Strengths'):'')+
+   successfulUsage22(r)+'</article>';
  }
  const view=state.prefs.feedbackView||'Balanced';
  const extra=coachEvidence28(r)+progressSince22(r)+repeatedLanguage31(r)+grammarCard(r);
@@ -1111,6 +1136,96 @@ function vocabularySummary22(p=profile(),sinceDay=0){
   if(e?.last!=null&&e.last>=sinceDay)totals.used++;
  }
  return totals;
+}
+const collocationPatterns15=[
+ {simple:'very good',upgrades:['highly effective','well-suited','a strong choice'],pattern:'prove highly effective when + -ing',example:'A short trial proved highly effective when introducing the new timetable.'},
+ {simple:'very bad',upgrades:['counterproductive','a major setback','unsustainable'],pattern:'turn out to be counterproductive',example:'Rushing the handover turned out to be counterproductive.'},
+ {simple:'big problem',upgrades:['a pressing issue','a major constraint','a serious bottleneck'],pattern:'pose a serious constraint on + noun',example:'Limited storage poses a serious constraint on weekend deliveries.'},
+ {simple:'a lot of',upgrades:['a substantial amount of','a wide range of','considerable'],pattern:'require considerable + noun',example:'Coordinating three teams requires considerable preparation.'},
+ {simple:'really important',upgrades:['crucial','a top priority','decisive'],pattern:'play a decisive role in + -ing',example:'Clear expectations play a decisive role in avoiding delays.'},
+ {simple:'make a decision',upgrades:['reach a consensus','weigh up the options','settle on a plan'],pattern:'weigh up the trade-offs before + -ing',example:'We need to weigh up the trade-offs before committing to a date.'},
+ {simple:'think about',upgrades:['take into account','reconsider','evaluate'],pattern:'take + noun + into account',example:'The committee should take commuting times into account.'},
+ {simple:'get better',upgrades:['make steady progress','gain confidence','sharpen'],pattern:'make measurable progress in + noun',example:'Daily speaking helped her make measurable progress in fluency.'}
+];
+function passiveVocabulary15(p=profile()){
+ const items=[];
+ const seen=new Set();
+ for(const w of [...(p.deck||[]),...(p.personalWords22||[])]){
+  const key=normalPhrase(w.phrase);
+  if(!key||seen.has(key))continue;
+  seen.add(key);
+  const ev=w.evidence22||wordEvidence22(w);
+  const understood=ev.stage==='recognition'||ev.stage==='recall'||(w.stage||0)>=1;
+  const rarelySpoken=ev.last===null&&ev.stage!=='spontaneous'&&ev.stage!=='retained';
+  if(understood&&rarelySpoken){
+   items.push({phrase:w.phrase,meaning:w.meaning||'',stage:ev.stage,recallStage:w.stage||0,lapses:w.lapses||0,contexts:w.contexts||0,topic:w.topic||''});
+  }
+ }
+ return items.sort((a,b)=>b.recallStage-a.recallStage||b.lapses-a.lapses||a.phrase.localeCompare(b.phrase));
+}
+function simpleVocabDependence15(rows=[]){
+ const counts=new Map();
+ for(const r of rows){
+  if(!r||r.flagged)continue;
+  const text=(' '+phraseText(r.mode==='live'?(r.turns||[]).filter(t=>t.who==='input').map(t=>t.text).join(' '):(r.caption||r.ai?.transcript||''))+' ');
+  if(text.trim().length<12)continue;
+  for(const entry of collocationPatterns15){
+   if(text.includes(' '+entry.simple+' ')){
+    const cur=counts.get(entry.simple)||{entry,sessions:0};
+    cur.sessions++;
+    counts.set(entry.simple,cur);
+   }
+  }
+ }
+ return [...counts.values()].filter(x=>x.sessions>=2).sort((a,b)=>b.sessions-a.sessions).map(x=>({
+  simple:x.entry.simple,sessions:x.sessions,upgrades:x.entry.upgrades,pattern:x.entry.pattern,example:x.entry.example
+ }));
+}
+function adaptiveInterval15(stage=0,lapses=0,independentDays=0){
+ const base=[1,1,3,7,14,30,60,90][Math.max(0,Math.min(7,stage))]||1;
+ if(lapses>=2)return Math.max(1,Math.round(base*0.6));
+ if(independentDays>=2&&stage>=2)return Math.min(90,Math.round(base*1.25));
+ return base;
+}
+function delayedRecallTask15(w,usedContexts=[]){
+ if(!w||!w.phrase)return null;
+ const domains=[
+  ['work','Explain a schedule change to a colleague without reading from notes.'],
+  ['travel','Handle an unexpected route change while speaking to a travel companion.'],
+  ['community','Propose a practical improvement at a local neighbourhood meeting.'],
+  ['study','Explain a difficult trade-off to a study partner in your own words.'],
+  ['everyday','Give a friend a clear recommendation between two competing plans.']
+ ];
+ const used=new Set((usedContexts||[]).map(x=>String(x||'').toLowerCase()));
+ const chosen=domains.find(([d])=>!used.has(d))||domains[0];
+ const cue=w.meaning?'Express this idea in your own sentence: '+w.meaning:'Use the target expression naturally in this new situation.';
+ return {domain:chosen[0],prompt:chosen[1]+' '+cue,hint:'',modelAnswer:null,showAnswer:false,unfamiliar:true,targetKey:normalPhrase(w.phrase)};
+}
+function personalizedGrammarDrill15(p=profile(),limit=3){
+ const dismissed=new Set([...(p.dismissedTags||[]),...(p.mastered||[])].map(t=>C.skillTag(t)));
+ const drills=[];
+ const seen=new Set();
+ for(const e of (p.errors||[])){
+  const tag=C.skillTag(e.tag||e.better);
+  if(!tag||dismissed.has(tag)||seen.has(tag)||e.strictMastered)continue;
+  seen.add(tag);
+  drills.push({
+   tag,
+   due:e.due,
+   count:e.count||1,
+   prompt:'Speak for 45 seconds in a new situation where you must apply '+tag+' accurately without hints.',
+   hint:'',
+   modelAnswer:null,
+   unfamiliar:true
+  });
+  if(drills.length>=limit)break;
+ }
+ return drills;
+}
+function canAwardMastery15(evidence){
+ if(!evidence||typeof evidence!=='object')return false;
+ if(evidence.recognitionOnly||evidence.assistedOnly||evidence.stage==='recognition'||evidence.stage==='recall'||evidence.stage==='guided')return false;
+ return (evidence.independentDays||0)>=2&&(evidence.distinctContexts||0)>=2;
 }
 function liveWordRecall22(w){
  const cue=practiceCue32(w);

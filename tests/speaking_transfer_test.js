@@ -167,7 +167,7 @@ for (const options of [
 ]) assert.equal(practice.selectExercise(options), null);
 
 const paths = practice.listAdvancedPaths();
-assert.deepEqual(paths.map(path => path.id), ['interview', 'workplace', 'academic', 'debate', 'storytelling', 'register']);
+assert.deepEqual(paths.map(path => path.id), ['interview', 'workplace', 'academic', 'debate', 'storytelling', 'register', 'negotiation', 'paraphrase', 'nuance']);
 const scenarioPrompts = new Set();
 for (const path of paths) {
   assert.ok(path.focus.length > 25);

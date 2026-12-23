@@ -96,11 +96,11 @@ function Exercises31(names,banks,emphasis){
   function group31(label,keys){
    return section(label)+list(keys.map(k=>line(...catalog[k],'studioLesson',k)).join(''));
   }
-  return group31('Listening',['listen','dictation'])+group31('Pronunciation',['sound','link','stress'])+
+  return group31('Pronunciation',['sound','link','stress'])+
    group31('Sentence drills',['gap','change'])+group31('Speaking prompts',['picture','rapid','story','life','debate']);
  }
  function adaptive(){
-  const kinds=['listen','dictation','gap','change'];
+  const kinds=['gap','change'];
   const scored=events().filter(e=>kinds.includes(e.kind)&&typeof e.correct==='boolean');
   const last=scored.slice(-1)[0];
   const k=last&&(!last.correct||last.hinted)?last.kind:kinds[(kinds.indexOf(last?.kind)+1)%kinds.length];
@@ -213,7 +213,8 @@ function Exercises31(names,banks,emphasis){
   return tools(btn('studioModel',label,'soft','sound')+btn('studioSlow','Play slowly','soft','clock'));
  }
  function footer(d){
-  return (following(d.kind,d.i)?btn('studioSkip','Next prompt','link','arrow'):btn('studioFinish','End activity','link'))+all();
+  const back=isClip(d.kind)||isShadow(d.kind)?btn('dismiss','Done','link'):all();
+  return (following(d.kind,d.i)?btn('studioSkip','Next prompt','link','arrow'):btn('studioFinish','End activity','link'))+back;
  }
  function show(d){
   const {kind:k,i,hinted}=d;
@@ -227,8 +228,8 @@ function Exercises31(names,banks,emphasis){
    '<div class="studioPrompt">'+(k==='stress'?emphasis(s):esc(textFor(k,i)))+'</div><p>'+esc(h)+'</p>'+
    (k==='rapid'?'<small>You have 10 seconds once recording starts.</small>':'')+chunks+example+
    (shadow||hinted?playback('Hear example'):form?btn('studioReveal','Show example','soft','book'):''),
-   btn('studioRecord',shadow?'Shadow this line':form?'Record my sentence':k==='rapid'?'Try a 10-second reply':'Record my response','btn','mic')+
-   (!form?btn('studioDone','I practised aloud','link','tick'):'')+footer(d));
+   btn('studioRecord',shadow?'Shadow this line (ZIPA)':form?'Record my sentence':k==='rapid'?'Try a 10-second reply':'Record my response','btn','mic')+
+   (!form&&!shadow?btn('studioDone','I practised aloud','link','tick'):'')+footer(d));
  }
  function update(d){
   if(d&&valid(d.kind,d.i)&&Learning31.record(null,d))show(d);
@@ -243,14 +244,26 @@ function Exercises31(names,banks,emphasis){
   clearSound();
   sheet(names[k],'<div class="studioAnswer" role="status"><b>'+
    (correct===null?'Practice logged':correct?'Matched':'Keep practising')+'</b>'+body+'</div>',
-   (following(k,i)?btn('studioLesson',k==='story'?'Next episode':'Next prompt','btn','arrow',k+'-'+(i+1)):'')+
-   btn('studioLesson','Try again','btn alt','refresh',k+'-'+i)+all());
+   (isClip(k)?btn('studioShadowClip','Shadow this line (ZIPA)','btn','mic',k+'-'+i):'')+
+   (following(k,i)?btn('studioLesson',k==='story'?'Next episode':'Next prompt',isClip(k)?'btn alt':'btn','arrow',k+'-'+(i+1)):'')+
+   btn('studioLesson','Try again','soft','refresh',k+'-'+i)+(isClip(k)||isShadow(k)?btn('dismiss','Done','link'):all()));
  }
  function speak(text,slow){
   clearSound();send('speak',{text,...(slow?{rate:.65}:{})});
  }
  const normalize=s=>s.toLowerCase().replace(/[.,?!]/g,'').replace(/\s+/g,' ').trim();
  function action(a,v){
+  if(a==='studioShadowClip'){
+   const match=/^(listen|dictation)-(\d+)$/.exec(String(v||''));
+   if(match&&valid(match[1],Number(match[2]))){
+    const ck=match[1],ci=Number(match[2]);
+    clearSound();
+    begin('shadow',{seconds:30,override:{
+     heading:names[ck],prompt:'Repeat the line you just heard.',text:clips[ci][1],hint:[],question:'',prep:0,slot:-1
+    }});
+   }
+   return true;
+  }
   if(['studioLesson','studioDue','studioExample'].includes(a)){
    const match=/^([a-z]+)(?:-(\d+))?$/.exec(v);
    if(!match)return true;
@@ -291,8 +304,10 @@ function Exercises31(names,banks,emphasis){
    case 'studioDone':if(!isForm(k)&&!isClip(k))result(d,null,'<p>Self-reported practice</p>');break;
    case 'studioAnswer':
     if(k==='listen'&&d.played&&/^[012]$/.test(v)){
-     const [,line,,key]=clips[i];
-     result(d,+v===key,'<p>'+esc(line)+'</p><small>Answer</small><b>'+esc(clips[i][key+4])+'</b>');
+     const [,line,,key]=clips[i],picked=+v;
+     const rows=clips[i].slice(4).map((opt,j)=>'<li class="choiceResult33'+(j===key?' correct':'')+(j===picked?' selected':'')+'">'+esc(opt)+
+      (j===picked?'<small>'+(j===key?'Your answer · Correct':'Your answer')+'</small>':j===key?'<small>Correct answer</small>':'')+'</li>').join('');
+     result(d,picked===key,'<p>'+esc(line)+'</p><ul class="choiceResults33">'+rows+'</ul>');
     }
     break;
    case 'studioCheck':

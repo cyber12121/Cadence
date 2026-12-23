@@ -7,14 +7,24 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.*;
-import java.util.function.BiConsumer;
 
 final class ZipaReader {
     // Keep the session scoped to one isolated word to release model memory after practice.
     static synchronized String read(AssetManager assets,byte[] pcm)throws Exception{
+        return readWord(assets,pcm,null).ipa;
+    }
+    static synchronized ZipaFeatures.Decoded readWord(AssetManager assets,byte[] pcm,List<Object[]> units)throws Exception{
         PhonemeScore.Sample word=PhonemeScore.extract(pcm);
         return runRange(assets,pcm,Math.max(0,(word.start-200)*16),
-            Math.min(pcm.length/2,(word.end+200)*16),40,null,null).ipa;
+            Math.min(pcm.length/2,(word.end+200)*16),40,null,unitSink(pcm,units));
+    }
+    private static ZipaFeatures.TokenSink unitSink(byte[] pcm,List<Object[]> units){
+        return units==null?null:(token,startMs,endMs,confidence)->{
+            int centerMs=(startMs+endMs)/2;
+            int durationMs=Math.max(30,endMs-startMs+20);
+            units.add(new Object[]{token,centerMs,
+                ZipaFeatures.energyDb(pcm,startMs,endMs),Math.round(confidence*1000)/1000.0,durationMs});
+        };
     }
     // Offline whole-take IPA estimate for Shadowing (first 16 s of detected speech).
     static synchronized String readSentence(AssetManager assets,byte[] pcm,List<int[]> clips)throws Exception{
@@ -23,8 +33,7 @@ final class ZipaReader {
     static synchronized ZipaFeatures.Decoded readSentence(AssetManager assets,byte[] pcm,List<int[]> clips,
                                                           List<Object[]> units)throws Exception{
         int[] range=sentenceRange(pcm);
-        BiConsumer<String,Integer> emitted=units==null?null:
-            (token,center)->units.add(new Object[]{token,center,ZipaFeatures.energyDb(pcm,center)});
+        ZipaFeatures.TokenSink emitted=unitSink(pcm,units);
         ZipaFeatures.Decoded decoded=runRange(assets,pcm,range[0],range[1],180,clips,emitted);
         return range[1]<range[2]&&!decoded.truncated?new ZipaFeatures.Decoded(decoded.ipa,true):decoded;
     }
@@ -52,10 +61,20 @@ final class ZipaReader {
         int end=Math.min(n,Math.min(start+16*16000,detectedEnd+20*hop));
         return new int[]{start,end,detectedEnd};
     }
+    private static volatile String[] cachedTokens;
+    private static String[] loadTokens(AssetManager assets)throws IOException{
+        String[] existing=cachedTokens;
+        if(existing!=null)return existing;
+        try(InputStream in=assets.open("zipa/tokens.txt")){
+            String[] loaded=ZipaFeatures.vocabulary(in);
+            cachedTokens=loaded;
+            return loaded;
+        }
+    }
     private static ZipaFeatures.Decoded runRange(AssetManager assets,byte[] pcm,int start,int end,int maxChars,
-                                               List<int[]> clips,BiConsumer<String,Integer> emitted)throws Exception{
+                                               List<int[]> clips,ZipaFeatures.TokenSink emitted)throws Exception{
         float[][] frames=ZipaFeatures.extract(pcm,start,end);
-        String[] tokens=ZipaFeatures.vocabulary(assets.open("zipa/tokens.txt"));
+        String[] tokens=loadTokens(assets);
         OrtEnvironment env=OrtEnvironment.getEnvironment();
         try(AssetFileDescriptor fd=assets.openFd("zipa/model.w8.onnx");
             FileInputStream input=fd.createInputStream();

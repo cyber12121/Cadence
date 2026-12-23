@@ -133,8 +133,12 @@ def check_python_dependencies(path: Path, text: str) -> tuple[bool, list[str], i
             missing.append("missing gson-*.jar (in Android SDK cmdline-tools or Gradle wrapper cache)")
 
     if re.search(r"TemporaryDirectory\s*\(\s*dir\s*=\s*root\s*/\s*['\"]build['\"]", text):
-        if not (ROOT / "build").is_dir():
-            missing.append("missing build/ directory for temporary test files")
+        build_dir = ROOT / "build"
+        if not build_dir.is_dir():
+            try:
+                build_dir.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                missing.append(f"cannot create build/ directory for temporary test files: {exc}")
 
     if re.search(r"subprocess\.\w+\(\s*\[\s*['\"]node['\"]", text):
         if not find_node():

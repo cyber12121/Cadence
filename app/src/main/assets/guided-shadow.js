@@ -16,9 +16,10 @@ window.GuidedShadow=(()=>{
 
   const recording=phase==='record',waiting=phase==='wait',busy=phase==='check';
   const score=result?pronScore21(result):null;
-  const words=score==null?[]:pronAligned21(result).words;
+  const words=result?pronAligned21(result)?.words||[]:[];
   const analysis=!result?'': '<section class="gsAnalysis" aria-live="polite">'+
-   '<b>ZIPA · '+(score==null?'No reliable match':score+'% sound match')+'</b>'+
+   (score==null?'<b>No reliable match</b>':pronGaugeSvg21(score)+'<small>Offline sound match</small>')+
+   (words.some(w=>w.status!=='uncertain')?btn('pronBreakdown21','Breakdown','soft','book'):'')+
    (words.length?'<div class="pronWords21">'+words.map((w,i)=>btn('gsWord',esc(w.word),'pronWord21 '+w.status,'',i)).join('')+'</div><small>Tap a word to compare sounds. Offline practice estimate.</small>':
     '<p>'+esc(result.zipa21.truncated?'Partial recording. Try a shorter take.':result.zipa21.issue||'Try again in a quieter place.')+'</p>')+
    (result.zipa21.ipa?'<details><summary>Detected sounds</summary><p class="ipa39">'+esc(result.zipa21.ipa)+'</p><small>ZIPA-CR Small · CC BY 4.0</small></details>':'')+'</section>';
@@ -74,7 +75,7 @@ window.GuidedShadow=(()=>{
    if(!take||v?.id!==take)return false;
    if(phase!=='check')return true;
    phase='';
-   result={text:current.text,zipa21:cleanZipa39(v)||{issue:clean20(v.issue,180)||'Unable to analyse this take.'}};
+   result={id:take,guided21:true,text:current.text,zipa21:cleanZipa39(v)||{issue:clean20(v.issue,180)||'Unable to analyse this take.'}};
   }else if(name==='started'&&phase==='wait'){phase='record';tick=setInterval(meterTick,120)}
   else if(name==='stopped'&&phase==='wait'){
    phase='';
@@ -97,7 +98,7 @@ window.GuidedShadow=(()=>{
  function play(key){
   silence();source=key;
   if(key==='a')send('shadowReference',{asset:current.audio_asset,speed,loop});
-  else send('play',{id:take,speed:1});
+  else send('play',{id:take,speed});
  }
  function action(a,v){
   if(a==='gsHistory'&&!phase){silence();progress=true;limit=10;render();return true}
@@ -121,6 +122,11 @@ window.GuidedShadow=(()=>{
    }
    return true;
   }
+  if(current&&result&&a.startsWith('pron')){
+   if(phase)return true;
+   source='';
+   return pronAction(a,v,null,result);
+  }
   if(!current||!a.startsWith('gs'))return false;
   if(phase&&!(phase==='record'&&a==='gsRecord'))return true;
   error='';
@@ -128,9 +134,7 @@ window.GuidedShadow=(()=>{
    const w=pronAligned21(result)?.words[Number(v)];
    if(!w)return true;
    silence();render(false);
-   sheet(w.word,syllables21(w.word,true)+'<div class="grDetail"><h3>Sound comparison</h3>'+
-    w.phones.map(p=>'<p>'+esc(p.expected||'—')+' → '+esc(p.heard||'—')+' · '+esc(pronWordStatus21[p.status]||'Unclear')+'</p>').join('')+
-    '<small>Target → heard</small>'+pronTips21([w]).map(t=>'<p>'+esc(t.tip)+'</p>').join('')+'</div>',btn('dismiss','Back to lesson','link'));
+   pronWordSheet21(result,w,Number(v));
    return true;
   }
   if(a==='gsRate'||a==='gsLoop'){

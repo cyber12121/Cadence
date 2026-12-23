@@ -96,10 +96,10 @@ const Progress31=(()=>{
   return r.mode==='shadow'&&target21(r.phone21)&&!r.match21?.issue&&Number.isInteger(r.match21?.score)&&
    r.match21.score>=0&&r.match21.score<=100;
  }
- function achievements(rows){
+ function achievements(rows,activity=[]){
   const ids=new Set(rows.map(r=>r.id));
   const voice=rows.filter(r=>seconds(r)>0);
-  const quiz=(state.journal.learning31?.events||[]).filter(e=>e.kind==='repairquiz');
+  const quiz=activity.filter(e=>e.kind==='repairquiz');
   const badges=[
    ['Correction practice',quiz.filter(e=>e.correct).length>=5,'Choose five correct answers','tick'],
    ['First voice',voice.length>=1,'Record a speaking take','mic'],
@@ -285,19 +285,214 @@ const Progress31=(()=>{
    countLabel(stats.size,'exercise type'));
  }
 
+ const axes16=['accuracy','range','fluency','coherence','interaction'];
+ const estimateNotice16='CEFR levels are practice estimates only, not certified exam scores.';
+ const isAssisted16=r=>Boolean(r&&(r.usedHint||r.assisted||r.scaffolded||r.mode==='shadow'||r.mode==='guided'));
+ const isUncertain16=r=>Boolean(r&&(r.uncertainTranscript||r.ai?.uncertainTranscript||(typeof C.transcriptUncertain==='function'&&C.transcriptUncertain(r))));
+
+ function monthlyBenchmark16(rows,now=Date.now()){
+  const today=C.dayNo(now);
+  const clean=cleanSessions(rows||[],now).filter(r=>!r.incomplete&&!r.edited);
+  let excludedAssisted=0,excludedUncertain=0;
+  const independent=[];
+  for(const r of clean){
+   if(isAssisted16(r)){excludedAssisted++;continue}
+   if(isUncertain16(r)){excludedUncertain++;continue}
+   const scores=Object.fromEntries(axes16.map(k=>[k,rating(r,k)]));
+   const ratedAxes=axes16.filter(k=>scores[k]);
+   if(!ratedAxes.length)continue;
+   independent.push({source:r,time:r.time,day:C.dayNo(r.time),scores,ratedAxes});
+  }
+  const current=independent.find(s=>today-s.day<30)||independent[0]||null;
+  const comparablePrior=current?independent.filter(s=>
+   s.time<current.time&&C.comparable(current.source,s.source)&&
+   axes16.every(k=>Boolean(s.scores[k])===Boolean(current.scores[k]))
+  ):[];
+  // Prefer a comparable baseline from 21-60 days earlier; fall back to any comparable earlier sample >=7d apart, else any comparable earlier sample.
+  const baseline=current?(
+   comparablePrior.find(s=>current.day-s.day>=21&&current.day-s.day<=60)||
+   comparablePrior.find(s=>current.day-s.day>=7)||
+   comparablePrior[0]||null
+  ):null;
+  const deltas={};
+  const improvedAxes=[],persistentWeakAxes=[];
+  const levelIdx=lv=>C.levels.indexOf(lv);
+  for(const k of axes16){
+   const cur=current?.scores[k]||null,prev=baseline?.scores[k]||null;
+   if(cur&&prev){
+    const d=levelIdx(cur)-levelIdx(prev);
+    deltas[k]=d;
+    if(d>0)improvedAxes.push(k);
+    if(d<=0&&levelIdx(cur)<=levelIdx('B1'))persistentWeakAxes.push(k);
+   }else{
+    deltas[k]=null;
+   }
+  }
+  // Plateau check: >=3 comparable independent samples with no net gain on any axis.
+  const chain=current?[current,...comparablePrior].slice(0,4):[];
+  const plateau=chain.length>=3&&axes16.some(k=>chain[0].scores[k])&&
+   axes16.every(k=>{
+    const a=chain[0].scores[k],b=chain[chain.length-1].scores[k];
+    return !a||!b||levelIdx(a)<=levelIdx(b);
+   });
+  const evidence=current&&baseline?{
+   comparableCount:comparablePrior.length+1,
+   currentDay:current.day,
+   baselineDay:baseline.day,
+   spanDays:current.day-baseline.day,
+   mode:current.source.mode,
+   level:current.source.level||state.level||'B1'
+  }:null;
+  return {
+   axes:axes16.slice(),current,baseline,comparable:Boolean(current&&baseline),
+   deltas,improvedAxes,persistentWeakAxes,plateau,
+   excludedAssisted,excludedUncertain,evidence,
+   estimateOnly:true,notice:estimateNotice16
+  };
+ }
+
+ function weeklySummary16(rows,p=null,now=Date.now()){
+  const today=C.dayNo(now);
+  const clean=cleanSessions(rows||[],now);
+  const inWindow=(offset,len)=>clean.filter(r=>{const age=today-C.dayNo(r.time);return age>=offset&&age<offset+len});
+  const thisWeek=inWindow(0,7),prevWeek=inWindow(7,7);
+  const split=list=>{
+   const independent=list.filter(r=>!isAssisted16(r));
+   const assisted=list.filter(isAssisted16);
+   return {
+    total:list.length,
+    independentCount:independent.length,
+    assistedCount:assisted.length,
+    independentMinutes:Math.round(independent.reduce((t,r)=>t+seconds(r),0)/60),
+    assistedMinutes:Math.round(assisted.reduce((t,r)=>t+seconds(r),0)/60),
+    activeDays:dayCounts(list).size,
+    verifiedReports:independent.filter(r=>r.ai?.usable&&!isUncertain16(r)).length
+   };
+  };
+  const current=split(thisWeek),previous=split(prevWeek);
+  const bench=monthlyBenchmark16(rows,now);
+  const weaknesses=[];
+  for(const w of (p?.weaknesses||[]))if(w?.tag||w?.title)weaknesses.push(w.tag||w.title);
+  if(!weaknesses.length&&Array.isArray(p?.errors)){
+   for(const e of p.errors)if(!e.mastered&&(e.count||1)>=2&&e.tag)weaknesses.push(e.tag);
+  }
+  const forgotten=(p?.forgottenSkills||[]).map(s=>s.tag||s.title).filter(Boolean);
+  const plateau=bench.plateau||Boolean(typeof DayPlan!=='undefined'&&typeof DayPlan.detectPlateau13==='function'&&
+   DayPlan.detectPlateau13({log:clean,skillLifecycle:p?.skillLifecycle||[]},today)?.detected);
+  const actions=[];
+  if(forgotten.length)actions.push('Re-activate forgotten skill in an unassisted speaking task: '+forgotten[0]+'.');
+  if(weaknesses.length)actions.push('Target persistent weakness ('+weaknesses[0]+') without hints in a 2-minute solo or Live turn.');
+  if(plateau)actions.push('Break the plateau by switching to an unfamiliar role-play or negotiation scenario without hints.');
+  if(!bench.comparable)actions.push('Complete two unassisted speaking sessions in the same mode and level to establish a comparable monthly benchmark.');
+  if(!actions.length){
+   const weakest=bench.current?axes16.filter(k=>bench.current.scores[k])
+    .sort((a,b)=>C.levels.indexOf(bench.current.scores[a])-C.levels.indexOf(bench.current.scores[b]))[0]:null;
+   actions.push(weakest&&C.advice?.[weakest]?C.skills[weakest]+': '+C.advice[weakest]:'Keep building independent speaking consistency on a fresh topic without hints.');
+  }
+  const evidence=[];
+  if(bench.comparable&&bench.evidence){
+   evidence.push('Compared '+bench.evidence.comparableCount+' unassisted '+bench.evidence.mode+' samples over '+bench.evidence.spanDays+' days.');
+   if(bench.improvedAxes.length)evidence.push('Higher estimate on: '+bench.improvedAxes.map(k=>C.skills[k]||k).join(', ')+'.');
+   else evidence.push('No verified level increase across comparable unassisted samples yet.');
+  }else{
+   evidence.push('No comparable unassisted baseline yet ('+bench.excludedAssisted+' assisted and '+bench.excludedUncertain+' uncertain samples excluded).');
+  }
+  return {
+   current,previous,
+   independentRatio:current.total?Number((current.independentCount/current.total).toFixed(2)):0,
+   persistentWeaknesses:[...new Set(weaknesses)].slice(0,5),
+   forgottenSkills:[...new Set(forgotten)].slice(0,5),
+   plateau,
+   benchmark:bench,
+   evidence,
+   nextActions:actions.slice(0,3),
+   estimateOnly:true,
+   notice:estimateNotice16
+  };
+ }
+
+ const calibrationFixtures16=[
+  {
+   id:'cal-a2-routine',band:'A2',mode:'topic',assisted:false,uncertainTranscript:false,
+   transcript:'Yesterday I go to the market with my sister. We buy some vegetables and we cook dinner at home. It was very good and I like cooking.',
+   expectedBounds:{accuracy:['A1','A2'],range:['A1','A2'],fluency:['A2','B1'],coherence:['A2','B1'],interaction:['A1','B1']},
+   criteria:'Frequent past-tense slips (go/buy), basic connectors (and), limited lexical range.'
+  },
+  {
+   id:'cal-b1-work',band:'B1',mode:'live',assisted:false,uncertainTranscript:false,
+   transcript:'I usually prefer working from home because it saves me an hour of commuting, although sometimes it is harder to coordinate quickly with my team when a deadline changes.',
+   expectedBounds:{accuracy:['B1','B2'],range:['B1','B2'],fluency:['B1','B2'],coherence:['B1','B2'],interaction:['B1','B2']},
+   criteria:'Clear connected clauses with although/because, functional everyday vocabulary, occasional simplicity.'
+  },
+  {
+   id:'cal-b2-tradeoff',band:'B2',mode:'live',assisted:false,uncertainTranscript:false,
+   transcript:'On balance, I see why management wants everyone back in the office, yet imposing a rigid policy risks losing experienced staff who have already proven they deliver remotely.',
+   expectedBounds:{accuracy:['B2','C1'],range:['B2','C1'],fluency:['B2','C1'],coherence:['B2','C1'],interaction:['B2','C1']},
+   criteria:'Controlled concession, natural collocations (on balance, rigid policy), structured argument.'
+  },
+  {
+   id:'cal-c1-nuance',band:'C1',mode:'live',assisted:false,uncertainTranscript:false,
+   transcript:'While the pilot data looks encouraging on the surface, we ought to treat those early gains cautiously until we rule out selection bias and verify retention across a full quarter.',
+   expectedBounds:{accuracy:['C1','C2'],range:['C1','C2'],fluency:['B2','C2'],coherence:['C1','C2'],interaction:['C1','C2']},
+   criteria:'Precise hedging, idiomatic academic/professional register, cohesive complex subordination.'
+  },
+  {
+   id:'cal-assisted-guard',band:'B1',mode:'topic',assisted:true,uncertainTranscript:false,
+   transcript:'Furthermore, the proposed framework mitigates operational bottlenecks substantially.',
+   expectedBounds:{eligibleForBenchmark:false},
+   criteria:'Assisted/hinted output must be excluded from independent benchmark claims to prevent score inflation.'
+  }
+ ];
+
+ function evaluateCalibration16(fixture,predicted){
+  if(!fixture)return {pass:false,reasons:['missing fixture']};
+  const reasons=[];
+  if(fixture.expectedBounds?.eligibleForBenchmark===false){
+   if(predicted?.countedInBenchmark)reasons.push('assisted or uncertain sample must not count in independent benchmark');
+   return {pass:!reasons.length,reasons};
+  }
+  const idx=lv=>C.levels.indexOf(lv);
+  for(const k of axes16){
+   const bounds=fixture.expectedBounds?.[k];
+   if(!bounds)continue;
+   const got=predicted?.[k];
+   if(!C.levels.includes(got)){reasons.push(k+': missing valid CEFR estimate');continue}
+   if(idx(got)<idx(bounds[0])||idx(got)>idx(bounds[1])){
+    reasons.push(k+': '+got+' outside calibrated range '+bounds[0]+'-'+bounds[1]);
+   }
+  }
+  return {pass:!reasons.length,reasons};
+ }
+
+ function benchmarkCard16(rows,p,now){
+  const w=weeklySummary16(rows,p,now);
+  const b=w.benchmark;
+  const status=b.comparable?
+   (b.improvedAxes.length?countLabel(b.improvedAxes.length,'axis','axes')+' higher over '+b.evidence.spanDays+' days':'Steady across '+b.evidence.comparableCount+' comparable samples'):
+   'Waiting for comparable baseline';
+  const body=
+   dataLine('Independent vs assisted (7d)',w.current.independentCount+' independent · '+w.current.assistedCount+' assisted')+
+   (w.persistentWeaknesses.length?dataLine('Persistent focus',esc(w.persistentWeaknesses.slice(0,2).join(', '))):'')+
+   (w.plateau?'<small>Plateau signal: recent comparable samples show flat estimates. Try a new task context without hints.</small>':'')+
+   '<small>'+esc(w.evidence.join(' '))+'</small>'+
+   '<p><b>Next action:</b> '+esc(w.nextActions[0])+'</p>'+
+   '<small>'+esc(estimateNotice16)+'</small>';
+  return details('Benchmark & next actions',body,status);
+ }
+
  function view(sessions,p=profile()){
   const now=Date.now(),today=C.dayNo(now);
   const known=cleanSessions(state.log,now),filtered=cleanSessions(sessions,now);
   const activity=events(now),exercises=activity.filter(e=>has10(exerciseNames,e.kind));
   const counts=dayCounts(known,exercises);
-  const choices=(state.journal.learning31?.events||[]).filter(e=>e.kind==='repairquiz').slice(-10);
+  const choices=activity.filter(e=>e.kind==='repairquiz').slice(-10);
   const due=choices.length?C.errors(learningState()).filter(e=>!e.strictMastered&&e.due<=today).length:0;
   const summary=choices.length?details('Correction practice',box('<b>'+choices.filter(e=>e.correct).length+' of '+choices.length+' recent choices correct</b><small>Recognition only · '+due+' corrections due</small>'),choices.filter(e=>e.correct).length+'/'+choices.length):'';
-  return '<div class="progress31">'+period(known,exercises,today,7,true)+radar(filtered)+
+  return '<div class="progress31">'+period(known,exercises,today,7,true)+radar(filtered)+benchmarkCard16(filtered,p,now)+
    details('Practice reports',period(known,exercises,today,30)+heatmap(counts,today))+
    details('Grammar, words and pronunciation',grammarTree(p)+wordProgress(p)+pronunciation(filtered)+completion(exercises))+
-   details('Goals and achievements',challenges(known,exercises,today)+achievements(known)+personalRecords(known,exercises,counts))+summary+'</div>';
+   details('Goals and achievements',challenges(known,exercises,today)+achievements(known,activity)+personalRecords(known,exercises,counts))+summary+'</div>';
  }
 
- return {view,action:()=>false};
+ return {view,action:()=>false,weeklySummary16,monthlyBenchmark16,calibrationFixtures16,evaluateCalibration16};
 })();

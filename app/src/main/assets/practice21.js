@@ -3,18 +3,44 @@ let scoring21='',videoAvailable21=false,pronRate21=1,shadowZipaBusy21='';
 const referencePitch39=new WeakMap();
 const pronAlignment21=new WeakMap();
 const compactPron21=new WeakMap();
+
 function pronScore21(r){
  if(target21(r?.phone21)&&Number.isInteger(r?.match21?.score))return r.match21.score;
  const aligned=pronAligned21(r);
  if(!aligned||aligned.status==='uncertain')return null;
- const phones=aligned.words.flatMap(w=>w.phones).filter(p=>p.expected);
+ if(Number.isInteger(aligned.score))return aligned.score;
+ const phones=aligned.words.flatMap(w=>w.phones);
  if(!phones.length)return null;
  const matched=phones.filter(p=>p.kind==='match').length;
  return Math.round(100*matched/phones.length);
 }
+// Most recent earlier reliable take for the same target, used for improvement deltas.
+function pronPreviousTake21(r){
+ if(!r||r.flagged||!(r.seconds>0)||typeof state==='undefined'||!Array.isArray(state.log))return null;
+ const pair=target21(r.phone21);
+ if(!pair&&!r.text)return null;
+ let prev=null;
+ for(const row of state.log){
+  if(!row||row.id===r.id||row.mode!=='shadow'||row.flagged||!(row.seconds>0))continue;
+  if(!(row.time<r.time))continue;
+  if(prev&&row.time<=prev.time)continue;
+  const t=pronTake21(row);
+  if(pair?t.phone21!==r.phone21:target21(t.phone21)||!t.text||t.text!==r.text)continue;
+  if(!pair&&Number.isFinite(pronAligned21(r)?.score)!==Number.isFinite(pronAligned21(t)?.score))continue;
+  const score=pronScore21(t);
+  if(score==null)continue;
+  prev={row:t,time:row.time,score};
+ }
+ return prev;
+}
+function pronDelta21(r,score=pronScore21(r)){
+ if(score==null)return null;
+ const prev=pronPreviousTake21(r);
+ return prev?{score,previous:prev.score,delta:score-prev.score}:{score,previous:null,delta:null};
+}
 function pronGaugeSvg21(score){
  const pct=Math.max(0,Math.min(100,score));
- const color=pct>=75?'#22c55e':pct>=45?'#f59e0b':'#ef4444';
+ const color=pct>=90?'#22c55e':pct>=80?'#eab308':pct>=60?'#f97316':'#ef4444';
  const r=58,cx=78,cy=76;
  const len=Math.PI*r;
  const dash=(len*pct/100).toFixed(1);
@@ -29,8 +55,8 @@ function pronTake21(row){
  if(!compactPron21.has(row)){
   let take=null;
   try{
-   const {id,time,mode,phone21,text,match21,zipa21,flagged,pauses,voice,video21,localClip,own,soundKey,twisterIdx21}=read20(row);
-   take={id,time,mode,phone21,text,match21,zipa21,flagged,pauses,voice,video21,localClip,own,soundKey,twisterIdx21};
+   const {id,time,seconds,mode,phone21,text,match21,zipa21,flagged,pauses,voice,video21,localClip,own,soundKey,twisterIdx21}=read20(row);
+   take={id,time,seconds,mode,phone21,text,match21,zipa21,flagged,pauses,voice,video21,localClip,own,soundKey,twisterIdx21};
   }catch{}
   if(take)compactPron21.set(row,take);
  }
@@ -56,27 +82,6 @@ function firstTakeComparison21(r){
  return more22('firstLatest21','Compare recordings',
   '<div class="takeCompare21">'+sample(first,'First take')+sample(r,latest?'Latest take':'This take')+'</div>');
 }
-function pronWordMarkup21(aligned,fallbackText,isSingle){
- const words=aligned?.words||[];
- if(!words.length)return '<div class="pronTarget21'+(isSingle?'':' sentence')+'">'+esc(fallbackText)+'</div>';
- if(isSingle&&words.length===1){
-  const w=words[0],phones=w.phones||[];
-  const hasErr=w.status==='practice';
-  const spans=phones.length?phones.map(p=>{
-   if(p.kind==='match')return '<span class="pm">'+esc(p.expected)+'</span>';
-   if(p.kind==='omission')return '<span class="pd">↓'+esc(p.expected)+'</span>';
-   if(p.kind==='insertion')return '<span class="pi">+'+esc(p.heard)+'</span>';
-   return '<span class="ps">'+esc(p.expected)+'</span>';
-  }).join(' · '):'';
-  return '<div class="pronTarget21"><span class="'+(hasErr?'hasErr':'')+'">'+esc(w.word)+'</span></div>'+
-   (spans?'<div class="pronPill21" aria-label="Sound breakdown">'+spans+'</div>':'');
- }
- const html=words.map((w,i)=>{
-  const cls=w.status==='match'?'pm':w.status==='practice'?'ps hasErr':'';
-  return '<span class="'+cls+'">'+esc(w.word)+'</span>';
- }).join(' ');
- return '<div class="pronTarget21 sentence">'+html+'</div>';
-}
 function twisterHub21(){
  const items=typeof tongueTwisters28!=='undefined'?tongueTwisters28:[];
  return header('Tongue twisters')+
@@ -100,13 +105,12 @@ function shadowZipaCard21(r,tools=false){
  const z=r.zipa21,busy=shadowZipaBusy21===r.id,alive=canPlay(r);
  const groups=z?.ipa?.split(' ')||[];
  const loops=alive&&z?.clips?.length===groups.length&&groups.length?'<details><summary>Replay sound groups</summary><small>Estimated boundaries. Each clip plays twice.</small><div class="tools playback">'+groups.map((g,i)=>btn('loop39',esc(g),'soft','play',i)).join('')+'</div></details>':'';
- const body=busy?'<p role="status">Checking your recording offline…</p>':
-  z?.ipa?pronComparison21(r,z.ipa,z.truncated):
-  z?.issue?'<p role="status">'+esc(z.issue)+'</p>':
-  '<p>Estimate the sounds you spoke using the bundled offline ZIPA model. No internet or API key required.</p>';
- const act=alive&&!busy?btn('shadowZipa21',z?.ipa?'Re-check sounds offline':'Check sounds offline (ZIPA)','btn alt','sound',r.id):'';
+ const act=alive&&!busy?btn('shadowZipa21',z?.ipa?'Re-check sounds offline':'Check sounds offline','btn alt','sound',r.id):'';
  if(tools)return loops+(z?.ipa?act:'');
- return z?.ipa?more22('soundDetails21','ZIPA pronunciation check',body):body+act;
+ if(busy)return '<p role="status" class="psCheckingNote">Checking sounds…</p>';
+ if(z?.ipa)return '<div class="psHeardIpa" aria-label="Detected sounds">['+esc(z.ipa)+']</div>';
+ if(z?.issue)return '<p role="status" class="psCheckingNote">'+esc(z.issue)+'</p>'+act;
+ return act;
 }
 const pronWordStatus21={match:'Matched',practice:'Practise',uncertain:'Unclear'};
 // ZIPA timestamps are CTC peaks. Play a little context around them, not an exact cut.
@@ -124,6 +128,10 @@ function pronTiming21(words,units){
   p.peak=units[start][1];
   p.endPeak=units[end-1][1];
   p.energy=Math.max(...units.slice(start,end).map(u=>u[2]));
+  const confidence=units.slice(start,end).map(u=>u[3]).filter(n=>Number.isFinite(n)&&n>=0&&n<=1);
+  p.confidence=confidence.length?confidence.reduce((a,b)=>a+b,0)/confidence.length:null;
+  const durSum=units.slice(start,end).reduce((s,u)=>s+(Number.isFinite(u[4])&&u[4]>0?u[4]:0),0);
+  p.duration=Math.max(30,durSum||p.endPeak-p.peak+30);
   start=end;
   while(start<units.length&&!zipaPhones(units[start][0]).length)start++;
  }
@@ -136,10 +144,20 @@ function pronTiming21(words,units){
   w.clip=clip(timed[0].peak,timed[timed.length-1].endPeak);
   for(const p of timed)p.clip=clip(p.peak,p.endPeak);
   const vowels=timed.filter(p=>/^[ɑæʌɔaɛɝeɪioʊuəɚ]/u.test(p.expected));
-  if(w.stress&&w.status==='match'&&vowels.length>=Math.max(2,w.stress)){
-   const ranked=vowels.slice().sort((a,b)=>b.energy-a.energy);
-   if(ranked[0].energy-ranked[1].energy>=4&&ranked[0].energy>-50)
-    w.loudest=vowels.indexOf(ranked[0])+1;
+  if(w.stress&&vowels.length>=Math.max(2,w.stress)){
+   for(const v of vowels)v.prominence=Math.round((v.energy+3*Math.log2(Math.max(30,v.duration||30)/120))*10)/10;
+   const ranked=vowels.slice().sort((a,b)=>b.prominence-a.prominence);
+   const energyRanked=vowels.slice().sort((a,b)=>b.energy-a.energy);
+   if(w.status==='match'&&energyRanked[0].energy-energyRanked[1].energy>=4&&energyRanked[0].energy>-50)
+    w.loudest=vowels.indexOf(energyRanked[0])+1;
+   const gap=ranked[0].prominence-(ranked[1]?.prominence??0);
+   const top=vowels.indexOf(ranked[0])+1;
+   if((top!==w.stress||gap<2.5)&&ranked[0].energy>-55){
+    const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+    const hint=guide?.[w.stress-1]?.hint?.toLowerCase()||'';
+    if(hint)w.stressHint={expected:w.stress,heard:top,gap:Math.round(gap*10)/10,syllable:hint,
+     message:'Try stressing the syllable \u201c'+hint+'\u201d'};
+   }
   }
  }
 }
@@ -148,10 +166,20 @@ function pronAligned21(r){
  const isPair=target21(r.phone21),ipa=isPair?r.match21?.ipa:r.zipa21?.ipa;
  const text=isPair?phonePair21(r.phone21)[r.phone21%2]:r.text;
  if(!text||!ipa||!isPair&&r.zipa21?.truncated||typeof alignZipa!=='function')return null;
+ const units=isPair?r.match21?.units:r.zipa21?.units;
+ const dictionaryReady=typeof zipaDictionaryRows!=='undefined';
  let entry=pronAlignment21.get(r);
- if(!entry||entry.text!==text||entry.ipa!==ipa||entry.units!==r.zipa21?.units){
-  entry={text,ipa,units:r.zipa21?.units,result:alignZipa(text,ipa)};
-  if(!isPair)pronTiming21(entry.result.words,entry.units);
+ if(!entry||entry.text!==text||entry.ipa!==ipa||entry.units!==units||entry.dictionaryReady!==dictionaryReady){
+  entry={text,ipa,units,dictionaryReady,result:alignZipa(text,ipa)};
+  pronTiming21(entry.result.words,entry.units);
+  if(typeof zipaScoreWords==='function'){
+   const scored=zipaScoreWords(entry.result.words);
+   entry.scoring=scored;
+   if(entry.result.status!=='uncertain'&&scored.score!=null){
+    entry.result.score=scored.score;
+    entry.result.band=scored.band;
+   }
+  }
   pronAlignment21.set(r,entry);
  }
  return entry.result;
@@ -177,32 +205,315 @@ function pronTips21(words=[]){
  }
  return picks;
 }
-function pronWordSheet21(r,w,index){
- const phones=w.phones||[];
- const tips=new Map(pronTips21(pronAligned21(r)?.words).filter(p=>p.index===index).map(p=>[p.expected,p.tip]));
- const rows=phones.map(p=>'<tr class="'+p.status+'"><td>'+esc(p.expected||'—')+'</td><td>'+esc(p.heard||'—')+'</td><td>'+
-  (pronWordStatus21[p.status]||'Unclear')+'</td></tr>').join('');
- sheet(w.word,
-  syllables21(w.word,true)+'<small>Offline sound estimates</small>'+
-  (Number.isInteger(w.stress)&&w.stress>0?'<p>Target stress falls on syllable '+w.stress+'.</p>':'')+
-  (rows?'<table class="pronPhones21"><thead><tr><th scope="col">Target</th><th scope="col">Heard</th><th scope="col">Result</th></tr></thead><tbody>'+rows+'</tbody></table>':
-   '<p>'+esc(w.reason||'Too little evidence to compare these sounds.')+'</p>')+
-  (w.loudest?'<p>Your loudest vowel was number '+w.loudest+'. Listen for length and pitch as well as volume.</p>':'')+
-  (w.clip&&canPlay(r)?'<div class="tools playback">'+btn('pronSlice21','My word','soft','play',index)+
-   phones.map((p,i)=>p.clip&&p.status==='practice'?btn('pronSlice21','Slow /'+esc(p.heard)+'/','soft','play',index+'-'+i):'').join('')+'</div><small>Estimated clips include nearby sounds.</small>':'')+
-  (tips.size?box('<b>Try this</b>'+[...tips].map(([sound,tip])=>'<p><b>/'+esc(sound)+'/</b> '+esc(tip)+'</p>').join('')):'')+
-  '<div class="tools playback">'+btn('pronHear21','Hear coach','soft','sound',index)+
-  (canPlay(r)?btn('pronTake21','Play my take','soft','play'):'')+'</div>',
-  btn('pronRetry21','Record this word','btn','mic',index)+btn('dismiss','Back to result','link'));
+function pronSoundDelta21(prev,current){
+ if(!Number.isFinite(prev)||!Number.isFinite(current))return '';
+ const diff=current-prev;
+ if(!diff)return '';
+ return '<span class="psScoreDelta '+(diff>0?'is-up':'is-down')+'">'+(diff>0?'\u25b2 +':'\u25bc ')+Math.abs(diff)+'%</span>';
 }
-function pronAction(a,id,el){
+const pronSoundLabels21={
+ 'θ':'TH','ð':'TH','ɹ':'ER','ɚ':'ER','ɝ':'ER','ɪ':'IH','i':'EE','æ':'AE','ɛ':'EH','e':'EH',
+ 'ɑ':'AH','ɔ':'AW','ə':'uh','ʌ':'UH','ʊ':'OO','u':'UW','eɪ':'EY','aɪ':'AY','aʊ':'OW',
+ 'oʊ':'OH','ɔɪ':'OY','ʃ':'SH','ʒ':'ZH','tʃ':'CH','dʒ':'J','ŋ':'NG','j':'Y','ɡ':'G'
+};
+const pronPhoneSample21={
+ 'θ':'think','ð':'there','ɹ':'red','ɚ':'bird','ɝ':'bird','ɪ':'sit','i':'see','æ':'cat','ɛ':'bed','e':'bed',
+ 'ɑ':'hot','ɔ':'law','ə':'about','ʌ':'cup','ʊ':'book','u':'blue','eɪ':'say','aɪ':'my','aʊ':'now',
+ 'oʊ':'go','ɔɪ':'boy','ʃ':'she','ʒ':'vision','tʃ':'chair','dʒ':'job','ŋ':'sing','j':'yes','ɡ':'go',
+ 'p':'pen','b':'boy','t':'tea','d':'day','k':'key','f':'fan','v':'van','s':'sun','z':'zoo','h':'hat','m':'man','n':'no','l':'let','w':'wet'
+};
+function pronSoundLabel21(phone){
+ if(!phone)return '';
+ return pronSoundLabels21[phone]||phone.toUpperCase();
+}
+function pronBandClass21(score){
+ if(!Number.isFinite(score))return '';
+ return score>=90?' band-excellent':score>=80?' band-good':score>=60?' band-fair':' band-weak';
+}
+function pronBvCard21(action,label,iconName,val){
+ return '<button class="psBvActionCard" type="button" data-a="'+action+'" data-v="'+esc(val)+'">'+
+  '<span class="psBvCardIcon" aria-hidden="true">'+ic(iconName,18)+'</span>'+
+  '<span class="psBvCardLabel">'+esc(label)+'</span>'+
+  '<span class="psBvCardPlay" aria-hidden="true">'+ic('play',14)+'</span></button>';
+}
+function pronSoundRowHtml21(p,previous,wi,pi,playable,word){
+ const key=wi+'-'+pi;
+ const score=Number.isFinite(p.score)?Math.round(p.score):null;
+ const bandCls=pronBandClass21(score);
+ const delta=previous?.expected===p.expected?pronSoundDelta21(previous.score,score):'';
+ const targetPhone=p.expected||p.heard||'';
+ const rawTargetLabel=pronSoundLabel21(targetPhone);
+ const rawHeardLabel=pronSoundLabel21(p.heard);
+ const sameLabel=p.heard&&p.expected&&rawTargetLabel.toUpperCase()===rawHeardLabel.toUpperCase();
+ const targetLabel=sameLabel?rawTargetLabel+' /'+targetPhone+'/':rawTargetLabel;
+ const heardLabel=sameLabel?rawHeardLabel+' /'+p.heard+'/':rawHeardLabel;
+ const targetBtn='<button class="psBvChipBtn" type="button" data-a="pronHearPhone21" data-v="'+esc(targetPhone)+'" aria-label="Hear Coach '+esc(targetLabel)+'"><b>'+esc(targetLabel)+'</b><span class="ipaSr"> /'+esc(targetPhone)+'/ </span>'+ic('sound',15)+'</button>';
+ const heardChip=p.heard
+  ?' <button class="psBvChipBtn is-heard" type="button" data-a="pronHearPhone21" data-v="'+esc(p.heard)+'" aria-label="Hear Coach '+esc(heardLabel)+'"><b>'+esc(heardLabel)+'</b><span class="ipaSr"> /'+esc(p.heard)+'/ </span>'+ic('sound',15)+'</button>'
+  :'';
+ const statusHtml=p.kind==='omission'?' <span class="psBvStatus is-miss">You missed this sound</span>'
+  :p.kind==='insertion'?' <span class="psBvStatus is-sub">Extra</span>'+heardChip
+  :p.kind==='substitution'?' <span class="psBvStatus is-sub">You said</span>'+heardChip
+  :' <span class="psBvStatus is-ok">Clear</span>';
+ const cards=[];
+ if(p.status==='practice'){
+  if(p.kind==='substitution'){
+   cards.push(pronBvCard21('pronExplain21','Explain My Mistake','info',key));
+   if(p.expected&&p.heard)cards.push(pronBvCard21('pronCompare21','Compare Sounds','sound',key));
+   if(p.expected)cards.push(pronBvCard21('pronWatch21','Watch Sound','book',key));
+  }else if(p.kind==='omission'){
+   if(p.expected)cards.push(pronBvCard21('pronWatch21','Watch Sound','book',key));
+   cards.push(pronBvCard21('pronExplain21','Explain My Mistake','info',key));
+  }else{
+   cards.push(pronBvCard21('pronExplain21','Explain My Mistake','info',key));
+  }
+ }else if(p.expected&&score!=null&&score<80){
+  cards.push(pronBvCard21('pronWatch21','Watch Sound','book',key));
+ }
+ return '<div class="psBvSoundRow '+(p.status==='match'?'is-match':'is-practice')+'">'+
+  '<div class="psBvSoundTop">'+targetBtn+
+  (score==null?'':' <span class="psBvPct'+bandCls+'">'+score+'%</span>')+
+  statusHtml+
+  (delta?' <span class="psBvDelta">'+delta+'</span>':'')+
+  '</div>'+
+  (cards.length?'<div class="psBvCards">'+cards.join('')+'</div>':'')+
+  '</div>';
+}
+function pronBvGaugeHtml21(score){
+ const clamped=Math.max(0,Math.min(100,Math.round(score)));
+ const arc=150.8,fill=((clamped/100)*arc).toFixed(1);
+ return '<div class="psBvGauge'+pronBandClass21(clamped)+'" role="img" aria-label="Practice estimate '+clamped+' percent">'+
+  '<svg viewBox="0 0 128 74" aria-hidden="true">'+
+  '<path class="psBvGaugeTrack" d="M 16 64 A 48 48 0 0 1 112 64" fill="none" stroke-width="11" stroke-linecap="round"/>'+
+  '<path class="psBvGaugeArc" d="M 16 64 A 48 48 0 0 1 112 64" fill="none" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+fill+' '+arc+'"/>'+
+  '</svg><strong>'+clamped+'%</strong></div>';
+}
+function pronWordSheet21(r,w,index){
+ const guided=r.guided21===true,playable=guided||canPlay(r);
+ const previous=guided?null:pronPreviousTake21(r);
+ const last=previous?pronAligned21(previous.row)?.words?.[index]:null;
+ const prevWord=last?.word===w.word&&last.status!=='uncertain'?last:null;
+ const usable=w.status!=='uncertain'&&w.phones?.length;
+ const wordBand=pronBandClass21(w.score);
+ const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+ const syllables=guide?.length
+  ?'<div class="psBvSyllables'+wordBand+'" aria-label="Syllables">'+guide.map(p=>'<span class="psBvSyll'+(p.strong?' is-strong':'')+'">'+esc(p.hint)+'</span>').join('<span class="psBvSyllSep" aria-hidden="true"></span>')+'</div>'
+  :'<div class="psBvSyllables'+wordBand+'"><span class="psBvSyll is-strong">'+esc(w.word)+'</span></div>';
+ const phoneStrip=usable?'<div class="psBvPhoneStrip" aria-label="Sounds">'+w.phones.filter(p=>p.expected).map(p=>
+  '<span class="psBvPhoneTok'+pronBandClass21(p.score)+'">'+esc(pronSoundLabel21(p.expected))+'</span>').join('<span class="psBvPhoneDot" aria-hidden="true">·</span>')+'</div>':'';
+ const stress=usable&&w.stressHint?'<button class="psBvStressPill" type="button" data-a="pronStress21" data-v="'+index+'"><span class="psBvStressStar" aria-hidden="true">'+ic('bolt',15)+'</span><span>'+esc(w.stressHint.message)+'</span>'+ic('right',15)+'</button>':'';
+ // An insertion must not shift the comparison with the previous target sound.
+ const oldPhones=prevWord?.phones.filter(p=>p.expected)||[];
+ let ordinal=0;
+ const rows=usable?w.phones.map((p,i)=>pronSoundRowHtml21(p,p.expected?oldPhones[ordinal++]:null,index,i,playable,w.word)).join(''):'';
+ const saved=!!r.star20;
+ const topBar='<div class="psBvTop">'+
+  '<div class="psBvTopLeft">'+
+  '<button class="psBvIconBtn" type="button" data-a="dismiss" aria-label="Close">'+ic('close',20)+'</button>'+
+  '<button class="psBvIconBtn" type="button" data-a="pronScale21" aria-label="Scoring scale">'+ic('info',18)+'</button>'+
+  '</div>'+
+  (usable&&Number.isFinite(w.score)?pronBvGaugeHtml21(w.score):'<div class="psBvTopTitle">'+esc(w.word)+'</div>')+
+  '<div class="psBvTopRight">'+
+  '<button class="psBvIconBtn'+(saved?' is-saved':'')+'" type="button" data-a="pronSaveTip21" aria-label="'+(saved?'Bookmarked':'Bookmark take')+'">'+ic(saved?'tick':'book',18)+'</button>'+
+  '</div></div>';
+ const playback='<div class="psBvPlayback">'+
+  '<button class="psBvPlayPill" type="button" data-a="pronHear21" data-v="'+index+'">'+ic('sound',18)+'<span>Coach</span></button>'+
+  '<button class="psBvPlayPill" type="button" data-a="'+(w.clip?'pronSlice21':'pronTake21')+'" data-v="'+index+'"'+(playable?'':' disabled')+'>'+ic('play',18)+'<span>You</span></button>'+
+  '<button class="psBvPlayPill is-speed" type="button" data-a="pronSpeed21" data-v="'+index+'">'+esc(pronRate21)+'×</button>'+
+  '</div>';
+ sheet(w.word,'<div class="psBvSheet">'+topBar+
+  '<div class="psBvScroll">'+
+  '<div class="psBvHero">'+syllables+phoneStrip+stress+playback+'</div>'+
+  (rows?'<div class="psBvSounds">'+rows+'</div>':'<p class="psBvEmpty">'+esc(w.reason||'No reliable sound comparison for this word.')+'</p>')+
+  '<small class="psBvFootNote">Offline ZIPA estimates. Short clips may include neighbouring sounds.</small>'+
+  '</div>'+
+  '<div class="psBvFoot"><button class="psBvCloseBtn" type="button" data-a="dismiss">Close</button></div>'+
+  '</div>');
+}
+function pronSoundPick21(r,wi,pi){
+ const w=pronAligned21(r)?.words?.[wi];
+ const p=w?.phones?.[pi];
+ return w&&p&&w.status!=='uncertain'&&p.status!=='uncertain'?{w,p}:null;
+}
+function pronExplainSheet21(r,wi,pi){
+ const pick=pronSoundPick21(r,wi,pi); if(!pick)return;
+ const {w,p}=pick, tip=zipaTips[p.expected]||p.tip||'Listen to the model and copy the mouth movement.';
+ const expLabel=pronSoundLabel21(p.expected), heardLabel=pronSoundLabel21(p.heard);
+ const reason=p.kind==='substitution'?'ZIPA heard '+heardLabel+' (/'+p.heard+'/) where the target is '+expLabel+' (/'+p.expected+'/).':
+  p.kind==='omission'?'The '+expLabel+' (/'+p.expected+'/) sound was not detected in this take.':
+  p.kind==='insertion'?'An extra '+heardLabel+' (/'+p.heard+'/) sound was detected.':'This sound matched the target well.';
+ sheet('Explain my mistake',
+  '<div class="psSheetWord">'+
+  '<p><b>'+esc(w.word)+' · '+esc(pronSoundLabel21(p.expected||p.heard))+' (/'+esc(p.expected||p.heard)+'/)</b> '+esc(reason)+'</p>'+
+  (Number.isFinite(p.score)?'<p class="psSheetEstimate">Practice estimate for this sound: <b class="psSoundScore'+pronBandClass21(p.score)+'">'+Math.round(p.score)+'%</b></p>':'')+
+  box('<b>Try this</b><p>'+esc(tip)+'</p>')+
+  '<div class="psToolRow">'+
+  (p.expected?btn('pronWatch21','Mouth guide','soft','book',wi+'-'+pi):'')+
+  (p.expected&&p.heard?btn('pronCompare21','Compare sounds','soft','sound',wi+'-'+pi):'')+
+  '</div>'+
+  '<div class="tools playback">'+btn('pronHear21','Hear coach','soft','sound',wi)+btn('pronSaySlow21','Slow word','soft','sound',w.word)+'</div>'+
+  '</div>',
+  btn('pronWord21','Back to sounds','btn alt','back',wi)+btn('dismiss','Close','link'));
+}
+function pronCompareSheet21(r,wi,pi){
+ const pick=pronSoundPick21(r,wi,pi); if(!pick)return;
+ const {w,p}=pick, pairSounds=[p.expected,p.heard].filter(Boolean);
+ const pairs=pairs21.map(pair=>{
+  const sounds=pair.slice(2,4).map(x=>zipaPhones(x).join(''));
+  return {pair,rank:pairSounds.filter(s=>sounds.includes(s)).length};
+ }).filter(row=>row.rank).sort((a,b)=>b.rank-a.rank).slice(0,3);
+ const rows=pairs.map(({pair})=>'<div class="psCompareRow"><span>'+esc(pair[0])+' · /'+esc(pair[2])+'/</span>'+
+  '<span>'+esc(pair[1])+' · /'+esc(pair[3])+'/</span>'+
+  '<div class="tools playback">'+btn('pronSay21','Hear '+pair[0],'soft','sound',pair[0])+btn('pronSay21','Hear '+pair[1],'soft','sound',pair[1])+
+  '</div></div>').join('');
+ const content=rows||'<p>No matching sound pair was found. Listen to the coach and try the word slowly.</p>';
+ sheet('Compare sounds',
+  '<div class="psSheetWord">'+
+  '<p>Compare '+esc(pronSoundLabel21(p.expected||''))+' (/'+esc(p.expected||'')+'/'+(p.heard&&p.heard!==p.expected?') with '+esc(pronSoundLabel21(p.heard))+' (/'+esc(p.heard)+'/)':')')+' in “'+esc(w.word)+'”.</p>'+
+  (p.clip&&(r.guided21||canPlay(r))?btn('pronSlice21','Hear my sound','soft','play',wi+'-'+pi):'')+
+  '<div class="psCompareList">'+content+'</div>'+
+  (p.expected?box('<b>Target '+esc(pronSoundLabel21(p.expected))+' (/'+esc(p.expected)+'/)</b><p>'+esc(zipaTips[p.expected]||'Listen to the coach and copy the mouth shape.')+'</p>'):'')+
+  '<div class="tools playback">'+btn('pronSaySlow21','Slow word','soft','sound',w.word)+btn('pronHear21','Hear coach','soft','sound',wi)+'</div>'+
+  '</div>',
+  btn('pronWord21','Back to sounds','btn alt','back',wi)+btn('dismiss','Close','link'));
+}
+// Side view, lips at left. This is a reference position, never a camera diagnosis.
+function pronMouthDiagram21(sound){
+ const group=choices=>choices.split(' ').includes(sound);
+ const rounded=group('w u ʊ ɔ oʊ ɔɪ ʃ ʒ tʃ dʒ'),closed=group('b p m'),lip=group('v f');
+ const unvoiced=group('θ s f ʃ tʃ p t k h'),stop=group('p b t d k ɡ');
+ const opening=closed?0:lip?4:group('ɑ æ aɪ aʊ')?29:rounded?10:16;
+ const front=rounded?19:29;
+ const tip=group('θ ð')?'29 58':group('t d n l')?'64 34':group('s z')?'57 42':
+  group('ɹ ɝ ɚ')?'85 43':group('ʃ ʒ tʃ dʒ')?'78 38':'60 71';
+ const arch=group('k ɡ ŋ')?'145 19 151 32':group('j i ɪ eɪ')?'90 18 118 47':
+  group('u w ʊ')?'132 23 151 45':group('æ ɑ aɪ aʊ')?'110 85 151 77':'109 46 151 65';
+ const air=stop
+  ?'<circle cx="'+(closed?32:group('k ɡ')?136:62)+'" cy="'+(closed?53:group('k ɡ')?36:40)+'" r="7" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="3 2"/>'
+  :'<path d="M98 46 Q62 48 16 54 M22 49 L14 54 L23 58" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3"/>';
+ const voiceWave=unvoiced?'':'<path d="M174 84 q4 4 0 8 q4 4 0 8 M181 84 q4 4 0 8 q4 4 0 8" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round"/>';
+ return '<div class="psMouthWrap"><svg class="psArticulation" viewBox="0 0 210 126" role="img" aria-label="Approximate starting position for /'+esc(sound)+'/ with lips to the left">'+
+  '<path d="M42 45 Q62 17 112 23 Q162 24 179 47 L183 101 M41 '+(51+opening)+' Q88 106 160 102" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>'+
+  '<path d="M48 40 L46 54 H55 L60 35 Z M49 '+(59+opening)+' l8 1 3 11 -11 -4Z" fill="#f8fafc" stroke="#8792a5"/>'+
+  '<path d="M'+tip+' Q'+arch+' Q170 72 170 101 L134 100 Q81 96 '+tip+'Z" fill="#d95b79"/>'+
+  '<path d="M44 42 Q'+front+' 46 '+front+' 52 L43 52 M'+(lip?48:front)+' '+(52+opening)+' L43 '+(52+opening)+'" fill="none" stroke="#bd4864" stroke-width="7" stroke-linecap="round"/>'+
+  air+voiceWave+
+  '<text x="8" y="34" font-size="9" fill="currentColor" opacity=".7">Lips</text>'+
+  '<text x="48" y="28" font-size="9" fill="currentColor" opacity=".7">Teeth</text>'+
+  '<text x="98" y="92" font-size="9" fill="#ffffff" font-weight="600">Tongue</text>'+
+  '</svg><div class="psMouthMeta"><span class="psVoiceBadge '+(unvoiced?'is-unvoiced':'is-voiced')+'">'+(unvoiced?'Unvoiced · air only':'Voiced · throat vibrates')+'</span>'+
+  '<span class="psAirBadge">'+(stop?'Stop &amp; release':'Steady airflow')+'</span></div></div>';
+}
+function pronWatchSheet21(r,wi,pi){
+ const pick=pronSoundPick21(r,wi,pi); if(!pick)return;
+ const {w,p}=pick, tip=zipaTips[p.expected]||zipaTips[p.heard]||'Watch the mouth shape and listen for the target sound.';
+ const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+ sheet('Mouth guide',
+  '<div class="psSheetWord">'+pronMouthDiagram21(p.expected||p.heard)+
+  '<p><b>/'+esc(p.expected||p.heard||'')+'/</b> in “'+esc(w.word)+'”</p>'+
+  box('<b>Mouth cue</b><p>'+esc(tip)+'</p>')+
+  (guide?.length?'<div class="psSheetSyllables">'+guide.map(s=>'<span class="psSyllPart'+(s.strong?' is-strong':'')+'">'+esc(s.hint)+'</span>').join('')+'</div>':'')+
+  '<div class="tools playback">'+btn('pronSaySlow21','Hear slow','soft','sound',w.word)+btn('pronSay21','Hear normal','soft','sound',w.word)+'</div>'+
+  '<small>Side view · approximate starting position. Lips face left. Listen, then try it in a mirror.</small>'+
+  '</div>',
+  btn('pronWord21','Back to sounds','btn alt','back',wi)+btn('dismiss','Close','link'));
+}
+function pronScaleSheet21(){
+ if(typeof state!=='undefined'&&state?.prefs&&!state.prefs.seenPronScale21)state.prefs.seenPronScale21=true;
+ const rows=[['excellent','90–100%','Excellent','Clear, confident sounds throughout.'],
+  ['good','80–89%','Good','Most sounds are clear with one or two to polish.'],
+  ['fair','60–79%','Fair','Several sounds need practice. Tap a highlighted word.'],
+  ['weak','0–59%','Weak','Listen to Coach and try each sound slowly.']];
+ sheet('Scoring scale',
+  '<div class="psScaleSheet psScaleTaper">'+
+  '<p class="psScaleLead">How your offline ZIPA pronunciation score maps to each band:</p>'+
+  '<div class="psTaperList">'+rows.map(([id,range,label,desc])=>
+   '<div class="psTaperItem band-'+id+'"><div class="psTaperBar"><b>'+esc(range)+'</b><span>'+esc(label)+'</span></div><small>'+esc(desc)+'</small></div>'
+  ).join('')+'</div>'+
+  '<small class="psScaleNote">Practice estimates only — not an official CEFR or exam score. If sounds cannot align reliably, Cadence shows no score.</small>'+
+  '</div>',btn('dismiss','Continue','btn'));
+}
+function pronStressSheet21(r,w,index){
+ const playable=r.guided21===true||canPlay(r);
+ const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+ const heardIdx=(w.stressHint?.heard||1)-1;
+ const targetIdx=(w.stressHint?.expected||1)-1;
+ const fmtSylls=(activeIdx)=>guide?.length
+  ?guide.map((p,i)=>i===activeIdx?'<strong>'+esc(p.hint)+'</strong>':'<span>'+esc(p.hint)+'</span>').join('<span class="psStressDot">·</span>')
+  :'<strong>'+esc(w.word)+'</strong>';
+ sheet('Word Stress',
+  '<div class="psStressSheet">'+
+  '<div class="psStressHead"><span class="psStressBolt" aria-hidden="true">'+ic('bolt',18)+'</span><b>Word Stress</b></div>'+
+  '<p class="psStressTitle">'+esc(w.stressHint?.message||'Listen for the strongest syllable.')+'</p>'+
+  '<div class="psStressCompare">'+
+   '<div class="psStressRow is-you"><span class="psStressMark is-bad" aria-hidden="true">'+ic('close',14)+'</span>'+
+   '<div class="psStressText"><small>You said</small><div class="psStressWord">'+fmtSylls(heardIdx)+'</div></div>'+
+   '<button class="psStressPlay" type="button" data-a="'+(w.clip?'pronSlice21':'pronTake21')+'" data-v="'+index+'" aria-label="Hear your recording"'+(playable?'':' disabled')+'>'+ic('sound',18)+'</button></div>'+
+   '<div class="psStressRow is-coach"><span class="psStressMark is-good" aria-hidden="true">'+ic('tick',14)+'</span>'+
+   '<div class="psStressText"><small>Correct</small><div class="psStressWord">'+fmtSylls(targetIdx)+'</div></div>'+
+   '<button class="psStressPlay" type="button" data-a="pronHear21" data-v="'+index+'" aria-label="Hear Coach">'+ic('sound',18)+'</button></div>'+
+  '</div>'+
+  '<button class="psBvCloseBtn" type="button" data-a="pronWord21" data-v="'+index+'">See all sounds</button>'+
+  '</div>');
+}
+function pronTipSheet21(r,pair){
+ const hint=pair?phonePair21(r.phone21)[4]:'Listen to the target, then copy the rhythm and stress.';
+ const words=!r.flagged?pronAligned21(r)?.words:null;
+ const tips=pronTips21(words||[]).slice(0,3);
+ const stressIdx=(words||[]).findIndex(w=>w.stressHint);
+ const stress=stressIdx>=0?words[stressIdx]:null;
+ if(!pair&&stress&&!tips.length){pronStressSheet21(r,stress,stressIdx);return}
+ const saved=!!r.star20;
+ const tipRows=tips.length
+  ?tips.map(t=>'<p><b>/'+esc(t.expected)+'/ in \u201c'+esc(t.word)+'\u201d</b> '+esc(t.tip)+'</p>').join('')
+  :(stress?'<p><b>'+esc(stress.stressHint.message)+'</b> Listen for pitch as well as volume.</p>':'')+'<p>'+esc(hint)+'</p>';
+ sheet('Coach tip',
+  '<div class="psTipSheet">'+
+  '<div class="psTipHero"><span class="psTipBadge" aria-hidden="true">'+ic('bolt',20)+'</span>'+
+  '<div class="psTipHeroText"><b>'+(pair?esc(phonePair21(r.phone21)[0]+' vs '+phonePair21(r.phone21)[1]):'A small tip for your next take')+'</b>'+
+  '<small>'+(pair?'Sound pair cue':'Offline ZIPA feedback')+'</small></div></div>'+
+  '<div class="psTipBody">'+tipRows+'</div>'+
+  '<div class="psTipActions">'+
+  btn('pronSaveTip21',saved?'Bookmarked':'Bookmark take','soft',saved?'tick':'book')+
+  '<button class="btn" data-a="dismiss" type="button">Close</button>'+
+  '</div>'+
+  '<small class="psTipFoot">Bookmarked attempts appear in pronunciation progress. Keep audio separately to replay it later.</small>'+
+  '</div>');
+}
+function pronAction(a,id,el,guided=null){
+ const result=guided||(page==='report'?item:null);
+ const usable=result&&!result.flagged;
  const v=el?.dataset.v??id;
+ if(a==='pronScale21'){pronScaleSheet21();return true}
+ if(a==='pronHearPhone21'){
+  const sample=pronPhoneSample21[v]||pronSoundLabel21(v);
+  if(sample){clearSound();send('speak',{text:sample,rate:.75,offline31:true});}
+  return true;
+ }
+ if(a==='pronStress21'){
+  if(usable){
+   const w=pronAligned21(result)?.words?.[Number(v)];
+   if(w)pronStressSheet21(result,w,Number(v));
+  }
+  return true;
+ }
+ if(a==='pronBreakdown21'){
+  if(usable){
+   const words=pronAligned21(result)?.words;
+   if(words?.length){
+    const flagged=words.findIndex(w=>w.status==='practice'&&w.phones?.some(p=>p.status==='practice'));
+    const index=flagged>=0?flagged:Math.max(0,words.findIndex(w=>w.status!=='uncertain'));
+    pronWordSheet21(result,words[index],index);
+   }
+  }
+  return true;
+ }
  if(a==='pronSlice21'){
-  if(page!=='report'||!canPlay(item))return true;
+  if(!usable||(!guided&&!canPlay(result)))return true;
   const [wi,pi]=String(v).split('-');
-  const w=pronAligned21(item)?.words[Number(wi)];
+  const w=pronAligned21(result)?.words[Number(wi)];
   const clip=pi===undefined?w?.clip:w?.phones[Number(pi)]?.clip;
-  if(clip)send('play',{id:item.id,speed:pi===undefined?pronRate21:.65,from21:clip[0],to21:clip[1]});
+  if(clip)send('play',{id:result.id,speed:pi===undefined?pronRate21:.65,from21:clip[0],to21:clip[1]});
   return true;
  }
  if(a==='pronDrill21'){
@@ -214,25 +525,48 @@ function pronAction(a,id,el){
   if(typeof v==='string'&&/^[\p{L}]+(?:['’\-][\p{L}]+)*$/u.test(v)&&v.length<=60)startLine39(v,'Word practice');
   return true;
  }
- if(!['pronWord21','pronHear21','pronTake21','pronRetry21'].includes(a))return false;
- if(page!=='report'||!item)return true;
- if(a==='pronTake21'){
-  if(canPlay(item)){
-   if(playing===item.id)clearSound();
-   else send('play',{id:item.id,speed:pronRate21});
+ if(a==='pronSay21'||a==='pronSaySlow21'){
+  if(typeof v==='string'&&/^[\p{L}]+(?:['’\-][\p{L}]+)*$/u.test(v)&&v.length<=40){
+   clearSound();
+   send('speak',{text:v,rate:a==='pronSaySlow21'?.65:pronRate21,offline31:true});
   }
   return true;
  }
- const word=pronAligned21(item)?.words?.[Number(v)];
+ if(a==='pronExplain21'||a==='pronCompare21'||a==='pronWatch21'){
+  if(usable){
+   const [wi,pi]=String(v).split('-').map(Number);
+   if(a==='pronExplain21')pronExplainSheet21(result,wi,pi);
+   else if(a==='pronCompare21')pronCompareSheet21(result,wi,pi);
+   else pronWatchSheet21(result,wi,pi);
+  }
+  return true;
+ }
+ if(!['pronWord21','pronHear21','pronTake21','pronRetry21'].includes(a))return false;
+ if(!usable)return true;
+ if(a==='pronTake21'){
+  if(guided||canPlay(result)){
+   if(playing===result.id)clearSound();
+   else send('play',{id:result.id,speed:pronRate21});
+  }
+  return true;
+ }
+ const word=pronAligned21(result)?.words?.[Number(v)];
  if(!word)return true;
- if(a==='pronWord21')pronWordSheet21(item,word,Number(v));
+ if(a==='pronWord21')pronWordSheet21(result,word,Number(v));
  if(a==='pronHear21'){
   clearSound();
   send('speak',{text:word.word,rate:pronRate21,offline31:true});
  }
- if(a==='pronRetry21'){
+ if(a==='pronRetry21'&&!guided){
   if(target21(item.phone21))startPhone21(item.phone21);
-  else startLine39(word.word,'Word practice');
+  else if(pronQueue?.take===item&&pronQueue.lesson===lesson){
+   if(pronAligned21(item)?.words.length===1)pronLine();
+   else{
+    const parent=pronQueue;
+    startPronSet({skill:'free',targets:[{id:'word-retry',prompt:word.word}]});
+    pronQueue.returnQueue=parent;
+   }
+  }else startLine39(word.word,'Word practice');
  }
  return true;
 }
@@ -241,9 +575,11 @@ function cleanZipa39(z){
  const clean={ipa:z.ipa.trim(),truncated:!!z.truncated};
  if(Array.isArray(z.clips)&&z.clips.length<=90&&z.clips.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isInteger)&&pair[0]>=0&&pair[1]<=60000&&pair[1]>pair[0]&&pair[1]-pair[0]<=1600))clean.clips=z.clips;
  if(Array.isArray(z.units)&&z.units.length<=180&&z.units.every((u,i)=>
-  Array.isArray(u)&&u.length===3&&typeof u[0]==='string'&&u[0].length===1&&
-  Number.isInteger(u[1])&&u[1]>=0&&u[1]<60000&&(!i||u[1]>z.units[i-1][1])&&
-  Number.isFinite(u[2])&&u[2]>=-90&&u[2]<=0)&&
+  Array.isArray(u)&&u.length>=3&&u.length<=5&&typeof u[0]==='string'&&u[0].length===1&&
+  Number.isInteger(u[1])&&u[1]>=0&&u[1]<60000&&(!i||u[1]>=z.units[i-1][1])&&
+  Number.isFinite(u[2])&&u[2]>=-90&&u[2]<=0&&
+  (u.length<4||Number.isFinite(u[3])&&u[3]>=0&&u[3]<=1)&&
+  (u.length<5||Number.isFinite(u[4])&&u[4]>=0&&u[4]<=10000))&&
   z.units.map(u=>u[0]).join('')===clean.ipa.replace(/\s/g,''))clean.units=z.units;
  return clean;
 }
@@ -289,7 +625,11 @@ function cleanMatch21(m){
  if(!Number.isInteger(m.score)||m.score<0||m.score>100||!Number.isInteger(m.votes)||m.votes<0||m.votes>6||
   !Number.isInteger(m.start)||!Number.isInteger(m.end)||m.start<0||m.end<=m.start||m.end>16000)return null;
  const match={score:m.score,votes:m.votes,start:m.start,end:m.end};
- if(typeof m.ipa==='string'&&m.ipa.length<=40&&/^[a-z\u00c0-\u03ff\u1d00-\u1dff\u2c71]+$/i.test(m.ipa))match.ipa=m.ipa;
+ if(typeof m.ipa==='string'&&m.ipa.length<=40&&/^[a-z\u00c0-\u03ff\u1d00-\u1dff\u2c71]+$/i.test(m.ipa)){
+  match.ipa=m.ipa;
+  const units=cleanZipa39(m)?.units;
+  if(units)match.units=units;
+ }
  return match;
 }
 function finishPhone21(v){
@@ -411,8 +751,6 @@ function action21(a,v){
   if(m?.score!=null&&target21(item.phone21)&&canPlay(item))send('play',{id:item.id,speed:.75,from21:m.start,to21:m.end});
   break}
  case 'hearPhone21':if(target21(+v)){clearSound();send('speak',{text:phonePair21(+v)[+v%2],rate:pronRate21,offline31:true});render(false)}break;
- case 'video21':showVideo21();break;
- case 'resumeVideo21':case 'pickVideo21':hide();clearSound();send(a==='pickVideo21'?'video21':'resumeVideo21');break;
  case 'withVoices21':{
   const ids=state.log.filter(r=>r.audio&&r.keep).map(r=>r.id);
   if(!ids.length){toast('Keep a recording first.');break}
@@ -522,8 +860,7 @@ function nextShadow39(row){
 function shadowHub39(){
  return GuidedShadow.view() || header('Shadowing')+GuidedShadow.lessons()+
   section('More practice')+list(line('Try a practice line','Adapted to your last take','sound','startShadow39')+
-   line('Use your own sentence','Type or paste a line','book','custom39')+
-   line('Shadow a video','Repeat a clip from your phone','play','video21'));
+   line('Use your own sentence','Type or paste a line','book','custom39'));
 }
 function startLine39(text,heading){
  if(!text)return;
@@ -599,6 +936,16 @@ function pronPitchPanel21(r){
  const user=r.pitch39,coach=referencePitch39.get(r);
  const usable=p=>validPitch39(p)&&p.filter(Boolean).length>1;
  if(!usable(user))return '';
+ const voiced=user.filter(Boolean);
+ let ending='';
+ if(voiced.length>=8){
+  const median=x=>x.slice().sort((a,b)=>a-b)[Math.floor(x.length/2)];
+  const shift=12*Math.log2(median(voiced.slice(-3))/median(voiced.slice(-7,-3)));
+  ending=Math.abs(shift)<1.5?'Fairly level ending':shift>0?'Rising ending':'Falling ending';
+ }
+ const observations=[ending,Number.isFinite(r.voice)&&r.voice>0?r.voice.toFixed(1)+' s of speech':'',
+  Number.isInteger(r.pauses)?r.pauses+' long pause'+(r.pauses===1?'':'s'):''].filter(Boolean);
+
  const trace=(values,color,dash)=>{
   const voiced=values.filter(Boolean).sort((a,b)=>a-b),mid=voiced[Math.floor(voiced.length/2)];
   const path=values.map((hz,i)=>hz?(values[i-1]?'L':'M')+(4+292*i/(values.length-1))+' '+(42-Math.max(-36,Math.min(36,60*Math.log2(hz/mid)))):'').join(' ');
@@ -607,15 +954,81 @@ function pronPitchPanel21(r){
  return '<div class="gr pronPitch"><figure><figcaption>Pitch <small>'+(usable(coach)?'━ Coach　':'')+'┄ You</small></figcaption>'+
   '<svg viewBox="0 0 300 84" role="img" aria-label="Relative pitch over time. Gaps indicate unclear audio.">'+
   '<path d="M0 42H300" stroke="#52607e"/>'+(usable(coach)?trace(coach,'#9dabff','none'):'')+trace(user,'#ff987c','6 5')+'</svg>'+
+  (observations.length?'<p>'+esc(observations.join(' · '))+'</p>':'')+
   (!usable(coach)&&r.text?'<small>Play Coach to compare pitch when supported.</small>':'')+'</figure></div>';
 }
 // PronView owns the visible screen. Native recording, permissions and history
 // still use the same setup / record / report lifecycle as other lessons.
 let pronPanel=null,pronQueue=null,discardPronTake=false;
+function pronHubDays21(){
+ const names=['S','M','T','W','T','F','S'];
+ const today=new Date();today.setHours(0,0,0,0);
+ const marks=new Set();
+ if(typeof state!=='undefined'&&Array.isArray(state.log))for(const r of state.log){
+  if(r?.mode==='shadow'&&r.time&&!r.flagged&&r.seconds>0){const d=new Date(r.time);d.setHours(0,0,0,0);marks.add(d.getTime());}
+ }
+ return Array.from({length:7},(_,i)=>{
+  const d=new Date(today);d.setDate(today.getDate()-(6-i));
+  return {label:names[d.getDay()],active:i===6,done:marks.has(d.getTime())};
+ });
+}
+function pronAssessmentSummary21(){
+ const targets=window.PronSession.initial({skill:'assessment',screen:'assessment'}).targets;
+ const rows=state.log.filter(r=>r.mode==='shadow'&&!r.flagged&&r.seconds>0&&r.pronCheck21)
+  .sort((a,b)=>b.time-a.time);
+ if(!rows.length)return null;
+ const run=rows[0].pronCheck21.run;
+ const scores=[];
+ let count=0;
+ for(const target of targets){
+  const row=rows.find(r=>r.pronCheck21.run===run&&r.pronCheck21.target===target.id);
+  if(!row)continue;
+  const take=pronTake21(row);
+  if(take.text!==target.prompt)continue;
+  count++;
+  const result=pronAligned21(take);
+  if(result?.status!=='uncertain'&&Number.isFinite(result?.score))scores.push(result.score);
+ }
+ return {count,total:targets.length,score:scores.length===targets.length?
+  Math.round(scores.reduce((sum,n)=>sum+n,0)/scores.length):null};
+}
+function pronChallengeWords21(){
+ const wordOk=w=>typeof w==='string'&&/^[\p{L}'’-]{1,40}$/u.test(w.trim());
+ const latestScore=new Map(),bookmarked=[],weak=[];
+ if(typeof state!=='undefined'&&Array.isArray(state.log)){
+  const takes=state.log.filter(r=>r&&r.mode==='shadow'&&!r.flagged&&r.seconds>0).sort((a,b)=>b.time-a.time);
+  for(const r of takes){
+   const raw=(pronTake21(r).text||'').trim();
+   if(!wordOk(raw))continue;
+   const key=raw.toLowerCase();
+   const score=pronScore21(r);
+   if(!latestScore.has(key)&&Number.isFinite(score))latestScore.set(key,score);
+   const latest=latestScore.get(key);
+   if(Number.isFinite(latest)&&latest>=80)continue;
+   if(r.star20)bookmarked.push(raw);
+   else if(Number.isFinite(score)&&score<60)weak.push(raw);
+  }
+ }
+ const picks=pronRecommendations21().slice(0,4).map(s=>target21(s.pair)?phonePair21(s.pair)[s.pair%2]:s.word);
+ const seen=new Set(),out=[];
+ const pushList=arr=>{for(const w of arr){if(!wordOk(w))continue;const clean=w.trim(),key=clean.toLowerCase();if(seen.has(key))continue;if(Number.isFinite(latestScore.get(key))&&latestScore.get(key)>=80)continue;seen.add(key);out.push(clean);if(out.length>=8)break;}};
+ pushList(bookmarked);pushList(weak);pushList(picks);
+ if(out.length<3)pushList(['thin','three','Thursday']);
+ return out.length?out:['thin','three','Thursday'];
+}
 function pronCoach21(){
  if(pronPanel)return window.PronView.render(pronPanel);
+ const takes=typeof state!=='undefined'&&Array.isArray(state.log)
+  ?state.log.filter(r=>r&&r.mode==='shadow'&&!r.flagged&&r.seconds>0).length:0;
+ const assessmentSummary=pronAssessmentSummary21();
+ const challengeWords=pronChallengeWords21();
+ const firstScale=!takes&&!(typeof state!=='undefined'&&state?.prefs?.seenPronScale21);
  return window.PronView.render({screen:'hub',itemId:'daily',offerAssessment:true,
-  cue:'Choose a sound and practise it in words and sentences.'});
+  cue:'Choose a sound and practise it in words and sentences.',
+  coachNote:takes?'Welcome back. Pick up today\u2019s plan or try a challenge word.'
+   :firstScale?'Ready when you are. Check the Scoring scale below (90+ Excellent · 80+ Good · 60+ Fair), then start today\u2019s plan or a sound check.'
+   :'Ready when you are. Start today\u2019s plan or take the short sound check.',
+  days:pronHubDays21(),historyCount:takes,challengeWords,assessmentSummary});
 }
 function pronSkills(){
  sheet('All skills',list(line('Sound pairs','Compare similar words','ear','lab21')+
@@ -629,6 +1042,7 @@ function pronStage(r,phase,feedback=''){
  const q=queued?window.PronSession.view(pronQueue.state):null;
  const m=pair&&r.match21?cleanMatch21(r.match21):null;
  const model={screen:q?.skill==='assessment'?'assessment':'practice',
+  speed:pronRate21,bookmarked:!!r.star20,hasPrevious:!!q&&q.progress.completed>0,
   skill:q?.skill||(pair?'pairs':r.video21?'video':Number.isInteger(r.twisterIdx21)?'twisters':'shadowing'),
   itemId:q?.itemId||'take',prompt:text,phase,progress:q?.progress,canReplay:playable,
   cue:review?'Compare your recording with Coach, then retry or continue.':
@@ -639,48 +1053,72 @@ function pronStage(r,phase,feedback=''){
  }
  let extra='',zipaScore=null;
  if(active){
-  extra='<div class="psListening"><span>Double-tap mic to stop</span><small id="vadHint" role="status">Listening for your voice</small>'+recordCaption20()+'</div>';
-  model.meter='<div class="psCaptureMeter"><span id="time">'+clock(r.seconds-(met?.seconds||0))+'</span><div id="waveform" aria-hidden="true">'+
-   '<i></i>'.repeat(36)+'</div>'+btn('pause',paused?'Resume':'Pause','link',paused?'play':'pause')+'</div>';
+  extra=recordCaption20()||'<span hidden></span>';
  }else if(!review){
-  const guide=syllables21(pair?phonePair21(r.phone21)[r.phone21%2]:r.text,true);
-  extra=more22('listenOptions39',guide?'Syllables & practice settings':'Practice settings',guide+videoLink21(r)+(r.localClip?clipControls8(r):'')+pronFinishControl()+(pair?
-   btn('hearPhone21','Hear '+esc(phonePair21(r.phone21)[1-r.phone21%2]),'soft','sound',r.phone21^1)+
-   btn('choosePhone21','Switch word','link','refresh',r.phone21^1):
-   (r.text?listen39(text):'')));
+  extra=(r.localClip?clipControls8(r):'')||'<span hidden></span>';
  }else{
   const checking=pair?scoring21===r.id:shadowZipaBusy21===r.id;
-  if(!r.text&&!pair)model.cue='Play your take and compare it with the original audio.';
-  if(pair)model.cue=m?.issue||(!m?(checking?'Comparing your recording…':'Listen and compare.'):m.score==null?'Listen and compare.':
+  if(checking)model.phase='checking';
+  if(r.flagged)model.cue='Flagged recording. No pronunciation diagnosis.';
+  else if(!r.text&&!pair)model.cue='Play your take and compare it with the original audio.';
+  if(pair&&!r.flagged)model.cue=m?.issue||(!m?(checking?'Comparing your recording…':'Listen and compare.'):m.score==null?'Listen and compare.':
    'Acoustic match estimate · '+(m.score===50?'No clear match':'Closer to “'+phonePair21(r.phone21)[m.score>50?r.phone21%2:1-r.phone21%2]+'”'));
-  const shorter=!queued&&!pair&&shadowProgress39(r).shorter;
-  const actions=(shorter?'<small class="shadowNextHint39">Next line uses a shorter phrase.</small>':'')+
-   (playable&&!r.keep?btn('retain','Keep audio','link','tick'):'')+
-   (pair?btn('choosePhone21','Switch word','link','refresh',r.phone21^1)+
-    btn('linePair39','Practise both in a sentence','soft','book',r.phone21):
-    (r.text?listen39(r.text):'')+videoLink21(r)+shadowZipaCard21(r,true))+
-   firstTakeComparison21(r)+feedback+takeMenu20(r,true)+btn('remove','Delete this session','link negative');
-  extra=(pair&&!checking?btn('pronTip','Coach tip','link','sound'):'')+(checking?'<p role="status">Checking sounds…</p>':'')+
+  extra=(checking?'<p role="status" class="psCheckingNote">Checking sounds…</p>':'')+
    (!checking&&!r.flagged?(pair?(m?.ipa?more22('soundDetails21','ZIPA · Detected sounds','<p class="ipa39">'+esc(m.ipa)+'</p><small>Offline sound estimate · ZIPA-CR Small · CC BY 4.0</small>'):'<small>ZIPA sound detail unavailable for this take.</small>'):shadowZipaCard21(r)):'')+
-   (!pair&&r.zipa21?.truncated?'<small>Only part of the recording was clear. Try a shorter line.</small>':'')+
-   (!pair&&!r.flagged?pronPitchPanel21(r):'')+
-   syllables21(pair?phonePair21(r.phone21)[r.phone21%2]:r.text)+
-   more22('takeOptions39','Playback & session',actions);
+   (!pair&&r.zipa21?.truncated?'<small>Only part of the recording was clear. Try a shorter line.</small>':'');
   if(pair&&m?.score!=null&&!r.flagged&&!checking)zipaScore=m.score;
+  if(!pair&&!r.flagged&&r.zipa21?.issue)model.cue=r.zipa21.issue;
   if(!pair&&!r.flagged&&r.zipa21?.ipa&&shadowZipaBusy21!==r.id){
    zipaScore=pronScore21(r);
-   model.cue=!r.text?'ZIPA detected sounds. A reference line is needed for a match.':zipaScore==null?'No reliable sound match. Listen and compare, or retry a shorter line.':'ZIPA sound match · Tap a word to compare sounds.';
+   model.cue=!r.text?'ZIPA detected sounds. A reference line is needed for a match.':zipaScore==null?'No reliable sound match. Listen and compare, or retry a shorter line.':'Tap a word to see its sound breakdown.';
   }
-
  }
  const words=review&&!r.flagged&&(pair?scoring21!==r.id&&m?.ipa:shadowZipaBusy21!==r.id&&!r.zipa21?.truncated&&r.zipa21?.ipa)?pronAligned21(r)?.words:null;
  const tips=pronTips21(words);
  if(!pair&&zipaScore!=null){
   model.cue=tips.length?'Tap a highlighted word for a coach tip.':zipaScore===100?'Listen back for rhythm and stress.':'Tap a word to compare sounds.';
  }
- if(tips.length&&!pair)extra='<div class="grFocus">'+tips.map(t=>btn('pronWord21',esc(t.word)+' · /'+esc(t.expected)+'/','soft','',t.index)).join('')+'</div>'+extra;
- const marked=words?.length?'<div class="pronWords21'+(words.length===1?' singleWord21':'')+'">'+words.map((w,i)=>
-  '<button class="pronWord21 '+w.status+'" data-a="pronWord21" data-v="'+i+'" aria-haspopup="dialog"><b>'+esc(w.word)+'</b>'+(words.length===1?'<span class="soundStrip21">'+w.phones.map(p=>'<span class="'+p.status+'">'+esc(p.expected||'+'+p.heard)+'</span>').join('')+'</span>':'')+'<small>'+(pronWordStatus21[w.status]||'Unclear')+'</small></button>').join('')+'</div>':'';
+ if(review&&!r.flagged){
+  model.hasBreakdown=!!words?.some(w=>w.status!=='uncertain'&&w.phones.length);
+  model.agreementOnly=!pair&&zipaScore!=null&&!Number.isFinite(pronAligned21(r)?.score);
+  if(zipaScore!=null){
+   model.band=typeof zipaBand==='function'?zipaBand(zipaScore):null;
+   const delta=pronDelta21(r,zipaScore);
+   if(delta&&delta.previous!==null)model.delta=delta;
+   if(model.agreementOnly)model.coachMessage='Sound agreement only. This take has no confidence data.';
+   else if(!pair)model.coachMessage=zipaScore>=90?'Excellent \u2014 clear, confident sounds.'
+    :zipaScore>=80?'Good \u2014 most sounds are clear.'
+    :zipaScore>=60?'Fair \u2014 a few sounds to polish. Try the highlighted words.'
+    :'Weak \u2014 listen to Coach, then try each sound slowly.';
+  }
+  const firstTip=tips[0],alignedWords=words||[];
+  const stressWord=alignedWords.find(w=>w.stressHint);
+  model.hasStress=!!stressWord&&!firstTip;
+  if(!pair)model.coachTip=firstTip
+   ?'Try /'+firstTip.expected+'/ in \u201c'+firstTip.word+'\u201d. '+firstTip.tip
+   :stressWord?stressWord.stressHint.message+'. Listen for pitch as well as volume.'
+   :model.cue;
+  if(!pair&&!model.agreementOnly&&zipaScore!=null&&(firstTip||stressWord))model.coachMessage=model.coachTip;
+  if(!pair&&zipaScore!=null&&zipaScore<60&&r.text&&Array.isArray(state?.log)){
+   const key=r.text.trim().toLowerCase();
+   const weakTries=state.log.filter(x=>x&&x.mode==='shadow'&&!x.flagged&&(x.text||'').trim().toLowerCase()===key&&(x.id===r.id?zipaScore:pronScore21(x))<60).length;
+   if(weakTries>=3){
+    if(!r.star20&&typeof change20==='function')change20(r,{star20:true});
+    model.bookmarked=true;
+    model.coachMessage='Good effort on this one. We\u2019ve bookmarked it to revisit later \u2014 tap Next when you\u2019re ready.';
+   }
+  }
+ }
+ if(tips.length>1&&!pair)extra='<div class="grFocus">'+tips.map(t=>btn('pronWord21',esc(t.word)+' · /'+esc(t.expected)+'/','soft','',t.index)).join('')+'</div>'+extra;
+ const marked=words?.length?'<div class="pronWords21'+(words.length===1?' singleWord21':'')+'">'+words.map((w,i)=>{
+  const band=Number.isFinite(w.score)&&typeof zipaBand==='function'?zipaBand(w.score):null;
+  const guide=words.length===1&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+  const syllStrip=words.length===1?(guide?.length
+   ?'<span class="psSyllStrip21">'+guide.map(s=>'<span class="psSyllChip'+(s.strong?' is-strong':'')+(band?' band-'+band.id:'')+'">'+esc(s.hint)+'</span>').join('<span class="psSyllBar" aria-hidden="true"></span>')+'</span>'
+   :'<span class="soundStrip21">'+w.phones.filter(p=>p.expected).map(p=>'<span class="'+p.status+pronBandClass21(p.score)+'">'+esc(pronSoundLabel21(p.expected))+'</span>').join('')+'</span>'):'';
+  return '<button class="pronWord21 '+w.status+(band?' band-'+band.id:'')+'" data-a="pronWord21" data-v="'+i+'" aria-haspopup="dialog"><b>'+esc(w.word)+'</b>'+syllStrip+
+   '<small>'+(pronWordStatus21[w.status]||'Unclear')+'</small></button>';
+ }).join('')+'</div>':'';
  return window.PronView.render(model,extra,marked,zipaScore);
 }
 function pronLine(){
@@ -700,7 +1138,7 @@ function assessmentAudio21(take,view){
     take.zipa21.truncated||shadowZipaBusy21===take.id)return null;
  const aligned=pronAligned21(take);
  if(!aligned||aligned.status==='uncertain')return null;
- const known={'θ':'th','ɪ':'short-i','i':'long-ee','v':'v'};
+ const known={'θ':'th','ɪ':'short-i','i':'long-ee','v':'v','ð':'voiced-th','ɹ':'r','l':'l','w':'w','ʃ':'sh','æ':'ae'};
  const observations=[];
  for(const word of aligned.words)for(const p of word.phones){
   if(!p.expected||p.status==='uncertain')continue;
@@ -727,8 +1165,17 @@ function advancePronSet(){
  // A finished native take is the only input to queue advancement.
  for(const type of ['pronRecord','pronStop','captureReady',s.skill==='assessment'?'pronAccept':'pronNext'])
   s=ps.reduce(s,{type,itemId,attemptId,takeId:item.id,evidence});
+ if(s.skill==='assessment'&&s.accepted.length>pronQueue.state.accepted.length){
+  const run=pronQueue.run||item.id;
+  if(!change20(item,{pronCheck21:{run,target:itemId}}))return;
+  pronQueue.run=run;
+ }
  pronQueue.state=s;
  if(!ps.view(s).complete)return pronLine();
+ if(pronQueue.returnQueue){
+  pronQueue=pronQueue.returnQueue;
+  return pronLine();
+ }
  if(s.skill==='assessment'){
   s=ps.reduce(s,{type:'pronNext',itemId:ps.view(s).itemId});
   showPronResults21(s);
@@ -737,6 +1184,40 @@ function advancePronSet(){
 }
 function pronHostAction(a,v){
  if(playSyllableWord21(a,v))return true;
+ if(a==='pronSaveTip21'||a==='pronMark21'){
+  if(page==='report'&&item?.mode==='shadow'&&change20(item,{star20:!item.star20})){
+   render(false);
+   if(a==='pronSaveTip21')pronTipSheet21(item,target21(item.phone21));
+   else toast(item.star20?'Bookmarked in pronunciation progress':'Bookmark removed');
+  }
+  return true;
+ }
+ if(a==='pronSpeed21'){
+  if(page==='setup'||page==='report'){
+   clearSound();
+   pronRate21=pronRate21===1 ? .75 : pronRate21===.75 ? .5 : 1;
+   render(false);
+  }
+  return true;
+ }
+ if(a==='pronPrevious21'){
+  if(pronQueue?.lesson===lesson&&pronQueue.state.accepted.length&&['setup','report'].includes(page)){
+   clearSound();
+   const s=pronQueue.state;
+   pronQueue.state={...s,accepted:s.accepted.slice(0,-1)};
+   pronQueue.take=null;
+   pronLine();
+  }
+  return true;
+ }
+ if(a==='pronChallenges21'){
+  if(page==='coach21'){
+   const targets=pronChallengeWords21().map((prompt,i)=>({id:'challenge-'+i,prompt}));
+   if(targets.length)startPronSet({skill:'free',targets});
+  }
+  return true;
+ }
+
  if(a==='pronHistory'){
   const attempts=state.log.filter(r=>r.mode==='shadow'&&!r.flagged&&r.seconds>0);
   const guided=ShadowData.history(state.guidedAttempts);
@@ -746,11 +1227,17 @@ function pronHostAction(a,v){
    line(names[r.lesson],fmt(r.time)+' · Guided','sound','shadow39'):
    line(target21(r.phone21)?phoneLabel21(r.phone21):r.heading||r.title20||'Pronunciation',fmt(r.time),'mic','history',r.id)).join('');
   const focus=pronRecommendations21().slice(0,2);
-  sheet('Pronunciation progress','<div class="gr grHistory">'+ShadowReview.activity(entries)+'</div>'+
+  const saved=attempts.filter(r=>r.star20).map(r=>line(esc(pronTake21(r).text||r.heading||'Practice take'),fmt(r.time),'book','history',r.id)).join('');
+  sheet('Pronunciation progress','<div class="gr grHistory">'+ShadowReview.activity(entries)+'</div>'+(saved?section('Bookmarked takes')+list(saved):'')+
    (focus.length?section('Sounds to revisit')+list(focus.map(sample=>pronRecommendationRow21(sample)).join('')):'')+
    (recent?section('Recent attempts')+list(recent):'<p>Record a take to start your history.</p>'),btn('dismiss','Close','link'));return true;
  }
  if(a==='pronDone'){
+  if(pronQueue?.returnQueue&&pronQueue.lesson===lesson&&['setup','report'].includes(page)){
+   pronQueue=pronQueue.returnQueue;
+   pronLine();
+   return true;
+  }
   if(page==='record')goBack();
   else if(page==='coach21')goBack();
   else if(page==='report'&&fromDay20)leaveReport20();
@@ -787,6 +1274,7 @@ function pronHostAction(a,v){
   if(a!=='pronStart')return false;
   if(v==='skills')pronSkills();
   else if(v==='shadowing')go('shadow39');
+  else if(v==='twisters')go('twisterHub21');
   else if(v==='free'){pronPanel={screen:'free'};render()}
   else if(v==='assessment')startPronSet({skill:'assessment'});
   else if(v==='daily'){
@@ -805,11 +1293,10 @@ function pronHostAction(a,v){
  if(!r||r.mode!=='shadow')return false;
  const pair=target21(r.phone21);
  if(a==='pronTip'){
-  sheet('Coach tip','<p>'+esc(pair?phonePair21(r.phone21)[4]:'Listen to the target, then record it again.')+'</p>',btn('dismiss','Close','btn'));
+  pronTipSheet21(r,pair);
  }else if(a==='pronCoach'){
   if(pair)act('hearPhone21',String(r.phone21));
   else if(r.text)act('reference39');
-  else if(r.video21)act(videoAvailable21?'resumeVideo21':'pickVideo21');
   else if(r.localClip&&!report)act('clipListen8');
   else toast('No reference audio for this take.');
  }

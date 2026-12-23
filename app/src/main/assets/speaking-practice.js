@@ -67,7 +67,7 @@ const SpeakingPractice40=(()=>{
  function pathAction(value){
   const [id,n]=value.split('/');
   if(!id){
-   sheet('Advanced speaking',list(api.listAdvancedPaths().map(p=>line(p.title,p.focus,'chat','path40',p.id)).join('')));
+   sheet('Advanced speaking',list(line('Speak on the spot','A new prompt without preparation','mic','spontaneous14')+api.listAdvancedPaths().map(p=>line(p.title,p.focus,'chat','path40',p.id)).join('')));
    return;
   }
   const path=api.getAdvancedPath(id);
@@ -90,6 +90,11 @@ const SpeakingPractice40=(()=>{
  let active=null;
  function clear(){active=null}
  function handle(a,v){
+  if(a==='spontaneous14'){
+   const task=api.spontaneousPrompt14(state.level,Date.now());
+   launch('Speak on the spot',task.prompt,task.seconds);
+   return true;
+  }
   if(a==='path40'){pathAction(String(v||''));return true}
   if(a==='pathRecord40'){
    const [id,n]=String(v).split('/'),path=api.getAdvancedPath(id);

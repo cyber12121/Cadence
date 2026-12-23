@@ -43,7 +43,7 @@ const Studio=(()=>{
   '<g class="blink"><circle cx="62" cy="28" r="9" fill="var(--on-dark)"/><circle cx="64" cy="28" r="5" fill="var(--dark)"/><circle cx="66" cy="26" r="1.6" fill="var(--on-dark)"/></g>'+
   '<path class="beak" fill="var(--accent-dot)" d="M77 29l16 6-15 6Z"/></svg>';
  const strip=(first=false)=>'<button class="studioStrip" data-a="'+(first?'studioIntro':'studioOpen')+'">'+bird()+
-  '<span><b>'+(first?'Meet Pip, your practice guide':'Speaking studio')+'</b><small>'+(first?'Try a listening game before you record.':'Listening, dictation and speaking drills')+'</small></span>'+ic('right')+'</button>';
+  '<span><b>'+(first?'Meet Pip, your practice guide':'Speaking studio')+'</b><small>'+(first?'Try a sound game before you record.':'Pronunciation and speaking drills')+'</small></span>'+ic('right')+'</button>';
  const drills=Exercises31(names,banks,emphasis);
  const draft=()=>state.journal.learning31?.draft;
  const gameTitles={match:'Sound match',odd:'Odd sound out'};
@@ -115,11 +115,14 @@ const Studio=(()=>{
    '<p>'+(odd?'Which of the three sounds is different?':'Which word did you hear?')+'</p></div></div>'+
    btn('studioPlay',played?'Listen again':'Play sound','btn alt','sound')+
    (played&&!done?'<div class="studioOptions">'+options.map((s,i)=>btn('studioPick',esc(s),'soft','',i)).join('')+'</div>':'')+
-   (done?'<div class="studioAnswer" role="status"><b>'+(correct?'That’s right.':'Listen for the contrast.')+' '+esc(options[key])+'</b><p>'+esc(sequence.join(' · '))+'</p><small>'+esc(pairWords[4])+'</small></div>'+
+   (done?'<div class="studioAnswer" role="status"><b>'+(correct?'That’s right.':'Listen for the contrast.')+' '+esc(options[key])+'</b><p>'+esc(sequence.join(' · '))+'</p>'+
+     '<ul class="choiceResults33">'+options.map((opt,i)=>'<li class="choiceResult33'+(i===key?' correct':'')+(i===answer?' selected':'')+'">'+esc(opt)+
+      (i===answer?'<small>'+(i===key?'Your answer · Correct':'Your answer')+'</small>':i===key?'<small>Correct answer</small>':'')+'</li>').join('')+'</ul>'+
+     '<small>'+esc(pairWords[4])+'</small></div>'+
      '<div class="tools">'+[0,1].map(i=>btn('studioHear',esc(pairWords[i]),'soft','sound',i)).join('')+'</div>'+
      (!intro?'<p>'+score+' of '+(n+1)+' matched</p>':''):''),
-   (done?btn('studioNext',intro?'Choose my level':last?'Play again':'Next round','btn','arrow')+
-    btn('studioSay','Practise “'+esc(pairWords[side])+'”','btn alt','mic'):'')+btn('studioOpen','All activities','link'));
+   (done?btn('studioSay','Practise “'+esc(pairWords[side])+'” (ZIPA)','btn','mic')+
+    btn('studioNext',intro?'Choose my level':last?'Play again':'Next round','btn alt','arrow'):'')+btn('dismiss','Done','link'));
  }
  // A note belongs to one specific occurrence. Never derive sound judgments from captions.
  function words(r){

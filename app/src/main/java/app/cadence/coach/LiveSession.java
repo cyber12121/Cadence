@@ -23,9 +23,16 @@ final class LiveSession {
     private static final int QUEUE_LIMIT=90*OUT*2; // 90 seconds of mono PCM16
     private boolean muted,flush;
     private int micGeneration;
+    private boolean refreshing;
     private AudioTrack speaker;
+    private volatile AudioRecord activeMic;
     private byte[] output=new byte[0];
     private int queued,offset;
+    private static void startDaemon(Runnable task,String name){
+        Thread t=new Thread(task,name);
+        t.setDaemon(true);
+        t.start();
+    }
 
     LiveSession(int id,boolean test,Listener listener){
         this.id=id;this.test=test;this.listener=listener;
@@ -36,13 +43,14 @@ final class LiveSession {
     void connect(String key){
         requestToken(key,"token");
     }
-    void refreshToken(String key){
-        if(closed||test||!authorised)return;
+    synchronized void refreshToken(String key){
+        if(closed||test||!authorised||refreshing)return;
+        refreshing=true;
         requestToken(key,"reconnectToken");
     }
     private void requestToken(String key,String eventType){
         final boolean refresh="reconnectToken".equals(eventType);
-        new Thread(()->{
+        startDaemon(()->{
             if(closed||(refresh&&(test||!authorised)))return;
             HttpsURLConnection c=null;
             try{
@@ -83,25 +91,25 @@ final class LiveSession {
                 emit("error","Could not connect to Google. Check your internet connection and try again.");
             }finally{
                 synchronized(this){
-                    if(refresh){if(tokenRequest==c)tokenRequest=null;}
+                    if(refresh){refreshing=false;if(tokenRequest==c)tokenRequest=null;}
                     else{if(request==c)request=null;}
                 }
                 if(c!=null)c.disconnect();
             }
-        },refresh?"cadence-live-retoken":"cadence-live-token").start();
+        },refresh?"cadence-live-retoken":"cadence-live-token");
     }
     java.util.function.Consumer<byte[]> capture;
     synchronized void startAudio(){
         if(closed||test||!authorised||started)return;
         started=true;
-        new Thread(this::playbackLoop,"cadence-live-speaker").start();
-        new Thread(this::captureLoop,"cadence-live-mic").start();
+        startDaemon(this::playbackLoop,"cadence-live-speaker");
+        startDaemon(this::captureLoop,"cadence-live-mic");
     }
     // A preview uses a test token and a speaker only. It can never enable capture.
     synchronized void startPreview(){
         if(closed||!test||!authorised||started)return;
         started=true;
-        new Thread(this::playbackLoop,"cadence-preview").start();
+        startDaemon(this::playbackLoop,"cadence-preview");
     }
     synchronized void mute(boolean value){
         if(muted!=value){muted=value;micGeneration++;notifyAll();}
@@ -153,9 +161,11 @@ final class LiveSession {
         if(closed)return;
         closed=true;
         interrupt();
+        AudioRecord m=activeMic;
+        if(m!=null){try{m.stop();}catch(Exception ignored){}}
         HttpsURLConnection c=request,r=tokenRequest;
-        if(c!=null)new Thread(c::disconnect,"cadence-live-cancel").start();
-        if(r!=null&&r!=c)new Thread(r::disconnect,"cadence-live-cancel").start();
+        if(c!=null)startDaemon(()->{try{c.disconnect();}catch(Exception ignored){}},"cadence-live-cancel");
+        if(r!=null&&r!=c)startDaemon(()->{try{r.disconnect();}catch(Exception ignored){}},"cadence-live-cancel");
     }
     private void audioError(){
         emit("error",test?"Could not play the preview. Check your audio output.":"Live audio stopped. Check microphone access and close other audio apps, then try again.");
@@ -238,6 +248,7 @@ final class LiveSession {
             if(inMin<=0)throw new IOException();
             mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,IN,
                 AudioFormat.CHANNEL_IN_MONO,PCM,Math.max(inMin*2,IN/2));
+            activeMic=mic;
             try{
                 if(AcousticEchoCanceler.isAvailable()){
                     echo=AcousticEchoCanceler.create(mic.getAudioSessionId());
@@ -287,6 +298,7 @@ final class LiveSession {
             }
         }catch(Exception e){audioError();}
         finally{
+            activeMic=null;
             if(mic!=null){try{mic.stop();}catch(Exception ignored){}}
             if(echo!=null){try{echo.release();}catch(RuntimeException ignored){}}
             if(mic!=null)mic.release();

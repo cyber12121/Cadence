@@ -2041,3 +2041,442 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .sylParts21 .sylPart21 > summary.sylStrong21 { font-weight:800; border:2px solid currentColor; text-decoration:underline; text-underline-offset:4px }
 .sylPart21 > div { padding:8px 4px; line-height:1.5; font-size:.92rem }
 .sylGuide21 :is(summary,button):focus-visible,.sylFold21 > summary:focus-visible { outline:2px solid currentColor; outline-offset:2px }
+
+/* BoldVoice-style hub and review cards */
+.pronSession .psHubBody { gap: 12px; }
+.pronSession .psHubCoach {
+  justify-content: flex-start;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.pronSession .psCoachAvatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--ps-grad);
+  color: var(--ps-on-grad);
+}
+.pronSession .psHubCoach .psEyebrow { display: block; margin-bottom: 1px; }
+.pronSession .psHubCoach .psCoachCardText strong { font-weight: 600; line-height: 1.4; }
+
+.pronSession .psDayStrip--plan {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.pronSession .psDayStrip--plan .psDayPill {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1;
+}
+.pronSession .psDayStrip--plan .psDayPill.is-done {
+  background: var(--ps-ok-bg);
+  border-color: var(--ps-ok-border);
+  color: var(--ps-ok-ink);
+}
+
+.pronSession .psAssessRow {
+  border-radius: var(--ps-radius);
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-border);
+  box-shadow: var(--ps-shadow);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.pronSession .psAssessRow > summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ps-ink);
+}
+.pronSession .psAssessRow > summary::-webkit-details-marker { display: none; }
+.pronSession .psAssessRow > summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--ps-muted);
+  border-bottom: 2px solid var(--ps-muted);
+  transform: rotate(45deg);
+  transition: transform 140ms ease-out;
+}
+.pronSession .psAssessRow[open] > summary::after { transform: rotate(-135deg); }
+.pronSession .psAssessName { flex: 1 1 auto; min-width: 0; text-align: left; }
+.pronSession .psAssessScore {
+  flex: none;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ps-accent);
+  font-variant-numeric: tabular-nums;
+}
+.pronSession .psAssessDetail {
+  padding: 0 16px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ps-muted);
+}
+.pronSession .psAssessDetail p { margin: 0; }
+
+.pronSession .psChallengeCard { gap: 10px; flex-shrink: 0; }
+.pronSession .psChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pronSession .psChips .psExChip {
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background: var(--ps-surface-2);
+  border: 1px solid var(--ps-border);
+  color: var(--ps-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pronSession .psPlanActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+.pronSession .psPlanActions .psCtaBtn {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
+  padding-inline: 14px;
+}
+.pronSession .psLiveBtn {
+  flex: 0 1 auto;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 9999px;
+  background: var(--ps-surface-2);
+  border: 1px solid var(--ps-border);
+  color: var(--ps-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.pronSession .psIconBtn.psLiveMicBtn { background: var(--ps-surface-2); }
+.pronSession .psHubFoot { display: flex; justify-content: center; padding-top: 2px; }
+.pronSession .psHubFoot .psSoftBtn { width: 100%; }
+
+.pronSession .psGaugeLabel {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.pronSession .psBand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--ps-border);
+  background: var(--ps-surface-2);
+  color: var(--ps-ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.pronSession .psBand.is-excellent { background: var(--ps-ok-bg); border-color: var(--ps-ok-border); color: var(--ps-ok-ink); }
+.pronSession .psBand.is-good { background: var(--ps-indigo-bg); border-color: var(--ps-indigo-border); color: var(--ps-indigo-ink); }
+.pronSession .psBand.is-fair { background: var(--ps-warn-bg); border-color: var(--ps-warn-border); color: var(--ps-warn-ink); }
+.pronSession .psBand.is-weak { background: var(--ps-err-bg); border-color: var(--ps-err-border); color: var(--ps-err-ink); }
+.pronSession .psDelta.psDeltaPill { padding: 5px 12px; font-size: 13px; }
+.pronSession .psDelta.is-flat { background: var(--ps-surface-2); color: var(--ps-muted); }
+
+.pronSession .psCoachBubble {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-border);
+  text-align: left;
+  flex-shrink: 0;
+}
+.pronSession .psCueStrip .psCoachBubble { align-self: stretch; width: 100%; }
+.pronSession .psCoachBubble .psCoachAvatar { width: 32px; height: 32px; }
+.pronSession .psCoachBubbleText {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ps-ink);
+}
+.pronSession .psCoachBubble.is-listening {
+  background: var(--ps-err-bg);
+  border-color: var(--ps-err-border);
+}
+.pronSession .psCoachBubble.is-listening .psCoachBubbleText { color: var(--ps-err-ink); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .pronSession .psCoachBubble.is-listening .psCoachAvatar { animation: psCoachPulse 1.2s ease-in-out infinite; }
+}
+@keyframes psCoachPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.9); opacity: 0.72; }
+}
+
+.pronSession .psCoachTipCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--ps-radius-sm);
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-border);
+  flex-shrink: 0;
+}
+.pronSession .psCoachTipText {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ps-ink);
+}
+.pronSession .psCoachTipText .psIcon { color: var(--ps-accent); margin-top: 1px; }
+.pronSession .psTipActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pronSession .psTipActions .psSoftBtn { min-height: 48px; padding: 8px 12px; font-size: 13px; gap: 6px; }
+
+/* Review sheets opened from the take (global .sheet dialog) */
+.psSheetWord, .psTipSheet, .psScaleSheet { min-width: 0; overflow-wrap: anywhere; }
+.psSheetWord { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 6px; }
+.psSheetScore { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.psSheetScore strong {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.psSheetScore span { font-size: 13px; color: var(--gray, #5b6577); }
+.psSheetSyllables { display: flex; flex-wrap: wrap; gap: 6px; }
+.psSyllPart {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--surface, rgba(127, 127, 127, 0.12));
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
+  font-size: 14px;
+  font-weight: 600;
+}
+.psSyllPart.is-strong {
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-color: var(--primary, #3b4fc4);
+}
+.psStressTip {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.psStressTip small { font-size: 12px; color: var(--gray, #5b6577); }
+.psBreakList { display: flex; flex-direction: column; gap: 8px; }
+.psBreakRow {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
+  background: var(--surface, transparent);
+}
+.psBreakRow.is-match { border-color: rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.1); }
+.psBreakRow.is-practice { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.1); }
+.psBreakHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.psBreakHead b { font-size: 1.15rem; line-height: 1.3; }
+.psBreakRow p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; opacity: 0.9; }
+.psSoundScore { font-weight: 800; font-variant-numeric: tabular-nums; }
+.psScoreDelta { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.psScoreDelta.is-up { color: #15803d; }
+.psScoreDelta.is-down { color: var(--danger, #b42318); }
+:root[data-theme="dark"] .psScoreDelta.is-up { color: #4ade80; }
+.psBreakActions, .psToolRow { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }
+.psSheetEstimate { margin: 0; font-size: 14px; }
+.psCompareList { display: flex; flex-direction: column; gap: 8px; }
+.psCompareRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
+  background: var(--surface, transparent);
+}
+.psCompareRow > span:first-child { font-weight: 700; font-size: 14px; }
+.psCompareRow > span:nth-child(2) { font-size: 14px; color: var(--gray, #5b6577); }
+.psMouthGuide {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  margin: 2px auto;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, rgba(251, 146, 60, 0.3), rgba(236, 72, 153, 0.16) 55%, transparent 72%);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+}
+.psMouthLips {
+  position: relative;
+  display: block;
+  width: 62px;
+  height: 34px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: linear-gradient(180deg, #f472b6, #db2777);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+}
+.psMouthLips::before {
+  content: "";
+  position: absolute;
+  left: 7px; right: 7px; top: 9px; bottom: 9px;
+  border-radius: 50%;
+  background: #4a1024;
+}
+.psMouthLips::after {
+  content: "";
+  position: absolute;
+  left: 14px; right: 14px; top: 13px; bottom: 13px;
+  border-radius: 50%;
+  background: #1c0710;
+}
+.psScaleSheet { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 6px; }
+.psScaleSheet > p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--gray, #5b6577); }
+.psScaleSheet > small { font-size: 12px; line-height: 1.5; color: var(--gray, #5b6577); }
+.psScaleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
+  background: var(--surface, transparent);
+}
+.psScaleRow b { font-size: 15px; }
+.psScaleRow span {
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: var(--pale, rgba(127, 127, 127, 0.14));
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.psScaleRow p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--gray, #5b6577); }
+.psTipSheet { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 6px; }
+.psTipHero { display: flex; align-items: center; gap: 10px; }
+.psTipBadge {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  color: #12131b;
+}
+.psTipHeroText { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.psTipHeroText b { font-size: 15px; line-height: 1.35; }
+.psTipHeroText small { font-size: 12px; color: var(--gray, #5b6577); }
+.psTipBody { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; }
+.psTipBody p { margin: 0; }
+.psTipActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.psTipFoot { display: block; font-size: 12px; line-height: 1.45; color: var(--gray, #5b6577); }
+.sheet :is(.psSheetWord, .psTipSheet, .psScaleSheet) button { min-height: 48px; min-width: 48px; }
+.sheet :is(.psSheetWord, .psTipSheet, .psScaleSheet) button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Host review readability overrides for the BoldVoice-style gauge and cue */
+.pronHost .psGaugeValue {
+  font-size: clamp(26px, 8vw, 32px);
+  line-height: 1;
+  margin-bottom: 8px;
+  letter-spacing: -0.02em;
+}
+.pronHost .psGaugeLabel { font-size: 0.8rem; }
+.pronHost .psGaugeArc { stroke: var(--ps-accent); }
+.pronHost .psCueStrip { border-inline-start: 3px solid var(--ps-accent); }
+
+/* Shared offline pronunciation player. Keep the target clear of the dock. */
+.pronHost .psHeader--compact {gap:6px}
+.pronHost .psHeader--compact .psHeaderLabel {flex:1;min-width:0;line-height:1.25;text-align:center}
+.pronHost .psHeader--compact .psIconBtn {flex:0 0 48px;background:transparent;border:0}
+.pronHost .psBookmark[aria-pressed=true] svg {fill:#f6b844;stroke:#895506}
+:root[data-theme=dark] .pronHost .psBookmark[aria-pressed=true] svg {stroke:#ffcf71}
+.pronHost .psPracticeBody .psCueStrip {padding:0;border:0;background:transparent}
+.pronHost .psCueStrip .psCoachBubble {
+ min-height:78px;display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;
+ padding:12px 14px;gap:12px;border:1px solid var(--ps-border);background:var(--ps-surface);
+ border-radius:16px;text-align:start
+}
+.pronHost .psCoachBubbleText {flex:1;font-size:var(--t14);line-height:1.4;font-weight:500}
+.pronHost .psCoachBubble .psCoachAvatar {flex:none;width:36px;height:36px}
+.pronHost .psPracticeBody .psTargetStage {gap:10px;padding:12px 0;min-width:0}
+.pronHost .psPracticeBody .psGauge {width:120px;height:72px}
+.pronHost .psPracticeBody .psGaugeValue {font-size:1.3rem;margin-bottom:4px}
+.pronHost .psGaugeBlock.band-excellent .psGaugeArc {stroke:#1d9b67}
+.pronHost .psGaugeBlock.band-good .psGaugeArc {stroke:#ce9421}
+.pronHost .psGaugeBlock.band-fair .psGaugeArc {stroke:#ed8031}
+.pronHost .psGaugeBlock.band-weak .psGaugeArc {stroke:#dc474e}
+.pronHost .psDeltaPill {margin:0 0 6px;font-size:var(--t12)}
+.pronHost .psInlineTips {display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.pronHost .psInlineTips :is(.psTipTrigger,.psSoftBtn) {
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;
+ padding:8px 14px;border-radius:24px;font-size:var(--t14);margin:0
+}
+.pronHost .psInlineTips .psTipTrigger {background:#5154c7;color:white}
+.pronHost .psPlaybackRow:has(.psSpeed) {grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px}
+.pronHost .psPlaybackRow .psPillBtn {padding:6px 8px;min-width:48px;gap:6px;font-size:var(--t14)}
+.pronHost .psSpeed {font-variant-numeric:tabular-nums}
+.pronHost .psDock .psMicBtn:not(:disabled) {
+ background:linear-gradient(155deg,#e81c68 10%,#ce314c 52%,#b84e0e);color:#fff;
+ border:2px solid var(--ps-bg);box-shadow:0 0 0 1px #d84463
+}
+.pronHost .psDock .psMicBtn.is-recording:not(:disabled) {background:#5654cf;box-shadow:0 0 0 2px #8988ff}
+.pronHost .psDock .psMicBtn.is-recording:enabled::after {border-color:#8988ff}
+.pronHost .psPlanActions .psCtaBtn,.pronHost .psChallengeCard .psCtaBtn {width:100%;min-height:48px;border-radius:24px}
+.pronHost .psChallengeCard {display:grid;gap:14px;background:linear-gradient(150deg,var(--ps-surface),var(--ps-surface-2))}
+.pronHost .psChallengeCard .psChips {justify-content:center}
+.pronHost .psChallengeCard .psCtaBtn {background:linear-gradient(105deg,#b94b13,#c61c61);color:#fff}
+.psSheetWord .psBreakRow {padding:0 12px;min-width:0;border-radius:12px}
+.psSheetWord .psBreakRow summary {display:flex;align-items:center;min-height:48px;cursor:pointer;gap:8px;list-style:none}
+.psSheetWord .psBreakRow summary::-webkit-details-marker {display:none}
+.psSheetWord .psBreakRow summary::after {content:'+';font-size:1.2rem}
+.psSheetWord .psBreakRow[open] summary::after {content:'−'}
+.psSheetWord .psBreakHead {flex:1;min-width:0;flex-wrap:wrap;justify-content:flex-start;gap:6px 10px;font-size:var(--t14)}
+.psSheetWord .psBreakHead .psSoundScore {margin-inline-start:auto}
+.psSheetWord .psBreakActions {padding-bottom:10px}
+.psSheetWord .psBreakActions .soft {flex:1 1 132px;min-height:48px}
+.psArticulation {width:min(230px,100%);height:auto;margin:auto;color:var(--gray);background:var(--surface);border-radius:16px}
+.gs .pronGauge21 {position:relative;display:grid;place-items:end center;width:132px;height:80px;margin:auto}
+.gs .pronGauge21 svg {position:absolute;inset:0;width:100%;height:100%}
+.gs .pronGauge21 strong {font-size:1.35rem;margin-bottom:6px}
+.gs .gsAnalysis {text-align:center}
+.gs .gsAnalysis>small {display:block;margin-block:8px}
+.gs .gsCapture .gsMic {background:linear-gradient(110deg,#b94b13,#c61c61);color:white;border-radius:24px}
+@media(max-height:640px){
+ .pronHost .psPracticeBody .psTargetStage {gap:6px;padding:4px 0}
+ .pronHost .psCueStrip .psCoachBubble {min-height:60px;padding:8px 12px}
+ .pronHost .psPracticeBody .psGauge {width:100px;height:60px}
+ .pronHost .psPracticeBody .psGaugeValue {font-size:1rem}
+}

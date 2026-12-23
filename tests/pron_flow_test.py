@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -18,6 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
  const [width, height, theme] = location.hash.slice(1).split(',');
  const failures = [];
  const pending = [];
+ if (typeof loadZipaDictionary === 'function') await loadZipaDictionary();
  const check = (test, message) => { if (!test) failures.push(message); };
  const hasPronPlan = () => typeof window.PronSession === 'object' && typeof window.PronView === 'object' &&
   typeof window.PronSession?.reduce === 'function' && typeof window.PronView?.render === 'function';
@@ -78,21 +80,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   check(!find('[data-a="studioOpen"]') && !find('[data-a="day20"]') && !find('[data-a="openCat"][data-v="exams"]'), 'removed extras from practice home');
   action('coach21');
   check(!find('[data-a="mode"][data-v="shadow"]'), 'one shadowing route');
-  check(find('[data-a="pronStart"][data-v="shadowing"]'), 'direct shadowing shortcut on hub');
+  check(find('[data-a="pronStart"][data-v="twisters"]') && find('[data-a="pronStart"][data-v="free"]'), 'twisters and own text on Today Plan hub');
   check(!find('[data-a="voice28"]')&&!find('[data-a="shadowLive"]'),'offline hub');
   action('pronHistory');
   check(document.querySelectorAll('.grBars > div').length===7,'weekly pronunciation activity');
   action('dismiss');
-  click('[data-v="shadowing"]');
-  layout('shadow hub');
+  click('[data-v="twisters"]');
+  layout('twister hub');
   action('back');
-  check(page === 'coach21', 'shadow39 back returns to coach21');
+  check(page === 'coach21', 'twisterHub21 back returns to coach21');
   layout('coach');
   action('pronDone');
   check(page === 'practice', 'coach21 back returns to practice');
-  action('coach21');
-  click('[data-v="skills"]');
-  action('lab21');
+  go('lab21');
   layout('sound lab');
   action('back');
   check(page === 'practice' || page === 'coach21', 'lab21 back returns to valid hub');
@@ -109,15 +109,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   field.value='Three. Try again!';
   field.dispatchEvent(new Event('input',{bubbles:true}));
   click('[data-v="free:start"]');
-  click('#listenOptions39 summary');
   check(page === 'setup' && lesson.mode === 'shadow' && lesson.text === 'Three.', 'chosen line setup');
-  check(find('[data-a="togglePronFinish"]')?.getAttribute('aria-checked') === 'true', 'automatic finish default');
+  check(!find('#listenOptions39'), 'practice screen omits settings accordion clutter');
   check(find('.psDock [data-a="pronRecord"]') && find('.psTarget').textContent === 'Three.', 'inline microphone');
   layout('setup');
 
   const count = state.log.length;
   const emptyId = '1'.repeat(32);
-  find('#listenOptions39').open=false;
   const originalTarget=find('.psTarget'),originalMic=find('.psMicBtn');
   const targetTop=originalTarget.getBoundingClientRect().top,micTop=originalMic.getBoundingClientRect().top;
   const emptyCommands = calls.length;
@@ -143,9 +141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const id = '2'.repeat(32);
   const validCommands = calls.length;
-  if(!find('#listenOptions39').open)click('#listenOptions39 summary');
-  action('togglePronFinish');
-  check(document.activeElement?.dataset?.a === 'togglePronFinish', 'focus retained on switch toggle');
+  act('togglePronFinish');
   action('pronRecord');
   check(calls.slice(validCommands).find(([method]) => method === 'record')?.[1]?.autoFinish === false, 'manual recording request');
   nativeEvent('started', {id, seconds: 0});
@@ -198,27 +194,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   const word = find('[data-a="pronWord21"]');
   check(word?.querySelector('b')?.textContent.toLowerCase() === 'three' &&
    word.querySelector('small')?.textContent === 'Practise', 'trainable word feedback: ' + word?.textContent);
-  check(document.querySelectorAll('.psDock [data-a="pronRecord"]').length === 1 && !find('#takeOptions39').open && !find('.pronLike21'), 'compact review');
+  check(document.querySelectorAll('.psDock [data-a="pronRecord"]').length === 1 && !find('#takeOptions39') && !find('.pronLike21'), 'compact review');
   layout('result');
-  check(!find('.chunks39') && !find('#takeOptions39').open, 'single words omit phrase controls');
+  check(!find('.chunks39') && !find('#takeOptions39'), 'single words omit phrase controls');
   check(!find('#app').textContent.includes('Gemini') && !find('[data-a="shadowLive"]'), 'offline review');
   nativeEvent('delivery39',{id:item.id,pitch:[120,140,0,130]});
   nativeEvent('reference39',{id:item.id,pitch:[130,145,150,138]});
-  check(document.querySelectorAll('.pronPitch svg path').length===3,'two audio pitch curves');
+  check(!find('.pronPitch'),'inline pitch graph removed from practice screen');
   check(find('.psDock [data-a="pronRecord"]').getClientRects().length, 'visible retry');
   action('pronWord21');
-  const phones = [...document.querySelectorAll('.pronPhones21 tbody tr')].map(row =>
-   [...row.cells].map(cell => cell.textContent.trim()));
-  check(phones.some(([target, heard, status]) => target === 'θ' && heard === 't' && status === 'Practise'),
-   'expected /θ/ vs /t/ in feedback: ' + JSON.stringify(phones));
+  const soundRows = [...document.querySelectorAll('.psBvSounds .psBvSoundRow')].map(row => row.textContent.trim());
+  check(soundRows.some(t => /\bTH\b|θ/.test(t) && /You said/i.test(t) && /\bT\b|t/.test(t)),
+   'expected /θ/ vs /t/ in feedback: ' + JSON.stringify(soundRows));
   layout('word details');
-  click('[data-a="pronSlice21"][data-v="0-0"]');
-  check(calls.some(([method, data]) => method === 'play' && data.id === id && data.from21===80 && data.to21===330), 'slow sound playback');
+  click('[data-a="pronHearPhone21"][data-v="t"]');
+  check(calls.some(([method, data]) => method === 'speak' && data.text === 'tea' && data.offline31 === true), 'coach sound playback for heard sound');
+  click('[data-a="pronSlice21"][data-v="0"]');
+  check(calls.some(([method, data]) => method === 'play' && data.id === id && data.from21===80 && data.to21===580), 'user word playback');
   action('pronHear21');
   check(calls.some(([method, data]) => method === 'speak' && data.text.toLowerCase() === 'three' && data.offline31 === true), 'offline coach playback');
-  action('pronRetry21');
-  check(page === 'setup' && lesson.text.toLowerCase() === 'three', 'word retry setup');
-  layout('word retry');
+  click('.psBvCloseBtn');
+  check(page === 'report' && find('.psDock [data-a="pronRecord"]'), 'close returns to report with mic ready');
   enterDay20(C.dayNo(Date.now()));
   layout('speaking journal');
   check(find('#date20') && find('.journalScreen20 header [data-a="find20"]'),'journal date and search');
@@ -327,27 +323,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   startLine39(phrase,'Shadowing');
   const difficult=phoneOutput(phrase).replace(/^θ/,'t');
   recordLine(firstId,difficult);
-  if(!item.keep)action('retain');
+  if(!item.keep)act('retain');
   item.time-=2000;
   const firstTime=item.time;
   startLine39(phrase,'Shadowing');
   recordLine(latestId,difficult);
-  check(find('.shadowNextHint39')?.textContent.includes('shorter phrase'),'difficulty suggests shorter phrase');
+  check(shadowProgress39(item).shorter,'difficulty suggests shorter phrase');
   check(item.time>firstTime,'distinct recording times');
-  check(find('#takeOptions39 .chunks39')&&!find('#takeOptions39').open,'phrase controls inside take options');
-  click('#takeOptions39 summary');
+  check(!find('#takeOptions39'),'review omits playback & session fold');
   const reviewBody=find('.psPracticeBody');
   reviewBody.scrollTop=reviewBody.scrollHeight;
-  check(find('.psDock').getBoundingClientRect().bottom<=innerHeight+1&&find('.psDock').getBoundingClientRect().top>=reviewBody.getBoundingClientRect().bottom-1,'review dock stays outside scrolling options');
+  check(find('.psDock').getBoundingClientRect().bottom<=innerHeight+1&&find('.psDock').getBoundingClientRect().top>=reviewBody.getBoundingClientRect().bottom-1,'review dock stays outside scrolling body');
   reviewBody.scrollTop=0;
-  click('#firstLatest21 summary');
-  check(find('.takeCompare21')?.textContent.includes('First take')&&find('.takeCompare21')?.textContent.includes('Latest take'),
-   'first and latest recording comparison');
-  click('#firstLatest21 [data-v="'+firstId+'"]');
-  click('#firstLatest21 [data-v="'+latestId+'"]');
-  check([firstId,latestId].every(id=>calls.slice(pronunciationCalls).some(([method,data])=>method==='play'&&data.id===id)),
-   'first and latest playback');
-  layout('first and latest recordings');
+  layout('repeated phrase review');
   const recommendation=pronRecommendations21()[0];
   check(recommendation?.count===2&&phonePair21(recommendation.pair)[recommendation.pair%2]==='thin','repeated audio evidence selects thin versus tin');
   const acoustic={mode:'shadow',phone21:16,match21:{score:28,votes:1}};
@@ -397,7 +385,7 @@ document.addEventListener('DOMContentLoaded', async () => {
    if(find('.sheet'))action('dismiss');
   }finally{window.matchMedia=origMM;}
   go('coach21');
-  click('[data-v="daily"]');
+  act('pronStart','daily');
   click('.psFocusPick');
   check(lesson.text==='thin','daily focus opens first word');
   for(let i=0;i<4;i++){
@@ -407,6 +395,7 @@ document.addEventListener('DOMContentLoaded', async () => {
    action('pronNext');
   }
   check(page==='coach21','daily completion returns to hub');
+  click('.psAssessRow summary');
   click('[data-v="assessment"]');
   for(let i=0;i<5;i++){
    const tid='8'.repeat(31)+i;
@@ -457,7 +446,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   click('.psExChip');
   check(page==='setup'&&lesson.text.split(' ').length===1,'targeted example drill');
   recordLine('c'.repeat(31)+'1',phoneOutput(lesson.text));
-  check(find('.soundStrip21')&&document.querySelectorAll('.psGauge').length===1,'single word sound strip');
+  check(find('.psSyllStrip21, .soundStrip21')&&document.querySelectorAll('.psGauge').length===1,'single word syllable strip');
   layout('example drill');
   action('pronNext');
   check(pronPanel?.screen==='focus','example returns to results');
@@ -534,15 +523,16 @@ def main():
         for name in re.findall(r'(?:src|href)="([^"]+\.(?:js|css))"', html):
             assert re.fullmatch(r'[a-z0-9_-]+\.(js|css)', name), name
             assert (out/name).is_file(), name
-        index.write_text(html.replace('<script src="course.js">', '<script src="device.js"></script>'
-                                     '<script src="theme.js"></script><script src="course.js">')
-                         .replace('</body>', '<script src="flow.js"></script></body>'), encoding='utf8')
+        index.write_text(re.sub(r'<script src="course\.js"(?:\s+defer)?>', '<script src="device.js" defer></script>'
+                                     '<script src="theme.js" defer></script><script src="course.js" defer>', html)
+                         .replace('</body>', '<script src="flow.js" defer></script></body>'), encoding='utf8')
         (out / 'theme.js').write_text("Device.isNight = () => location.hash.endsWith(',dark');", encoding='utf8')
         (out / 'flow.js').write_text(FLOW, encoding='utf8')
         runner = out / 'runner.html'
         runner.write_text(RUNNER.replace('CASES', json.dumps(CASES)), encoding='utf8')
+        no_sandbox = ['--no-sandbox'] if ('--no-sandbox' in sys.argv or os.getenv('CADENCE_NO_SANDBOX') == '1') else []
         result = subprocess.run([
-            chromium(), '--headless=new', '--disable-breakpad', '--disable-crash-reporter', '--disable-gpu',
+            chromium(), *no_sandbox, '--headless=new', '--disable-breakpad', '--disable-crash-reporter', '--disable-gpu',
             '--disable-background-networking', '--no-first-run', '--hide-scrollbars',
             f'--user-data-dir={out / "profile"}', '--virtual-time-budget=24000', '--dump-dom', runner.as_uri(),
         ], capture_output=True, text=True, encoding='utf8', errors='replace', timeout=60)
@@ -552,7 +542,6 @@ def main():
         reports = json.loads(unescape(match[1]))
         if len(reports) != len(CASES):
             raise SystemExit(f'Expected {len(CASES)} cases, received {len(reports)}.')
-        import sys
         strict = '--strict-plan' in sys.argv or os.getenv('CADENCE_STRICT_PLAN') == '1'
         pending_count = 0
         for report in reports:

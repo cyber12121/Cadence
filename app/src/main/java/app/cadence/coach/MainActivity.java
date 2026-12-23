@@ -48,7 +48,17 @@ public final class MainActivity extends CadenceHost {
             }
         }
     };
-    private final ExecutorService workers=Executors.newFixedThreadPool(3);
+    private final java.util.concurrent.atomic.AtomicInteger workerSeq=new java.util.concurrent.atomic.AtomicInteger(1);
+    private final ExecutorService workers=Executors.newFixedThreadPool(3,r->{
+        Thread t=new Thread(r,"cadence-worker-"+workerSeq.getAndIncrement());
+        t.setDaemon(true);
+        return t;
+    });
+    private boolean submitWorker(Runnable task){
+        if(dead||workers.isShutdown())return false;
+        try{workers.execute(task);return true;}
+        catch(java.util.concurrent.RejectedExecutionException ignored){return false;}
+    }
     private Runnable unregisterBack;
     private volatile String offlineVoices="[]";
         private final Map<String,android.speech.tts.Voice> installed=new HashMap<>();
@@ -72,7 +82,33 @@ public final class MainActivity extends CadenceHost {
         private void readExercise(JSONObject x)throws JSONException{
             String token=x.optString("utterance","");
             if(!token.matches("exam-[0-9a-f]{32}"))token="lesson";
-            if(!ttsReady){if(!token.equals("lesson"))send("paperError",token);warn("Enable an English voice in Android text-to-speech settings.");return;}
+            float rate=(float)Math.max(.5,Math.min(1.5,x.optDouble("rate",.93)));
+            String ref=x.optString("reference39","");
+            boolean wantPitch=x.optBoolean("offline31")&&ref.matches("[0-9a-f]{32}");
+            if(wantPitch)token="pitch-"+ref+"-"+java.util.UUID.randomUUID();
+            String text=x.getString("text");
+            if(piper!=null&&piper.isReadyToSpeak()){
+                final String finalToken=token;
+                if(!requestPlaybackFocus()){
+                    if(finalToken.startsWith("exam-"))send("paperError",finalToken);
+                    return;
+                }
+                piper.speak(text,rate,finalToken,wantPitch,(id,ok,pcm,hz)->{
+                    runOnUiThread(()->abandonPlaybackFocus());
+                    if(ok&&pcm!=null&&hz>0&&id!=null&&id.startsWith("pitch-")){
+                        submitWorker(()->{
+                            try{
+                                int[] pitch=Delivery39.contour(Delivery39.mono16(pcm,hz));
+                                send("reference39",new JSONObject().put("id",id.substring(6,38))
+                                    .put("pitch",new org.json.JSONArray(pitch)));
+                            }catch(Exception ignored){}
+                        });
+                    }
+                    if(id!=null&&id.startsWith("exam-"))send(ok?"paperDone":"paperError",id);
+                });
+                return;
+            }
+            if(!ttsReady){if(token.startsWith("exam-"))send("paperError",token);warn("Enable an English voice in Android text-to-speech settings.");return;}
             android.speech.tts.Voice voice=installed.get(x.optString("reader",""));
             if(voice==null&&x.optBoolean("offline31")){
                 for(android.speech.tts.Voice candidate:installed.values())
@@ -80,18 +116,16 @@ public final class MainActivity extends CadenceHost {
             }
             if(voice==null)voice=installed.get(defaultEnglish);
             if(voice==null||tts.setVoice(voice)!=TextToSpeech.SUCCESS){
-                if(x.optBoolean("offline31")||tts.setLanguage(Locale.US)<0){if(!token.equals("lesson"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
+                if(x.optBoolean("offline31")||tts.setLanguage(Locale.US)<0){if(token.startsWith("exam-"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
             }
-            tts.setSpeechRate((float)Math.max(.5,Math.min(1.5,x.optDouble("rate",.93))));
-            String ref=x.optString("reference39","");
-            if(x.optBoolean("offline31")&&ref.matches("[0-9a-f]{32}"))
-                token="pitch-"+ref+"-"+java.util.UUID.randomUUID();
-            if(tts.speak(x.getString("text"),TextToSpeech.QUEUE_FLUSH,null,token)==TextToSpeech.ERROR){
-                if(!token.equals("lesson"))send("paperError",token);
+            tts.setSpeechRate(rate);
+            if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,token)==TextToSpeech.ERROR){
+                if(token.startsWith("exam-"))send("paperError",token);
                 warn("Unable to play this example. Check your Android speech settings.");
             }
         }
         WebView web; TextToSpeech tts; boolean ttsReady;volatile boolean foreground;
+        PiperTts piper;
     MediaPlayer player;
     volatile Take take;
     volatile Coach coach;
@@ -167,8 +201,6 @@ public final class MainActivity extends CadenceHost {
             Toast.makeText(this,msg,Toast.LENGTH_LONG).show();
         }
         holder=new FrameLayout(this);
-        web=new WebView(this);
-        attachCadence(holder,web);
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
             holder.setOnApplyWindowInsetsListener((v,i)->{
@@ -183,25 +215,8 @@ public final class MainActivity extends CadenceHost {
             dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);
             unregisterBack=()->dispatcher.unregisterOnBackInvokedCallback(callback);
         }
-        WebSettings s=web.getSettings();
-        s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setDomStorageEnabled(false);
-        CookieManager.getInstance().setAcceptCookie(false);
-        applyTheme();
-        web.setWebViewClient(new WebViewClient(){
-            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){return true;}
-            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
-                Uri u=req.getUrl();String path=u.getPath();
-                if(HOST.equals(u.getHost())&&"https".equals(u.getScheme())&&path!=null&&path.matches("/[a-z0-9_-]+\\.(html|js|css|woff2)")){
-                    String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":"font/woff2";
-                    try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(path.substring(1)));}catch(IOException ignored){}
-                }
-                return new WebResourceResponse("text/plain","UTF-8",404,"Unavailable",null,new ByteArrayInputStream(new byte[0]));
-            }
-        });
-        web.addJavascriptInterface(new Bridge(),"Device");
-        web.loadUrl("https://"+HOST+"/index.html");
+        piper=new PiperTts(this);
+        initWebView();
         tts=new TextToSpeech(this,status->runOnUiThread(()->{
             if(!dead&&status==TextToSpeech.SUCCESS&&tts!=null){
                 ttsReady=tts.setLanguage(Locale.US)>=0;
@@ -231,14 +246,14 @@ public final class MainActivity extends CadenceHost {
                                 final int hz=rate;
                                 final byte[] bytes=reference!=null&&ok?reference.toByteArray():null;
                                 active=null;reference=null;
-                                if(bytes!=null&&!dead&&!workers.isShutdown()){
-                                    try{workers.execute(()->{
+                                if(bytes!=null){
+                                    submitWorker(()->{
                                         try{
                                             int[] pitch=Delivery39.contour(Delivery39.mono16(bytes,hz));
                                             send("reference39",new JSONObject().put("id",id.substring(6,38))
                                                 .put("pitch",new org.json.JSONArray(pitch)));
                                         }catch(Exception ignored){}
-                                    });}catch(java.util.concurrent.RejectedExecutionException ignored){}
+                                    });
                                 }
                             }
                             if(id!=null&&id.startsWith("exam-"))send(ok?"paperDone":"paperError",id);
@@ -248,6 +263,46 @@ public final class MainActivity extends CadenceHost {
                 }
             }
         }));
+    }
+    private void initWebView(){
+        web=new WebView(this);
+        attachCadence(holder,web);
+        WebSettings s=web.getSettings();
+        s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setDomStorageEnabled(false);
+        CookieManager.getInstance().setAcceptCookie(false);
+        applyTheme();
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
+                Uri u=req.getUrl();String path=u.getPath();
+                if(HOST.equals(u.getHost())&&"https".equals(u.getScheme())&&path!=null&&path.matches("/[a-z0-9_-]+\\.(html|js|css|woff2)")){
+                    String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":"font/woff2";
+                    try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(path.substring(1)));}catch(IOException ignored){}
+                }
+                return new WebResourceResponse("text/plain","UTF-8",404,"Unavailable",null,new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public boolean onRenderProcessGone(WebView w,RenderProcessGoneDetail detail){
+                if(w!=web||dead)return true;
+                holder.removeAllViews();
+                w.removeJavascriptInterface("Surface21");
+                w.removeJavascriptInterface("Device");
+                w.destroy();
+                web=null;
+                initWebView();
+                Toast.makeText(MainActivity.this,"Display recovered.",Toast.LENGTH_SHORT).show();
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Bridge(),"Device");
+        web.loadUrl("https://"+HOST+"/index.html");
+    }
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(web!=null&&level>=TRIM_MEMORY_RUNNING_LOW){
+            web.clearCache(false);
+        }
     }
     private boolean nightMode(){
         if("dark".equals(themePref))return true;
@@ -390,9 +445,9 @@ public final class MainActivity extends CadenceHost {
         if(b)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
-    private VideoPractice videoPractice;
+
     private void analyseShadowZipa(String id){
-        workers.execute(()->{
+        submitWorker(()->{
             try(VoiceArchive clip=new VoiceArchive(audio(id),master())){
                 long maxBytes=60L*32000L;
                 long avail=Math.max(0L,clip.length()-44L);
@@ -418,7 +473,7 @@ public final class MainActivity extends CadenceHost {
         });
     }
     private void delivery39(String id){
-        workers.execute(()->{
+        submitWorker(()->{
             try(VoiceArchive clip=new VoiceArchive(audio(id),master())){
                 long bytes=clip.length()-44;
                 if(bytes<1280||bytes>180L*32000)throw new IOException();
@@ -429,18 +484,22 @@ public final class MainActivity extends CadenceHost {
         });
     }
     private void analysePhone(String id,int target){
-        workers.execute(()->{
+        submitWorker(()->{
             try(VoiceArchive clip=new VoiceArchive(audio(id),master());InputStream bank=getAssets().open("phonemes.bin")){
                 if(clip.length()>16*32000+44)throw new IOException();
                 byte[] samples=new byte[(int)clip.length()-44];
                 clip.seek(44);clip.readFully(samples,0,samples.length);
                 PhonemeScore.Result result=PhonemeScore.score(samples,bank,target);
                 String ipa="";
+                java.util.List<Object[]> units=new java.util.ArrayList<>();
                 if(result.hasScore()){
-                    try{ipa=ZipaReader.read(getAssets(),samples);}
+                    try{
+                        ZipaFeatures.Decoded decoded=ZipaReader.readWord(getAssets(),samples,units);
+                        if(!decoded.truncated)ipa=decoded.ipa;
+                    }
                     catch(Exception|LinkageError unavailable){android.util.Log.w("Cadence","ZIPA unavailable: "+unavailable.getClass().getSimpleName());}
                 }
-                send("phoneMatch21",new JSONObject().put("ipa",ipa).put("id",id).put("target",target).put("issue",result.issue)
+                send("phoneMatch21",new JSONObject().put("ipa",ipa).put("units",new org.json.JSONArray(units)).put("id",id).put("target",target).put("issue",result.issue)
                     .put("score",result.score).put("votes",result.agreement).put("start",result.start).put("end",result.end));
             }catch(Exception e){send("phoneFailure21",id);}
         });
@@ -467,7 +526,11 @@ public final class MainActivity extends CadenceHost {
         AudioFocusRequest request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(speechAttributes())
             .setOnAudioFocusChangeListener(change->{
-                if(!dead&&live==null&&player!=null&&(change==AudioManager.AUDIOFOCUS_LOSS||change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT))silence();
+                if(change==AudioManager.AUDIOFOCUS_LOSS||change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT){
+                    runOnUiThread(()->{
+                        if(!dead&&live==null&&player!=null)silence();
+                    });
+                }
             }).build();
         if(manager.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return false;
         playbackFocus=request;
@@ -539,6 +602,7 @@ public final class MainActivity extends CadenceHost {
         if(clipPlaying){clipPlaying=false;send("clipPlaying",false);}
         if(paperToken!=null){send("paperError",paperToken);paperToken=null;}
         if(player!=null){try{player.release();}catch(Exception ignored){}player=null;}
+        if(piper!=null)piper.stop();
         if(tts!=null)tts.stop();
         abandonPlaybackFocus();
     }
@@ -931,7 +995,7 @@ public final class MainActivity extends CadenceHost {
             send("status",text);
         }));
         coach=initial;
-        workers.execute(()->{
+        submitWorker(()->{
             Coach c=initial;
             Exception lastError=null;
             for(int i=0;i<services.size();i++){
@@ -1012,7 +1076,7 @@ public final class MainActivity extends CadenceHost {
         backupPassword(encrypted,recurring,null,false);
     }
     private void transferVoices(Uri uri,boolean writing,char[] passphrase){
-        workers.execute(()->{
+        submitWorker(()->{
             try{
                 if(writing){
                     byte[] json=Archive.encode(store::export,null);
@@ -1075,7 +1139,7 @@ public final class MainActivity extends CadenceHost {
             if(bundle!=null)transferVoices(bundle,writing,secret);
             else if(recurring)chooseAutomatic(secret);
             else if(writing)prepareExport(secret);
-            else workers.execute(()->{
+            else submitWorker(()->{
                 try{deliverImport(Archive.open(encrypted,secret));}
                 catch(Exception e){finishTransfer("Could not unlock the backup. Check the passphrase and file.");}
                 finally{Arrays.fill(secret,'\0');}
@@ -1083,7 +1147,7 @@ public final class MainActivity extends CadenceHost {
         });
     }
     private void chooseAutomatic(char[] secret){
-        workers.execute(()->{
+        submitWorker(()->{
             try{
                 final String seal=automatic.seal(secret);
                 runOnUiThread(()->{
@@ -1108,7 +1172,7 @@ public final class MainActivity extends CadenceHost {
         return "Cadence automatic backup";
     }
     private void prepareExport(char[] password){
-        workers.execute(()->{
+        submitWorker(()->{
             try{
                 byte[] data=Archive.encode(store::export,password);
                 runOnUiThread(()->{
@@ -1141,15 +1205,30 @@ public final class MainActivity extends CadenceHost {
     }
     @Override protected void onActivityResult(int req,int code,Intent data){
         super.onActivityResult(req,code,data);
-        if(req==VideoPractice.VIDEO||req==VideoPractice.SUBS){
-            if(code==RESULT_OK&&data!=null&&videoPractice!=null)videoPractice.chosen(req,data.getData());
+        if(req==76){
+            if(code!=RESULT_OK||data==null||data.getData()==null){send("piperStatus",true);return;}
+            Uri doc=data.getData();
+            if(!"content".equals(doc.getScheme())){send("message","Choose a Piper voice .zip file from the Android picker.");send("piperStatus",true);return;}
+            String name=displayName(doc);
+            send("message","Importing offline voice pack...");
+            submitWorker(()->{
+                try(InputStream in=getContentResolver().openInputStream(doc)){
+                    String id=piper.importZip(in,name);
+                    send("piperStatus",true);
+                    send("message","Installed offline voice: "+id+".");
+                }catch(Exception e){
+                    send("piperStatus",true);
+                    String m=e.getMessage();
+                    send("message",m!=null&&!m.isEmpty()?m:"Could not import that voice pack. Choose a .zip containing a .onnx model, tokens.txt, and espeak-ng-data/.");
+                }
+            });
             return;
         }
         if(req==75){
             if(code!=RESULT_OK||data==null||data.getData()==null){finishTransfer("");return;}
             Uri doc=data.getData();
             if(!"content".equals(doc.getScheme())){finishTransfer("Select a local or drive document.");return;}
-            workers.execute(()->{
+            submitWorker(()->{
                 try(InputStream in=getContentResolver().openInputStream(doc)){
                     imported=new String(Archive.read(in,256000),StandardCharsets.UTF_8);
                     send("packReady",true);
@@ -1170,7 +1249,7 @@ public final class MainActivity extends CadenceHost {
         Uri uri=data.getData();byte[] backup=pendingBackup;pendingBackup=null;
         String seal=pendingSeal;pendingSeal=null;
         if(!"content".equals(uri.getScheme())){finishTransfer("Choose a file in the Android document picker.");return;}
-        workers.execute(()->{
+        submitWorker(()->{
             try{
                 if(req==73){
                     if(seal==null)throw new IOException();
@@ -1309,6 +1388,7 @@ public final class MainActivity extends CadenceHost {
         @JavascriptInterface public String session(String id){
             try{return store.session(id);}catch(Exception e){return null;}
         }
+        @JavascriptInterface public String lastStorageError(){return store.lastError();}
         @JavascriptInterface public boolean stage(String rows,boolean first){return store.stage(rows,first);}
         @JavascriptInterface public String diagnostics(){
             try{
@@ -1341,8 +1421,17 @@ public final class MainActivity extends CadenceHost {
                 if(!next.isEmpty()&&(stagedVoices==null||!next.equals(stagedVoices.dir.getName())))return false;
             }
             if(!automatic.commit(meta,changes,removed,count,action))return false;
-            if(replacing){voiceSet=next;forgetStagedVoices();runOnUiThread(()->{if(videoPractice!=null)videoPractice.dispose();});}
+            if(replacing){voiceSet=next;forgetStagedVoices();}
             return true;
+        }
+        @JavascriptInterface public String voiceStats(){
+            long bytes=0;int count=0;
+            File[] files=voiceDirectory().listFiles();
+            if(files!=null)for(File f:files)if(f.isFile()&&f.getName().endsWith(".wav")){count++;bytes+=f.length();}
+            try{return new JSONObject().put("count",count).put("bytes",bytes).toString();}catch(Exception e){return "{\"count\":0,\"bytes\":0}";}
+        }
+        @JavascriptInterface public String piperStatus(){
+            return piper==null?"{\"engineBundled\":false,\"ready\":false,\"active\":\"\",\"voices\":[]}":piper.statusJson();
         }
         @JavascriptInterface public boolean nvidiaReady(){return !nvidiaToken.isEmpty();}
         @JavascriptInterface public boolean googleReady(){return !googleToken.isEmpty();}
@@ -1402,145 +1491,19 @@ public final class MainActivity extends CadenceHost {
                 if(dead)return;
                 try{
                     JSONObject x=new JSONObject(payload);String id=x.optString("id");
+                    if(handleLiveCommand(action,x)||handleAudioAndMediaCommand(action,x,id)||handleCoachCommand(action,x)||handleBackupAndDataCommand(action,x,id))return;
                     switch(action){
                         case "copyFeedbackPrompt":{
                             String text=x.getString("text");
-                            if(text.length()>24000){
-                                warn("Prompt is too long to copy (max 24,000 characters).");
-                                break;
-                            }
+                            if(text.length()>24000){warn("Prompt is too long to copy (max 24,000 characters).");break;}
                             ClipboardManager clipboard=getSystemService(ClipboardManager.class);
                             if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("Cadence feedback prompt",text));
                             if(Build.VERSION.SDK_INT<33)Toast.makeText(MainActivity.this,"Prompt copied",Toast.LENGTH_SHORT).show();
                             break;
                         }
-                        case "nvidiaKey":keyDialog("nvidia-");break;
-                        case "forgetNvidia":setToken("nvidia-","",false);break;
-                        case "googleKey":keyDialog("google-");break;
-                        case "forgetGoogle":endLive();setToken("google-","",false);break;
-                        case "liveStart":if(live==null&&pendingLive==0)liveTapeId=x.optString("voiceId","");beginLive(x.getInt("id"),x.optBoolean("test"));break;
-                        case "liveReconnectToken":
-                            if(live!=null&&live.id==x.getInt("id")&&!live.test&&foreground&&!googleToken.isEmpty()){
-                                live.refreshToken(googleToken);
-                            }
-                            break;
-                        case "liveEnd":
-                            int liveId=x.getInt("id");
-                            if((live!=null&&live.id==liveId)||pendingLive==liveId)endLive();
-                            break;
-                        case "previewStart":case "previewPlay":
-                                if(live==null||live.id!=x.getInt("id")||!live.test||!foreground)break;
-                                if("previewStart".equals(action))live.startPreview();
-                                else live.play(x.getString("data"));
-                                break;
-                            case "liveMic":case "liveMute":case "livePlay":case "liveInterrupt":
-                            if(live==null||live.id!=x.getInt("id")||live.test||!foreground)break;
-                            if("liveMic".equals(action)){if(x.optBoolean("waitForTurn"))live.mute(true);live.startAudio();}
-                            else if("liveMute".equals(action))live.mute(x.getBoolean("muted"));
-                            else if("liveInterrupt".equals(action))live.interrupt();
-                            else live.play(x.getString("data"));
-                            break;
                         case "link":external(x.optString("page"));break;
-                        case "video21":case "resumeVideo21":
-                            if(!foreground||take!=null||live!=null)break;
-                            silence();
-                            if(videoPractice==null)videoPractice=new VideoPractice(MainActivity.this);
-                            if("video21".equals(action))videoPractice.pick(VideoPractice.VIDEO);
-                            else videoPractice.open();
-                            break;
-                        case "delivery39":delivery39(id);break;
-                        case "score21":analysePhone(id,x.getInt("target"));break;
-                        case "shadowZipa":analyseShadowZipa(id);break;
-                        case "chooseClip":selectClip();break;
-                        case "listenClip":playClip();break;
-                        case "forgetClip":selectedClip=null;silence();break;
-                        case "stopStream20":if(stream20==x.optInt("id"))stream20=0;break;
-                        case "record":
-                            if(take!=null||live!=null){warn("Finish the active session before recording.");break;}
-                            stream20=x.optInt("stream20");wantCaptions=x.optBoolean("captions");
-                            record(x.getInt("seconds"),x.optString("captureVad"),x.optBoolean("autoFinish",true));break;
-                        case "pause":if(take!=null){take.pause();keepAwake(false);}break;
-                        case "resume":if(take!=null&&foreground){take.resume();keepAwake(true);}break;
-                        case "stop":
-                            finishTake();break;
-                        case "silence":silence();break;
                         case "reminder31":reminder(x.getInt("minute"));break;
-                        case "profile31":
-                            break;
-                        case "shadowReference":{
-                            String asset=x.getString("asset");
-                            if(take!=null||!foreground||live!=null||!asset.matches("shadowing/(tea|train|meeting)[.]mp3")){
-                                warn("Reference audio is unavailable.");break;
-                            }
-                            play("reference",0,x.optDouble("speed",1),0,0,asset,x.optBoolean("loop"));
-                            break;
-                        }
-                        case "paperAudio":playPaper(x.getString("clip"),x.getString("utterance"));break;
-                        case "eslListen31":{
-                            String token=x.getString("token");
-                            if(token.isEmpty()||token.length()>80)break;
-                            if(!foreground||live!=null||take!=null||!EslInput.available(MainActivity.this)){
-                                EslInput.reply(MainActivity.this,token,"","Offline dictation unavailable. Type your answer.");
-                            }else if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-                                EslInput.reply(MainActivity.this,token,"","Allow microphone access, then tap the microphone again.");
-                                askMicrophone(34,"Use the microphone for on-device English dictation.",null);
-                            }else{
-                                silence();
-                                eslInput=new EslInput(MainActivity.this,token);
-                                eslInput.start();
-                            }
-                            break;
-                        }
-                        case "eslStop31":
-                            if(eslInput!=null&&eslInput.token.equals(x.optString("token")))eslInput.stop(x.optBoolean("cancel"));
-                            break;
-                        case "speak":
-                            silence();
-                            readExercise(x);
-                                break;
-                            case "play":play(id,x.optInt("position"),x.optDouble("speed",1),x.optInt("from21"),x.optInt("to21"));break;
-                        case "speed20":
-                            if(player!=null&&!id.isEmpty()&&id.equals(playbackId)){
-                                try{player.setPlaybackParams(player.getPlaybackParams().setSpeed((float)Math.max(.5,Math.min(1.5,x.optDouble("speed",1)))));}
-                                catch(Exception e){send("message","Speed controls unavailable on this device.");}
-                            }
-                            break;
-                        case "seek20":
-                            if(player!=null&&id.equals(playbackId)&&!id.isEmpty()){
-                                int pos=x.has("position")?x.getInt("position"):player.getCurrentPosition()+x.optInt("delta");
-                                player.seekTo(Math.max(0,Math.min(pos,player.getDuration()-1)));
-                            }
-                            break;
-                        case "protect20":if(take==null&&live==null)protectVoice(audio(id));break;
-                        case "delete":silence();VoiceArchive.delete(audio(id));break;
-                        case "prune":
-                            HashSet<String> names=new HashSet<>();JSONArray list=x.getJSONArray("ids");
-                            for(int i=0;i<list.length();i++)names.add(list.getString(i)+".wav");
-                            cleanVoices();
-                            File[] files=voiceDirectory().listFiles();
-                            if(files!=null&&take==null&&live==null)for(File f:files){
-                                if(!f.getName().endsWith(".wav"))continue;
-                                if(names.contains(f.getName()))protectVoice(f);
-                                else VoiceArchive.delete(f);
-                            }
-                            break;
-                        case "googleModels":ask(x,true,Coach.Service.GOOGLE);break;
-                        case "testNvidia":ask(x,true,Coach.Service.NVIDIA);break;
-                        case "transcribe20":
-                            x.remove("fallbacks");x.put("captionJob",true);
-                            ask(x,false,Coach.Service.GOOGLE);break;
-                        case "liveReview":
-                            x.remove("captionJob");
-                            if("nvidia".equals(x.optString("provider")))ask(x,false,Coach.Service.NVIDIA);
-                            else if("google".equals(x.optString("provider")))ask(x,false,Coach.Service.GOOGLE);
-                            else warn("Unknown coach.");
-                            break;
-                        case "analyse":
-                            if("google".equals(x.optString("provider"))){
-                                x.remove("fallbacks");
-                                ask(x,false,true,Coach.Service.GOOGLE);
-                            }else warn("Choose a Gemini audio model.");
-                            break;
+                        case "profile31":break;
                         case "setTheme":{
                             String next=x.optString("theme","system");
                             if(!"light".equals(next)&&!"dark".equals(next))next="system";
@@ -1550,38 +1513,6 @@ public final class MainActivity extends CadenceHost {
                             web.evaluateJavascript("window.setNight && window.setNight("+nightMode()+")",null);
                             break;
                         }
-                        case "cancel":cancel();break;
-                        case "export":prepareExport(null);break;
-                        case "autoSetup":backupPassword(null,true);break;
-                        case "packFile":
-                            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),75);}
-                            catch(Exception e){finishTransfer("No document picker available.");}
-                            break;
-                        case "retention":automatic.retention(x.getInt("days"));automatic.changed(true);refreshBackup.run();break;
-                        case "localRestore":
-                            workers.execute(()->{
-                                try{
-                                    byte[] bytes=automatic.restore(id);
-                                    runOnUiThread(()->{if(!dead)backupPassword(bytes,false);});
-                                }catch(Exception e){finishTransfer("Unable to open restore point.");}
-                            });
-                            break;
-                        case "autoNow":automatic.changed(true);refreshBackup.run();break;
-                        case "autoStop":automatic.disable();refreshBackup.run();break;
-                        case "discardBundle21":forgetStagedVoices();break;
-                        case "bundle21":{
-                            JSONArray refs=x.getJSONArray("ids");ArrayList<String> ids=new ArrayList<>();
-                            for(int i=0;i<refs.length();i++){
-                                String ref=refs.getString(i);
-                                if(!audio(ref).isFile()){finishTransfer("A recording is missing. Check your journal.");return;}
-                                ids.add(ref);
-                            }
-                            if(ids.isEmpty()){finishTransfer("Keep a recording first.");break;}
-                            backupIds=ids;chooseFile(true,true);break;
-                        }
-                        case "protectedExport":backupPassword(null,false);break;
-                        case "import":chooseFile(false,false);break;
                         case "exit":finish();break;
                     }
                 }catch(Exception e){
@@ -1590,6 +1521,196 @@ public final class MainActivity extends CadenceHost {
                     }else warn("This action could not be completed. Try again.");
                 }
             });
+        }
+    }
+    private boolean handleLiveCommand(String action,JSONObject x)throws Exception{
+        switch(action){
+            case "liveStart":if(live==null&&pendingLive==0)liveTapeId=x.optString("voiceId","");beginLive(x.getInt("id"),x.optBoolean("test"));return true;
+            case "liveReconnectToken":
+                if(live!=null&&live.id==x.getInt("id")&&!live.test&&foreground&&!googleToken.isEmpty())live.refreshToken(googleToken);
+                return true;
+            case "liveEnd":{
+                int liveId=x.getInt("id");
+                if((live!=null&&live.id==liveId)||pendingLive==liveId)endLive();
+                return true;
+            }
+            case "previewStart":case "previewPlay":
+                if(live==null||live.id!=x.getInt("id")||!live.test||!foreground)return true;
+                if("previewStart".equals(action))live.startPreview();
+                else live.play(x.getString("data"));
+                return true;
+            case "liveMic":case "liveMute":case "livePlay":case "liveInterrupt":
+                if(live==null||live.id!=x.getInt("id")||live.test||!foreground)return true;
+                if("liveMic".equals(action)){if(x.optBoolean("waitForTurn"))live.mute(true);live.startAudio();}
+                else if("liveMute".equals(action))live.mute(x.getBoolean("muted"));
+                else if("liveInterrupt".equals(action))live.interrupt();
+                else live.play(x.getString("data"));
+                return true;
+            default:return false;
+        }
+    }
+    private boolean handleAudioAndMediaCommand(String action,JSONObject x,String id)throws Exception{
+        switch(action){
+            case "delivery39":delivery39(id);return true;
+            case "score21":analysePhone(id,x.getInt("target"));return true;
+            case "shadowZipa":analyseShadowZipa(id);return true;
+            case "chooseClip":selectClip();return true;
+            case "listenClip":playClip();return true;
+            case "forgetClip":selectedClip=null;silence();return true;
+            case "stopStream20":if(stream20==x.optInt("id"))stream20=0;return true;
+            case "record":
+                if(take!=null||live!=null){warn("Finish the active session before recording.");return true;}
+                stream20=x.optInt("stream20");wantCaptions=x.optBoolean("captions");
+                record(x.getInt("seconds"),x.optString("captureVad"),x.optBoolean("autoFinish",true));return true;
+            case "pause":if(take!=null){take.pause();keepAwake(false);}return true;
+            case "resume":if(take!=null&&foreground){take.resume();keepAwake(true);}return true;
+            case "stop":finishTake();return true;
+            case "silence":silence();return true;
+            case "shadowReference":{
+                String asset=x.getString("asset");
+                if(take!=null||!foreground||live!=null||!asset.matches("shadowing/(tea|train|meeting)[.]mp3")){
+                    warn("Reference audio is unavailable.");return true;
+                }
+                play("reference",0,x.optDouble("speed",1),0,0,asset,x.optBoolean("loop"));
+                return true;
+            }
+            case "paperAudio":playPaper(x.getString("clip"),x.getString("utterance"));return true;
+            case "eslListen31":{
+                String token=x.getString("token");
+                if(token.isEmpty()||token.length()>80)return true;
+                if(!foreground||live!=null||take!=null||!EslInput.available(MainActivity.this)){
+                    EslInput.reply(MainActivity.this,token,"","Offline dictation unavailable. Type your answer.");
+                }else if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                    EslInput.reply(MainActivity.this,token,"","Allow microphone access, then tap the microphone again.");
+                    askMicrophone(34,"Use the microphone for on-device English dictation.",null);
+                }else{
+                    silence();
+                    eslInput=new EslInput(MainActivity.this,token);
+                    eslInput.start();
+                }
+                return true;
+            }
+            case "eslStop31":
+                if(eslInput!=null&&eslInput.token.equals(x.optString("token")))eslInput.stop(x.optBoolean("cancel"));
+                return true;
+            case "speak":silence();readExercise(x);return true;
+            case "piperSelect":{
+                silence();
+                String vid=x.optString("id","");
+                if(piper!=null&&piper.setActiveVoice(vid)){
+                    send("piperStatus",true);
+                    send("message",vid.isEmpty()?"Switched to Android system voice.":"Offline neural voice active: "+vid+".");
+                }else{
+                    send("message","Install that voice pack before selecting it.");
+                }
+                return true;
+            }
+            case "piperImport":{
+                Intent it=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                it.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"});
+                try{startActivityForResult(it,76);}catch(Exception e){send("message","No document picker is available.");}
+                return true;
+            }
+            case "piperDelete":{
+                silence();
+                String vid=x.optString("id","");
+                if(piper!=null&&piper.deleteVoice(vid)){
+                    send("piperStatus",true);
+                    send("message","Removed offline voice: "+vid+".");
+                }
+                return true;
+            }
+            case "play":play(id,x.optInt("position"),x.optDouble("speed",1),x.optInt("from21"),x.optInt("to21"));return true;
+            case "speed20":
+                if(player!=null&&!id.isEmpty()&&id.equals(playbackId)){
+                    try{player.setPlaybackParams(player.getPlaybackParams().setSpeed((float)Math.max(.5,Math.min(1.5,x.optDouble("speed",1)))));}
+                    catch(Exception e){send("message","Speed controls unavailable on this device.");}
+                }
+                return true;
+            case "seek20":
+                if(player!=null&&id.equals(playbackId)&&!id.isEmpty()){
+                    int pos=x.has("position")?x.getInt("position"):player.getCurrentPosition()+x.optInt("delta");
+                    player.seekTo(Math.max(0,Math.min(pos,player.getDuration()-1)));
+                }
+                return true;
+            case "protect20":if(take==null&&live==null)protectVoice(audio(id));return true;
+            case "delete":silence();VoiceArchive.delete(audio(id));return true;
+            case "prune":{
+                HashSet<String> names=new HashSet<>();JSONArray list=x.getJSONArray("ids");
+                for(int i=0;i<list.length();i++)names.add(list.getString(i)+".wav");
+                cleanVoices();
+                File[] files=voiceDirectory().listFiles();
+                if(files!=null&&take==null&&live==null)for(File f:files){
+                    if(!f.getName().endsWith(".wav"))continue;
+                    if(names.contains(f.getName()))protectVoice(f);
+                    else VoiceArchive.delete(f);
+                }
+                return true;
+            }
+            default:return false;
+        }
+    }
+    private boolean handleCoachCommand(String action,JSONObject x)throws Exception{
+        switch(action){
+            case "nvidiaKey":keyDialog("nvidia-");return true;
+            case "forgetNvidia":setToken("nvidia-","",false);return true;
+            case "googleKey":keyDialog("google-");return true;
+            case "forgetGoogle":endLive();setToken("google-","",false);return true;
+            case "googleModels":ask(x,true,Coach.Service.GOOGLE);return true;
+            case "testNvidia":ask(x,true,Coach.Service.NVIDIA);return true;
+            case "transcribe20":
+                x.remove("fallbacks");x.put("captionJob",true);
+                ask(x,false,Coach.Service.GOOGLE);return true;
+            case "liveReview":
+                x.remove("captionJob");
+                if("nvidia".equals(x.optString("provider")))ask(x,false,Coach.Service.NVIDIA);
+                else if("google".equals(x.optString("provider")))ask(x,false,Coach.Service.GOOGLE);
+                else warn("Unknown coach.");
+                return true;
+            case "analyse":
+                if("google".equals(x.optString("provider"))){
+                    x.remove("fallbacks");
+                    ask(x,false,true,Coach.Service.GOOGLE);
+                }else warn("Choose a Gemini audio model.");
+                return true;
+            case "cancel":cancel();return true;
+            default:return false;
+        }
+    }
+    private boolean handleBackupAndDataCommand(String action,JSONObject x,String id)throws Exception{
+        switch(action){
+            case "export":prepareExport(null);return true;
+            case "autoSetup":backupPassword(null,true);return true;
+            case "packFile":
+                try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),75);}
+                catch(Exception e){finishTransfer("No document picker available.");}
+                return true;
+            case "retention":automatic.retention(x.getInt("days"));automatic.changed(true);refreshBackup.run();return true;
+            case "localRestore":
+                submitWorker(()->{
+                    try{
+                        byte[] bytes=automatic.restore(id);
+                        runOnUiThread(()->{if(!dead)backupPassword(bytes,false);});
+                    }catch(Exception e){finishTransfer("Unable to open restore point.");}
+                });
+                return true;
+            case "autoNow":automatic.changed(true);refreshBackup.run();return true;
+            case "autoStop":automatic.disable();refreshBackup.run();return true;
+            case "discardBundle21":forgetStagedVoices();return true;
+            case "bundle21":{
+                JSONArray refs=x.getJSONArray("ids");ArrayList<String> ids=new ArrayList<>();
+                for(int i=0;i<refs.length();i++){
+                    String ref=refs.getString(i);
+                    if(!audio(ref).isFile()){finishTransfer("A recording is missing. Check your journal.");return true;}
+                    ids.add(ref);
+                }
+                if(ids.isEmpty()){finishTransfer("Keep a recording first.");return true;}
+                backupIds=ids;chooseFile(true,true);return true;
+            }
+            case "protectedExport":backupPassword(null,false);return true;
+            case "import":chooseFile(false,false);return true;
+            default:return false;
         }
     }
     private void navigateBack(){
@@ -1614,7 +1735,7 @@ public final class MainActivity extends CadenceHost {
     @Override protected void onPause(){
         if(eslInput!=null)eslInput.stop(true);
         if(listeningForRoute){unregisterReceiver(noisyRoute);listeningForRoute=false;}
-        foreground=false;silence();if(videoPractice!=null)videoPractice.pause();
+        foreground=false;silence();
         if(live!=null){
             int id=live.id;endLive();liveEvent(id,"error","Live session ended when you left Cadence.");
         }
@@ -1623,14 +1744,16 @@ public final class MainActivity extends CadenceHost {
     }
     @Override protected void onDestroy(){
         if(eslInput!=null)eslInput.stop(true);
-        dead=true;if(videoPractice!=null)videoPractice.dispose();endLive();cancel();silence();forgetStagedVoices();
+        dead=true;endLive();cancel();silence();forgetStagedVoices();
         if(unregisterBack!=null){unregisterBack.run();unregisterBack=null;}
         // Let ongoing backup writes finish and clear their passphrases.
         workers.shutdown();
         cueReleases.removeCallbacksAndMessages(null);
         for(android.media.AudioTrack track:new ArrayList<>(cueTracks))releaseCue(track);
-        if(take!=null){take.finish();take.file.delete();}
+        Take activeTake=take;take=null;
+        if(activeTake!=null){activeTake.finish();activeTake.file.delete();}
         if(captions!=null)captions.complete(true);
+        if(piper!=null)piper.release();
         if(tts!=null)tts.shutdown();
         if(web!=null){web.removeJavascriptInterface("Surface21");web.removeJavascriptInterface("Device");web.destroy();}pendingBackup=null;pendingSeal=null;imported=null;
         if(automatic!=null&&automatic.observer==refreshBackup)automatic.observer=null;

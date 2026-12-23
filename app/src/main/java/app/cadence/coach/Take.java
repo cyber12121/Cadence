@@ -46,14 +46,22 @@ final class Take {
         if(min<=0||file.getParentFile().getUsableSpace()<(long)limit*BLOCK*2+5_000_000)
             throw new IOException("Check free space or microphone availability.");
         AudioRecord created=null;
-        try{
-            int buffer=Math.max(min*2,quality==null?16000:RATE*4);
-            created=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,buffer);
-            created.startRecording();
-            if(created.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING) throw new IOException("Microphone busy.");
-            synchronized(micLock){mic=created;}
-        }catch(Exception e){ if(created!=null)created.release();throw e; }
+        int buffer=Math.max(min*2,quality==null?16000:RATE*4);
+        int[] sources={MediaRecorder.AudioSource.VOICE_RECOGNITION,MediaRecorder.AudioSource.MIC};
+        Exception lastError=null;
+        for(int source:sources){
+            try{
+                AudioRecord candidate=new AudioRecord(source,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,buffer);
+                if(candidate.getState()!=AudioRecord.STATE_INITIALIZED){candidate.release();continue;}
+                candidate.startRecording();
+                if(candidate.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING){created=candidate;break;}
+                candidate.release();
+            }catch(Exception e){lastError=e;}
+        }
+        if(created==null)throw lastError!=null?lastError:new IOException("Microphone busy.");
+        synchronized(micLock){mic=created;}
         worker=new Thread(this::capture,"cadence-capture");
+        worker.setDaemon(true);
         worker.start();
     }
     private void capture(){
@@ -61,6 +69,7 @@ final class Take {
         try(RandomAccessFile out=new RandomAccessFile(file,"rw")){
             out.setLength(0);out.write(header(0));
             short[] samples=new short[BLOCK];byte[] pcm=new byte[BLOCK*2];
+            byte[] writeBuf=new byte[BLOCK*2*10];int writePos=0;
             int silence=0,hang=0,activeBlocks=0,resume=0;
             boolean speaking=false;
             double noise=110;
@@ -88,7 +97,9 @@ final class Take {
                     if(quality!=null&&(v>=32760||v<=-32760))clipped++;
                     pcm[i*2]=(byte)v;pcm[i*2+1]=(byte)(v>>8);
                 }
-                out.write(pcm);frames++;
+                System.arraycopy(pcm,0,writeBuf,writePos,pcm.length);writePos+=pcm.length;
+                if(writePos>=writeBuf.length){out.write(writeBuf,0,writePos);writePos=0;}
+                frames++;
                 if(captions!=null)captions.accept(pcm);
                 double rms=Math.sqrt(energy/BLOCK);
                 noise=Math.max(45,Math.min(850,noise*.965+Math.min(rms,noise*1.07)*.035));
@@ -116,6 +127,7 @@ final class Take {
                     }
                 }
             }
+            if(writePos>0){out.write(writeBuf,0,writePos);writePos=0;}
             out.seek(0);out.write(header(frames*BLOCK*2));
             if(quality!=null){
                 if(detector!=null){

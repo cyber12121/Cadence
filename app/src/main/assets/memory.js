@@ -3,7 +3,7 @@
 let shareCall=false,shareReport=false,historySize=5,previousRows=new Map();
 let memoryEpoch=0,profileCache=null,brainCache=null;
 function cloneProfile(r){
- return {...r,deck:[...r.deck],personalWords22:[...r.personalWords22],due:[...r.due],recurring:[...r.recurring],mastered:[...r.mastered],dismissedTags:[...r.dismissedTags],dueBrain:[...r.dueBrain],errors:[...r.errors],skillLifecycle:[...r.skillLifecycle],recentTopics:[...r.recentTopics]};
+ return {...r,deck:[...r.deck],personalWords22:[...r.personalWords22],due:[...r.due],recurring:[...r.recurring],mastered:[...r.mastered],dismissedTags:[...r.dismissedTags],dueBrain:[...r.dueBrain],errors:[...r.errors],skillLifecycle:[...r.skillLifecycle],recentTopics:[...r.recentTopics],strengths:[...(r.strengths||[])],weaknesses:[...(r.weaknesses||[])],interests:[...(r.interests||[])],forgottenSkills:[...(r.forgottenSkills||[])],previouslyMastered:[...(r.previouslyMastered||[])],evidenceLinks:[...(r.evidenceLinks||[])]};
 }
 function invalidateMemoryCache(){
  memoryEpoch++;
@@ -28,22 +28,17 @@ function memoryFingerprint(log,exclude,now){
   revs.length,revs.length?revs.map(x=>x.key+':'+x.day+':'+x.stage).join(','):'',
   bres.length,bres.length?bres[bres.length-1].time+':'+bres[bres.length-1].key+':'+(bres[bres.length-1].answer||''):'',
   snap?.updatedAt||0,snap?.logCount||0,snap?.since||0,
+  j.memoryEdits?(j.memoryEdits.known||[]).join(',')+'|'+(j.memoryEdits.focus||[]).join(',')+'|'+(j.memoryEdits.ignoredPhrases||[]).join(','):'',
+  j.learning31?.interests||'',(j.brain?.notes||[]).length,
   Array.isArray(g.done)?g.done.join(','):'',g.last||0,Array.isArray(g.dismissed)?g.dismissed.join(','):'',
   len
  ];
- if(len<=250){
-  let h=5381;
-  for(let i=0;i<len;i++){
-   const s=rowSig(log[i]);
-   for(let k=0;k<s.length;k++)h=((h<<5)+h+s.charCodeAt(k))|0;
-  }
-  parts.push('full:'+h);
- }else{
-  const step=Math.max(1,Math.floor(len/16));
-  for(let i=0;i<Math.min(8,len);i++)parts.push(rowSig(log[i]));
-  for(let i=8;i<len-4;i+=step)parts.push(rowSig(log[i]));
-  for(let i=Math.max(0,len-4);i<len;i++)parts.push(rowSig(log[i]));
+ let h=5381;
+ for(let i=0;i<len;i++){
+  const s=rowSig(log[i]);
+  for(let k=0;k<s.length;k++)h=((h<<5)+h+s.charCodeAt(k))|0;
  }
+ parts.push('full:'+h);
  return parts.join('~');
 }
 function getBrainCache10(log,now){
@@ -144,22 +139,59 @@ function skillKeyOf(tag){
  if(typeof skill10==='function')return skill10(tag)||'';
  return '';
 }
+function cleanMemoryEdits12(v){
+ const cleanList=(arr,max,len)=>Array.isArray(arr)?[...new Set(arr.filter(x=>typeof x==='string'&&x.trim()).map(x=>canonicalSkillTag(x).slice(0,len)).filter(Boolean))].slice(0,max):[];
+ const known=cleanList(v?.known,32,48);
+ const knownSet=new Set(known);
+ const focus=cleanList(v?.focus,16,48).filter(t=>!knownSet.has(t));
+ const ignoredPhrases=Array.isArray(v?.ignoredPhrases)?[...new Set(v.ignoredPhrases.filter(x=>typeof x==='string'&&x.trim()).map(x=>normalPhrase(x).slice(0,80)).filter(Boolean))].slice(0,64):[];
+ return {known,focus,ignoredPhrases};
+}
+function masteryBand12(info){
+ if(!info)return 'recognition';
+ if(info.forgotten||info.reopened||info.stage==='relapse')return 'forgotten';
+ if(info.stage==='mastered'||info.stage==='retained'||info.strictMastered)return 'retained';
+ if(info.stage==='independent'||info.stage==='new context'||(info.independentUses||0)>0||(info.wins||0)>0||(info.contexts||0)>0)return 'independent';
+ if(info.stage==='guided'||info.stage==='repaired'||info.stage==='assisted'||(info.guided||0)>0||(info.repaired||0)>0)return 'assisted';
+ if(info.stage==='recalled'||(info.brainStage||0)>0||(info.recallStage||0)>0)return 'recall';
+ return 'recognition';
+}
 function reconcileSkills(log,now=Date.now()){
  const cleanLog=filteredLog(log);
  const rawErrors=C.errors({log:cleanLog});
+ const edits=cleanMemoryEdits12(state?.journal?.memoryEdits);
+ const userKnown=new Set(edits.known),userFocus=new Set(edits.focus);
+ const today=C.dayNo(now);
  const masteredAt=new Map(),failedRepairAt=new Map(),latestCorrAt=new Map(),seenTag=new Set();
- const corrCount=new Map(),lastSeenAt=new Map();
+ const corrCount=new Map(),lastSeenAt=new Map(),linkedSessions=new Map(),linkedQuotes=new Map(),linkedVocab=new Map();
  for(const r of cleanLog){
   if(r.time>now)continue;
   if(r.ai?.usable){
    const rTags=new Set();
+   const rowPhrases=(r.ai.phrases||[]).slice(0,4).map(p=>cleanSummaryText(p,60)).filter(Boolean);
    for(const c of activeCorrections(r)){
     const tag=canonicalSkillTag(c.tag||c.better);
     if(!tag)continue;
     if(!latestCorrAt.has(tag)||r.time>latestCorrAt.get(tag))latestCorrAt.set(tag,r.time);
     if(!lastSeenAt.has(tag)||r.time>lastSeenAt.get(tag))lastSeenAt.set(tag,r.time);
     if(!rTags.has(tag)){rTags.add(tag);corrCount.set(tag,(corrCount.get(tag)||0)+1);}
+    if(!linkedSessions.has(tag))linkedSessions.set(tag,new Set());
+    linkedSessions.get(tag).add(r.id);
+    if(!linkedQuotes.has(tag)&&c.said&&c.better)linkedQuotes.set(tag,{said:cleanSummaryText(c.said,80),better:cleanSummaryText(c.better,80),time:r.time});
+    if(rowPhrases.length){
+     if(!linkedVocab.has(tag))linkedVocab.set(tag,new Set());
+     for(const ph of rowPhrases)linkedVocab.get(tag).add(ph);
+    }
     seenTag.add(tag);
+   }
+   if(Array.isArray(r.ai.grammarUse)){
+    for(const u of r.ai.grammarUse){
+     const tag=canonicalSkillTag(typeof skillTags10!=='undefined'&&skillTags10[u.key]||u.key);
+     if(!tag)continue;
+     if(!lastSeenAt.has(tag)||r.time>lastSeenAt.get(tag))lastSeenAt.set(tag,r.time);
+     if(!linkedSessions.has(tag))linkedSessions.set(tag,new Set());
+     linkedSessions.get(tag).add(r.id);
+    }
    }
   }
   if(r.repair){
@@ -190,43 +222,73 @@ function reconcileSkills(log,now=Date.now()){
    mastered.add(tag);
   }
  }
+ for(const tag of userFocus)mastered.delete(tag);
  const stageOrder={relapse:0,recurring:1,first_observation:2,guided:3,repaired:4,independent:5,retained:6,mastered:7};
- const skillLifecycle=[];
- const errors=rawErrors.map(e=>{
+ const skillLifecycle=[],forgottenSkills=[],previouslyMastered=[],evidenceLinks=[];
+ const seenCanon=new Set();
+ const dedupedRawErrors=[];
+ for(const e of rawErrors){
+  const canon=canonicalSkillTag(e.tag);
+  if(!canon||seenCanon.has(canon))continue;
+  seenCanon.add(canon);
+  dedupedRawErrors.push(canon===e.tag?e:{...e,tag:canon});
+ }
+ const gDoneSet=new Set(Array.isArray(state?.grammar?.done)?state.grammar.done:[]);
+ const errors=dedupedRawErrors.map(e=>{
   const t=brainByTag.get(e.tag);
-  const m=mastered.has(e.tag);
-  const wasStrict=!!e.strictMastered;
-  const reopened=!!(wasStrict&&!m&&t)||!!t?.reopened;
+  const isUserKnown=userKnown.has(e.tag);
+  const isUserFocus=userFocus.has(e.tag);
+  let m=mastered.has(e.tag)&&!isUserFocus;
+  const wasStrict=!!e.strictMastered||!!t?.masteredByError;
+  const lastGoodAt=Math.max(e.lastGoodAt||0,t&&!t.failed?t.last||0:0);
+  const lastFailAt=Math.max(e.lastFailAt||0,t?.lastFail||0);
+  const lastCorrAt=latestCorrAt.get(e.tag)||0;
+  const lastSeen=Math.max(e.lastSeen||0,lastSeenAt.get(e.tag)||0,t?.last||0,t?.lastFail||0);
+  const staleDays=lastSeen?today-C.dayNo(lastSeen):0;
+  const decayed=m&&staleDays>=60&&(t?t.due<=today:staleDays>=90);
+  if(decayed)mastered.delete(e.tag);
+  m=mastered.has(e.tag)&&!isUserFocus;
+  const reopened=!!(wasStrict&&!m&&t)||!!t?.reopened||decayed;
+  const forgotten=!isUserKnown&&(reopened||(wasStrict&&!m));
   const count=Math.max(corrCount.get(e.tag)||1,t?.count||0);
   const dates=Math.max(e.dates||0,t?.uses?.size||0);
   const contexts=Math.max(e.contexts||0,t?.contexts?.size||0);
   const brainStage=t?.stage||0,brainUses=t?.uses?.size||0;
   const fails=(e.failCount||0)+(t?.fails||0);
-  const lastGoodAt=Math.max(e.lastGoodAt||0,t&&!t.failed?t.last||0:0);
-  const lastFailAt=Math.max(e.lastFailAt||0,t?.lastFail||0);
-  const lastCorrAt=latestCorrAt.get(e.tag)||0;
-  const lastSeen=Math.max(e.lastSeen||0,lastSeenAt.get(e.tag)||0,t?.last||0,t?.lastFail||0);
   const stage=classifySkillStage({
    count,dates,contexts,wins:e.wins||0,guided:e.guidedCount||0,repaired:e.repairedCount||0,
    fails,brainStage,brainUses,spanDays:e.spanDays||0,
    lastGoodAt,lastFailAt,lastCorrAt,reopened,
-   failedAfterMastery:wasStrict&&!m,wasMastered:wasStrict||!!t?.masteredByError,
+   failedAfterMastery:wasStrict&&!m,wasMastered:wasStrict,
    strictMastered:m&&contexts>=2&&(!lastFailAt||lastGoodAt>lastFailAt)
   });
+  const band=isUserKnown?'retained':masteryBand12({stage,forgotten,reopened,strictMastered:m,wins:e.wins||0,contexts,guided:e.guidedCount||0,repaired:e.repairedCount||0,brainStage,independentUses:brainUses});
   const due=reopened&&t?Math.min(e.due,t.due):(t?Math.min(e.due,t.due):e.due);
-  skillLifecycle.push({
-   tag:e.tag,key:skillKeyOf(e.tag),stage,count,dates,contexts,wins:e.wins||0,due,lastSeen,
-   evidence:{dates,contexts,guided:e.guidedCount||0,repaired:e.repairedCount||0,fails,brainStage,brainUses,spanDays:e.spanDays||0,lastGoodAt,lastFailAt,reopened}
+  const key=skillKeyOf(e.tag);
+  const unit=key&&typeof skills10!=='undefined'&&skills10[key]?skills10[key][1]:0;
+  const lifecycleItem={
+   tag:e.tag,key,stage,band,forgotten,wasMastered:wasStrict,userKnown:isUserKnown,userFocus:isUserFocus,count,dates,contexts,wins:e.wins||0,due,lastSeen,
+   evidence:{dates,contexts,guided:e.guidedCount||0,repaired:e.repairedCount||0,fails,brainStage,brainUses,spanDays:e.spanDays||0,lastGoodAt,lastFailAt,reopened,decayed}
+  };
+  skillLifecycle.push(lifecycleItem);
+  if(wasStrict||m)previouslyMastered.push({tag:e.tag,key,retained:m&&!forgotten,forgotten,lastSeen,staleDays});
+  if(forgotten)forgottenSkills.push({tag:e.tag,key,reason:decayed?'retention_decay':'relapse',lastSeen,staleDays,due});
+  evidenceLinks.push({
+   tag:e.tag,key,band,
+   grammar:{unit,unitDone:unit?gDoneSet.has(unit):false,brainStage,brainChecks:t?t.stage+(t.fails||0):0},
+   vocabulary:[...(linkedVocab.get(e.tag)||[])].slice(0,4),
+   speaking:{sessions:linkedSessions.get(e.tag)?.size||count,independentUses:Math.max(e.wins||0,brainUses),contexts,latestQuote:linkedQuotes.get(e.tag)||null,lastSeen}
   });
   if(wasStrict&&!m&&t){
-   return {...e,mastered:false,strictMastered:false,reopened:true,stage,due:Math.min(e.due,t.due)};
+   return {...e,mastered:false,strictMastered:false,reopened:true,forgotten,stage,band,due:Math.min(e.due,t.due)};
   }
-  return m===e.mastered&&m===e.strictMastered&&stage===e.stage?e:{...e,mastered:m,strictMastered:m,stage};
+  return m===e.mastered&&m===e.strictMastered&&stage===e.stage&&!e.band?{...e,band,forgotten}:{...e,mastered:m,strictMastered:m,stage,band,forgotten};
  });
  skillLifecycle.sort((a,b)=>(stageOrder[a.stage]??9)-(stageOrder[b.stage]??9)||a.due-b.due||b.count-a.count);
- const dueBrain=brain?brain.due.filter(t=>!mastered.has(t.tag||canonicalSkillTag(typeof skillTags10!=='undefined'&&skillTags10[t.key]||t.key))):[];
+ const dueBrain=brain?brain.due.filter(t=>{const tag=t.tag||canonicalSkillTag(typeof skillTags10!=='undefined'&&skillTags10[t.key]||t.key);return !mastered.has(tag)&&!userKnown.has(tag);}):[];
  const dismissedTags=collectDismissedTags(log);
- return {cleanLog,errors,mastered,dismissedTags,brain,dueBrain,masteredAt,failedRepairAt,skillLifecycle};
+ for(const tag of userKnown)dismissedTags.add(tag);
+ return {cleanLog,errors,mastered,dismissedTags,brain,dueBrain,masteredAt,failedRepairAt,skillLifecycle,forgottenSkills,previouslyMastered,evidenceLinks,memoryEdits:edits};
 }
 function cleanMemorySnapshot(v){
  if(!v||typeof v!=='object'||v.v!==1)return null;
@@ -267,7 +329,9 @@ function cleanMemorySnapshot(v){
   lastFail:Number.isFinite(x.lastFail)&&x.lastFail>0?x.lastFail:0,
   said:cleanSummaryText(x.said,120),
   better:cleanSummaryText(x.better,120),
-  rTime:Number.isFinite(x.rTime)&&x.rTime>0?x.rTime:0
+  rTime:Number.isFinite(x.rTime)&&x.rTime>0?x.rTime:0,
+  usesCount:Number.isInteger(x.usesCount)?Math.min(99,Math.max(0,x.usesCount)):0,
+  seen:Array.isArray(x.seen)?[...new Set(x.seen.filter(n=>Number.isInteger(n)&&n>=0&&n<8))]:[]
  })):[];
  if(!updatedAt&&!logCount)return null;
  return {v:1,updatedAt,since,logCount,oldestTime,daysCount,streak,best,focus,recurring,mastered:cleanTags(v.mastered),dismissed:cleanTags(v.dismissed),duePhrases,brain};
@@ -364,7 +428,7 @@ function buildMemorySnapshot(log=learningState().log,now=Date.now()){
  const repeated=recurring.filter(v=>!skills.mastered.has(v.tag)&&today-C.dayNo(v.time)<=60).map(v=>[v.tag,{count:v.count,time:v.time,latest:{said:v.said,better:v.better,why:v.why}}]);
  const last=cleanLog.find(r=>r.ai?.usable)?.ai;
  const focus=computeFocus(repeated,skills.dueBrain,last,voices[0]?.note);
- const brain=(skills.brain?.all||[]).slice(0,8).map(t=>({key:t.key,count:t.count,stage:t.stage||0,due:t.due||0,solid:!!t.solid,fails:t.fails||0,last:t.last||0,lastFail:t.lastFail||0,said:cleanSummaryText(t.c?.said,120),better:cleanSummaryText(t.c?.better,120),rTime:t.r?.time||0}));
+ const brain=(skills.brain?.all||[]).slice(0,12).map(t=>({key:t.key,count:t.count,stage:t.stage||0,due:t.due||0,solid:!!t.solid,fails:t.fails||0,last:t.last||0,lastFail:t.lastFail||0,said:cleanSummaryText(t.c?.said,120),better:cleanSummaryText(t.c?.better,120),rTime:t.r?.time||0,usesCount:t.uses?.size||0,seen:t.seen?[...t.seen].filter(n=>Number.isInteger(n)&&n>=0&&n<8):[]}));
  let oldestTime=null;
  for(let i=0;i<cleanLog.length;i++){
   const t=cleanLog[i].time;
@@ -406,7 +470,7 @@ function openSession(id){
    if(!full.keep)full.audio=false;
    state.log[index]=row=full;
    previousRows.set(id,JSON.stringify(full));
-  }catch(e){toast('Could not read this session. Reopen Cadence to retry.');return}
+  }catch(e){toast(typeof storageErrorMessage==='function'?storageErrorMessage('Could not read this session. Reopen Cadence to retry.'):'Could not read this session. Reopen Cadence to retry.');return}
  }
  item=row;
  go('report');
@@ -472,6 +536,7 @@ function initJournal(){
   delete state.indexed;
  }
  state.journal=journal(state.journal);
+ if(!state.partialLog&&typeof DayLanguage!=='undefined')DayLanguage.reconcileSources?.(state.journal,state.log);
  state.journal.reviews=state.journal.reviews.filter(e=>ids.has(e.key.slice(0,32)));
  if(!state.journal.memorySnapshot||state.journal.memorySnapshot.since!==state.journal.since){
   state.journal.memorySnapshot=buildMemorySnapshot(learningState().log);
@@ -501,8 +566,10 @@ function journal(v={}){
  const reviews=Array.isArray(v?.reviews)?v.reviews.filter(e=>/^[a-f0-9]{32}:(?:[0-7]|d[a-f0-9]{1,8})$/.test(e?.key)&&Number.isInteger(e.day)&&e.day>0&&e.day<=C.dayNo(Date.now())+1&&Number.isInteger(e.stage)&&e.stage>=0&&e.stage<=7).map(({key,day,stage,lapses})=>({key,day,stage,lapses:Number.isInteger(lapses)?Math.min(999,Math.max(0,lapses)):0})):[];
  const aim=typeof v?.aim==='string'?v.aim.trim().replace(/\s+/g,' ').slice(0,150):'';
  return {language:typeof DayLanguage==='undefined'?{}:DayLanguage.clean(v?.language),
+  evidence18:typeof DayLanguage==='undefined'?null:DayLanguage.cleanEvidence?.(v?.evidence18)||null,
+  ledger:typeof DayLanguage==='undefined'||!DayLanguage.cleanLedger?null:DayLanguage.cleanLedger(v?.ledger,v?.language),
   dayDifficulty:['easy','right','hard'].includes(v?.dayDifficulty)?v.dayDifficulty:'',
-  dayLesson:typeof DayFlow==='undefined'?null:DayFlow.clean(v?.dayLesson),skillOutcomes22:cleanSkillOutcomes22(v?.skillOutcomes22,v?.since),esl31:typeof Esl31==='undefined'?null:Esl31.clean(v?.esl31),learning31:typeof Learning31==='undefined'?{}:Learning31.clean(v?.learning31,Number.isFinite(v?.since)?Math.min(Date.now(),v.since):0),days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot)};
+  dayLesson:typeof DayFlow==='undefined'?null:DayFlow.clean(v?.dayLesson),skillOutcomes22:cleanSkillOutcomes22(v?.skillOutcomes22,v?.since),esl31:typeof Esl31==='undefined'?null:Esl31.clean(v?.esl31),learning31:typeof Learning31==='undefined'?{}:Learning31.clean(v?.learning31,Number.isFinite(v?.since)?Math.min(Date.now(),v.since):0),days20:validDays20(v?.days20),brain:cleanBrain10(v?.brain),levels,reviews,aim,program:Number.isInteger(v?.program)&&v.program>0&&v.program<=C.dayNo(Date.now())?v.program:0,seen:cleanSeen(v?.seen),weekly:parseWeek(v?.weekly),since:Number.isFinite(v?.since)?Math.max(0,Math.min(Date.now(),v.since)):0,memorySnapshot:cleanMemorySnapshot(v?.memorySnapshot),memoryEdits:cleanMemoryEdits12(v?.memoryEdits)};
 }
 function learningState(){
  const since=state.journal.since;
@@ -579,8 +646,10 @@ function profile(exclude='',now=Date.now()){
    dueBrain.sort((a,b)=>a.due-b.due||b.count-a.count);
   }
  }
- const deck=[...words.values()].sort((a,b)=>a.due-b.due||a.key.localeCompare(b.key));
- const recurring=[...topics].filter(([,v])=>v.count>=2).sort((a,b)=>b[1].time-a[1].time||b[1].count-a[1].count).slice(0,3);
+ const ignoredSet=new Set(skills.memoryEdits?.ignoredPhrases||[]);
+ const userKnownSet=new Set(skills.memoryEdits?.known||[]);
+ const deck=[...words.values()].filter(w=>!ignoredSet.has(normalPhrase(w.phrase))).sort((a,b)=>a.due-b.due||a.key.localeCompare(b.key));
+ const recurring=[...topics].filter(([t,v])=>v.count>=2&&!userKnownSet.has(t)).sort((a,b)=>b[1].time-a[1].time||b[1].count-a[1].count).slice(0,3);
  let d=days.has(today)?today:today-1,streak=0,best=0,run=0,prev=-1;
  while(days.has(d--))streak++;
  for(const day of [...days].sort((a,b)=>a-b)){run=day===prev+1?run+1:1;best=Math.max(best,run);prev=day}
@@ -611,15 +680,45 @@ function profile(exclude='',now=Date.now()){
   return {...w,phrase,evidence22};
  });
  deck.sort((a,b)=>a.due-b.due||b.lapses-a.lapses||Number(b.aging)-Number(a.aging)||a.key.localeCompare(b.key));
+ for(const w of deck){
+  const independent=w.contextVerdict==='fits'||(w.contexts||0)>0;
+  const retained=w.stage>=6&&independent&&!w.aging;
+  const forgotten=w.stage>=5&&w.aging;
+  w.band=masteryBand12({stage:retained?'retained':independent?'independent':w.usage==='assisted'?'assisted':w.stage>0?'recall':'recognition',forgotten,recallStage:w.stage,contexts:w.contexts||0});
+ }
  const due=deck.filter(w=>w.due<=today).sort((x,y)=>x.due-y.due||y.lapses-x.lapses||Number(y.aging)-Number(x.aging));
- const repeated=recurring.filter(([t,v])=>!mastered.has(t)&&today-C.dayNo(v.time)<=60);
+ const repeated=recurring.filter(([t,v])=>!mastered.has(t)&&!userKnownSet.has(t)&&today-C.dayNo(v.time)<=60);
  const focus=computeFocus(repeated,dueBrain,last,sound);
  const dailyObjective=buildDailyObjective(focus,j.aim);
  const g=state.grammar||{};
  const gDone=Array.isArray(g.done)?g.done.filter(n=>Number.isInteger(n)&&n>0):[];
  const gTotal=typeof unitTerms!=='undefined'&&Array.isArray(unitTerms)?unitTerms.length:145;
  const grammarStats={doneCount:gDone.length,totalUnits:gTotal,lastUnit:Number.isInteger(g.last)&&g.last>0?g.last:0,dismissedCount:Array.isArray(g.dismissed)?g.dismissed.length:0,completionRate:gTotal?Math.round(gDone.length*100/gTotal):0,recentUnits:gDone.slice(-5)};
- const result={log,deck,personalWords22,due,recurring,streak,best,voices,last,sound,focus,dailyObjective,days:daysCount,mastered:[...mastered],dismissedTags:[...dismissedTags],dueBrain,errors:skills.errors,skillLifecycle:skills.skillLifecycle,recentTopics,grammarStats};
+ const forgottenTags=new Set((skills.forgottenSkills||[]).map(x=>x.tag));
+ const weakTags=new Set();
+ const weaknesses=[];
+ for(const s of skills.skillLifecycle){
+  if(s.userKnown||mastered.has(s.tag))continue;
+  if(s.forgotten||s.stage==='relapse'||s.stage==='recurring'||s.due<=today||s.userFocus){
+   weakTags.add(s.tag);
+   weaknesses.push({tag:s.tag,band:s.band,stage:s.stage,forgotten:s.forgotten,count:s.count,due:s.due});
+  }
+ }
+ const strengths=[];
+ const seenStrength=new Set();
+ const addStrength=(label,source,band='retained')=>{
+  const clean=cleanSummaryText(label,80),k=clean.toLowerCase();
+  if(!clean||seenStrength.has(k)||weakTags.has(canonicalSkillTag(clean))||forgottenTags.has(canonicalSkillTag(clean)))return;
+  seenStrength.add(k);
+  strengths.push({label:clean,source,band});
+ };
+ for(const tag of mastered)if(!forgottenTags.has(tag))addStrength(tag,'skill','retained');
+ for(const s of skills.skillLifecycle)if(s.band==='independent'&&!s.forgotten&&!weakTags.has(s.tag))addStrength(s.tag,'skill','independent');
+ if(last?.strength)addStrength(last.strength,'report','independent');
+ for(const w of deck)if(w.band==='retained'||w.band==='independent')if(strengths.length<8)addStrength(w.phrase,'vocabulary',w.band);
+ const rawInterests=String(j.learning31?.interests||'').split(/[,;\n]+/).map(x=>cleanSummaryText(x,48)).filter(Boolean);
+ const interests=[...new Set([...rawInterests,...(j.brain?.notes||[]).map(x=>cleanSummaryText(x,80)).filter(Boolean)])].slice(0,12);
+ const result={log,deck,personalWords22,due,recurring,streak,best,voices,last,sound,focus,dailyObjective,days:daysCount,mastered:[...mastered],dismissedTags:[...dismissedTags],dueBrain,errors:skills.errors,skillLifecycle:skills.skillLifecycle,recentTopics,grammarStats,strengths:strengths.slice(0,8),weaknesses:weaknesses.slice(0,8),interests,forgottenSkills:skills.forgottenSkills||[],previouslyMastered:skills.previouslyMastered||[],evidenceLinks:skills.evidenceLinks||[]};
  result.brief=typeof conciseMemory==='function'?conciseMemory(result,false):buildBriefSummary(result,false);
  if(skills.brain&&!useSnap&&!exclude)setBrainCache10(log,now,skills.brain);
  profileCache={key:cacheKey,value:result};
@@ -684,8 +783,44 @@ function tutor(){
  (p.voices.length>1?'<details><summary>Earlier pronunciation notes</summary>'+p.voices.slice(1).map(r=>'<p><b>'+fmt(r.time)+'</b> · '+esc(r.note.observation)+'</p>').join('')+'</details>':''),'chart')+
  fold('phrases','Phrase reviews',p.deck.length+' saved · '+p.due.length+' due',(deck?btn('recallTest','Test recall','link','book')+'<small>Speaking evidence comes from transcript matches. A match alone cannot confirm meaning or natural usage. The seven review intervals follow your recall ratings.</small>'+list(deck)+(p.deck.length>phraseCount?btn('morePhrases','Show more phrases','link'):''):box('Useful phrases from saved coaching reports will appear here.')),'book'))+
  section('Privacy')+group(sharingOptions()+
- fold('memorySummary','What your tutor remembers','Preview your learning summary','<p class="transcript">'+esc(p.brief)+'</p><small>Stored on this phone. Your history stays with Cadence when you change models.</small>','book')+
+ fold('memorySummary','What your tutor remembers','Preview and correct your learning profile','<p class="transcript">'+esc(p.brief)+'</p>'+
+  (p.strengths.length?dataLine('Strengths',p.strengths.slice(0,3).map(s=>s.label).join(', ')):'')+
+  (p.weaknesses.length?dataLine('Active focus',p.weaknesses.slice(0,3).map(w=>w.tag).join(', ')):'')+
+  (p.forgottenSkills.length?dataLine('Needs refresh',p.forgottenSkills.slice(0,3).map(f=>f.tag).join(', ')):'')+
+  (p.interests.length?dataLine('Interests (local only)',p.interests.slice(0,3).join(', ')):'')+
+  btn('correctMemory12','Correct tutor memory','link','target')+
+  '<small>Stored on this phone. Your history stays with Cadence when you change models.</small>','book')+
  fold('fresh','Reset tutor memory','Start a fresh learning profile',btn('clearMemory','Start a fresh learning profile','link negative'),'refresh'));
+}
+function openMemoryCorrection12(){
+ const p=profile(),edits=cleanMemoryEdits12(state.journal.memoryEdits);
+ const active=p.skillLifecycle.filter(s=>!s.userKnown).slice(0,8);
+ const body='<p>Adjust what Cadence focuses on. Your saved sessions stay untouched.</p>'+
+  (active.length?section('Tracked skills')+active.map(s=>'<div class="row"><b>'+esc(s.tag)+'</b><small>'+esc(s.band)+(s.forgotten?' · needs refresh':'')+'</small><div class="tools">'+btn('markKnown12','Already known','soft','tick',s.tag)+(s.band==='retained'||s.band==='independent'?btn('keepFocus12','Keep practising','soft','refresh',s.tag):'')+'</div></div>').join(''):'<p>No tracked skills yet.</p>')+
+  (edits.known.length?section('Marked as known')+edits.known.map(t=>'<div class="row"><b>'+esc(t)+'</b>'+btn('restoreMemory12','Restore','link','',t)+'</div>').join(''):'')+
+  (edits.focus.length?section('Pinned to focus')+edits.focus.map(t=>'<div class="row"><b>'+esc(t)+'</b>'+btn('restoreMemory12','Unpin','link','',t)+'</div>').join(''):'');
+ sheet('Correct tutor memory',body,btn('dismiss','Done','btn alt'));
+}
+function applyMemoryCorrection12(action,tag){
+ const canon=canonicalSkillTag(tag);
+ if(!canon)return false;
+ const j=state.journal,old=j.memoryEdits;
+ const next=cleanMemoryEdits12(old);
+ if(action==='markKnown12'){
+  next.known=[...new Set([...next.known,canon])].slice(0,32);
+  next.focus=next.focus.filter(t=>t!==canon);
+ }else if(action==='keepFocus12'){
+  next.focus=[...new Set([...next.focus,canon])].slice(0,16);
+  next.known=next.known.filter(t=>t!==canon);
+ }else if(action==='restoreMemory12'){
+  next.known=next.known.filter(t=>t!==canon);
+  next.focus=next.focus.filter(t=>t!==canon);
+ }else return false;
+ j.memoryEdits=next;
+ if(!persist()){j.memoryEdits=old;return false;}
+ openMemoryCorrection12();
+ render(false);
+ return true;
 }
 function recall(i){
  const w=profile().deck[i];if(!w)return;
@@ -704,28 +839,4 @@ function gradePhrase(i,grade){
  state.journal.reviews=old.filter(e=>e.key!==w.key).concat({key:w.key,day,stage,lapses:Math.min(999,w.lapses+Number(!stage&&w.stage>0))});
  if(!persist()){state.journal.reviews=old;return false}
  hide();render(false);toast(spacing[stage]===1?'Review tomorrow.':'Next review in '+spacing[stage]+' days.');
-}
-function periodSummary(log){
- const reports=log.filter(r=>r.ai?.usable);
- const focus=C.suggest({log});
- const rated=reports.slice(0,6).some(r=>Object.values(r.ai.levels).some(level=>C.levels.includes(level)));
- const seconds=rows=>rows.reduce((n,r)=>n+(r.mode==='live'?r.seconds:r.voice),0);
- const today=C.dayNo(Date.now());
- const prev=filter?state.log.filter(r=>{if(isFeedback(r))return false;const d=today-C.dayNo(r.time);return d>=filter&&d<2*filter}):[];
- const delta=Math.round((seconds(log)-seconds(prev))/60);
- const comparison=[];
- if(prev.length&&reports.length){
-  for(const [skill,name] of Object.entries(C.skills)){
-   const median=rows=>{
-    const levels=rows.filter(r=>r.ai?.usable&&r.ai.confidence!=='low').map(r=>C.levels.indexOf(r.ai.levels[skill])).filter(i=>i>=0).sort((a,b)=>a-b);
-    return levels.length>=2?levels[Math.floor((levels.length-1)/2)]:null;
-   };
-   const a=median(prev),b=median(reports);
-   if(a!==null&&b!==null&&a!==b)comparison.push(dataLine(name,C.levels[a]+' → '+C.levels[b]));
-  }
- }
- const trend=prev.length?dataLine('vs previous '+filter+' days',(delta>0?'+':'')+delta+' min'):'';
- return !log.length&&!prev.length?'':box(eyebrow(filter===7?'Weekly review':filter===30?'Monthly review':'Learning review')+
- (reports.length?'<h2>'+esc(rated?C.skills[focus.weak]:'Practice focus')+'</h2><p>'+esc(focus.tip)+'</p>':'<p>Save a coaching report for personalised feedback.</p>')+
- trend+(comparison.length?comparison.join('')+'<small>Typical estimates from at least two eligible reports per period. Tasks and models can affect ratings.</small>':'')+dataLine('Coaching reports',reports.length)+dataLine('Suggested phrases',new Set(reports.flatMap(r=>r.ai.phrases)).size)+repetitionCard22(log));
 }

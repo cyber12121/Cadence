@@ -74,21 +74,44 @@ final class ZipaFeatures {
             this.truncated=truncated;
         }
     }
+    interface TokenSink {
+        void emit(String token,int startMs,int endMs,float confidence);
+    }
+    // Softmax probability of the winning token on one CTC frame. Works for raw
+    // logits and for log-probability outputs (exp(log p) already sums to one).
+    private static float probability(float[] frame,int best){
+        float max=frame[best];
+        double sum=0;
+        for(float value:frame)sum+=Math.exp(value-max);
+        return sum>0?(float)(1.0/sum):0f;
+    }
     static Decoded decode(float[][] scores,String[] tokens,int limit,List<int[]> clips,int offset,int end,
-                          BiConsumer<String,Integer> emitted){
+                          TokenSink emitted){
         StringBuilder out=new StringBuilder();
         int previous=0,first=-1,last=-1;
         boolean truncated=false;
+        // Defer emission until a token run ends so its units carry true span and peak-blended confidence.
+        int runStart=-1,runEnd=-1,runFrames=0;
+        double runProbability=0;
+        float runMaxProb=0f;
         for(int t=0;t<scores.length;t++){
             float[] frame=scores[t];
             if(frame.length!=tokens.length)return new Decoded("",false);
             int best=0;
             for(int i=1;i<frame.length;i++)if(frame[i]>frame[best])best=i;
             if(best==2)return new Decoded("",false);
+            float confidence=probability(frame,best);
             int time=offset+(int)((end-offset)*(t+.5)/scores.length);
             if(clips!=null&&first>=0&&(best==3||time-first>1250)){
                 clips.add(new int[]{Math.max(offset,first-80),Math.min(end,last+140)});
                 first=-1;
+            }
+            if(best!=previous){
+                if(runStart>=0&&emitted!=null&&runFrames>0){
+                    float meanProb=(float)(runProbability/runFrames);
+                    emitted.emit(tokens[previous],runStart,runEnd,0.7f*runMaxProb+0.3f*meanProb);
+                }
+                runStart=-1;runEnd=-1;runFrames=0;runProbability=0;runMaxProb=0f;
             }
             if(best>3){
                 if(best!=previous){
@@ -100,21 +123,35 @@ final class ZipaFeatures {
                     }
                     if(space)out.append(' ');
                     out.append(token);
-                    if(emitted!=null)emitted.accept(token,time);
+                    if(emitted!=null){runStart=time;runEnd=time;runFrames=0;runProbability=0;runMaxProb=0f;}
                 }
                 if(first<0){
                     first=time;
                 }
                 last=time;
+                if(emitted!=null){
+                    runEnd=time;
+                    runProbability+=confidence;
+                    if(confidence>runMaxProb)runMaxProb=confidence;
+                    runFrames++;
+                }
             }
             previous=best;
+        }
+        if(runStart>=0&&emitted!=null&&runFrames>0){
+            float meanProb=(float)(runProbability/runFrames);
+            emitted.emit(tokens[previous],runStart,runEnd,0.7f*runMaxProb+0.3f*meanProb);
         }
         if(clips!=null&&first>=0)clips.add(new int[]{Math.max(offset,first-80),Math.min(end,last+140)});
         return new Decoded(out.toString(),truncated);
     }
     static double energyDb(byte[] pcm,int centerMs){
-        int center=centerMs*16;
-        int from=Math.max(0,center-400),to=Math.min(pcm.length/2,center+400);
+        return energyDb(pcm,centerMs-25,centerMs+25);
+    }
+    static double energyDb(byte[] pcm,int startMs,int endMs){
+        int mid=(startMs+endMs)/2;
+        int from=Math.max(0,Math.min(startMs,mid-25)*16);
+        int to=Math.min(pcm.length/2,Math.max(endMs,mid+25)*16);
         double energy=0;
         for(int i=from;i<to;i++){
             double sample=(short)((pcm[2*i]&255)|(pcm[2*i+1]<<8))/32768.0;

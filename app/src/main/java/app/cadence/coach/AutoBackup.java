@@ -33,7 +33,9 @@ final class AutoBackup {
     final Journal journal;
     private final Context app;
     private final SharedPreferences prefs;
-    private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{
+        Thread t=new Thread(r,"cadence-autobackup");t.setDaemon(true);return t;
+    });
     private ScheduledFuture<?> queued;
     private volatile String lastError="";
     volatile Runnable observer;

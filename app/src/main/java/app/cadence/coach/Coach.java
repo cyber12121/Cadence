@@ -22,13 +22,23 @@ final class Coach {
     private final String key,model;
     private String reported="";
     private final Progress progress;
+    private static final java.util.concurrent.ExecutorService CANCEL_POOL=
+        java.util.concurrent.Executors.newSingleThreadExecutor(r->{
+            Thread t=new Thread(r,"cadence-coach-cancel");
+            t.setDaemon(true);
+            return t;
+        });
     private volatile HttpsURLConnection current;
     volatile boolean stopped;
     Coach(Service service,String k,String m,Progress p){
         this.service=service;
         key=k;model=m==null||m.isEmpty()?service.model:m;progress=p;
     }
-    void cancel(){stopped=true; HttpsURLConnection c=current;if(c!=null)new Thread(c::disconnect).start();}
+    void cancel(){
+        stopped=true;
+        final HttpsURLConnection c=current;
+        if(c!=null)CANCEL_POOL.execute(()->{try{c.disconnect();}catch(Exception ignored){}});
+    }
     void check(){if(stopped)throw new CancellationException();}
     // Only the small JSON envelope is materialised. Each archive read authenticates
     // its block before bytes enter the encoder. The bundled probe is already PCM.
@@ -55,18 +65,44 @@ final class Coach {
             }
         }
     }
-    private static long retryDelayMs(int status,HttpsURLConnection c){
-        if(status==502||status==503||status==504)
-            return 600L+java.util.concurrent.ThreadLocalRandom.current().nextInt(601);
-        if(status==429){
-            String after=c.getHeaderField("Retry-After");
-            if(after==null)return -1;
-            after=after.trim();
-            if(!after.matches("[0-9]{1,9}"))return -1;
-            long seconds=Long.parseLong(after);
-            return seconds<=5?seconds*1000L:-1;
+    private static long retryAfterSeconds(HttpsURLConnection c){
+        String after=c.getHeaderField("Retry-After");
+        if(after==null)return -1;
+        after=after.trim();
+        if(!after.matches("[0-9]{1,9}"))return -1;
+        return Long.parseLong(after);
+    }
+    private static long retryDelayMs(int status,int attempt,HttpsURLConnection c){
+        if(status==502||status==503||status==504){
+            long base=attempt==0?600L:1500L;
+            return base+java.util.concurrent.ThreadLocalRandom.current().nextInt(attempt==0?601:1001);
+        }
+        if(status==429&&attempt==0){
+            long seconds=retryAfterSeconds(c);
+            return seconds>=0&&seconds<=10?seconds*1000L:-1;
         }
         return -1;
+    }
+    private static String extractErrorDetail(HttpsURLConnection c){
+        try(InputStream err=c.getErrorStream()){
+            if(err==null)return "";
+            ByteArrayOutputStream buf=new ByteArrayOutputStream();
+            byte[] chunk=new byte[1024];
+            for(int n,total=0;total<4096&&(n=err.read(chunk,0,Math.min(chunk.length,4096-total)))>0;total+=n){
+                buf.write(chunk,0,n);
+            }
+            String raw=buf.toString("UTF-8").trim();
+            if(raw.isEmpty())return "";
+            String msg="";
+            if(raw.startsWith("{")){
+                JSONObject j=new JSONObject(raw);
+                JSONObject nested=j.optJSONObject("error");
+                msg=nested!=null?nested.optString("message",""):j.optString("message",j.optString("detail",""));
+            }
+            msg=msg.replaceAll("[\\r\\n\\t]+"," ").replaceAll("\\s{2,}"," ").trim();
+            if(msg.isEmpty()||msg.contains("AIza")||msg.contains("nvapi-")||msg.contains("sk-"))return "";
+            return msg.length()>160?msg.substring(0,157)+"...":msg;
+        }catch(Exception ignored){return "";}
     }
     private void pauseForRetry(long delayMs){
         long end=System.currentTimeMillis()+delayMs;
@@ -113,12 +149,21 @@ final class Coach {
                     }
                 }
                 int status=c.getResponseCode();
-                if(attempt==0&&(retryDelay=retryDelayMs(status,c))>=0){
-                    // Disconnect in finally before sleeping and retrying once.
+                if(attempt<2&&(retryDelay=retryDelayMs(status,attempt,c))>=0){
+                    // Disconnect in finally before sleeping and retrying.
                 }else{
-                    if(status==401||status==403)throw new Issue("Check your "+service.label+" key and model access.");
-                    if(status==400||status==404||status==422)throw new Issue(service.label+" declined the request ("+status+"). Check the model ID, access and supported features.");
-                    if(status==402||status==429)throw new Issue(service.label+" limit reached. Retry later or save your transcript.");
+                    if(status==401||status==403){
+                        String detail=extractErrorDetail(c);
+                        throw new Issue("Check your "+service.label+" key and model access."+(detail.isEmpty()?"":" ("+detail+")"));
+                    }
+                    if(status==400||status==404||status==422){
+                        String detail=extractErrorDetail(c);
+                        throw new Issue(service.label+" declined the request ("+status+"). "+(detail.isEmpty()?"Check the model ID, access and supported features.":detail));
+                    }
+                    if(status==402||status==429){
+                        long waitSec=status==429?retryAfterSeconds(c):-1;
+                        throw new Issue(service.label+" limit reached. "+(waitSec>0?"Retry after "+waitSec+"s or save your transcript.":"Retry later or save your transcript."));
+                    }
                     if(status<200||status>=300)throw new Issue(service.label+" could not complete this request ("+status+"). Try later.");
                     try(BufferedReader in=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){
                         StringBuilder s=new StringBuilder();String line;
@@ -126,6 +171,8 @@ final class Coach {
                         return new JSONObject(s.toString());
                     }
                 }
+            }catch(SocketTimeoutException|ConnectException|EOFException netErr){
+                if(wav==null&&attempt==0&&!stopped){retryDelay=800L;}else throw netErr;
             }finally{current=null;c.disconnect();}
             if(retryDelay>=0)pauseForRetry(retryDelay);
         }

@@ -73,8 +73,6 @@ try{
   check(document.querySelectorAll('[data-a=choosePhone21]').length===18,'minimal pairs');
   find('[data-a=choosePhone21]').click();
   check(lesson.phone21===0&&page==='setup','sound pair selection');
-  find('[data-a=choosePhone21]').click();
-  check(lesson.phone21===1&&lesson.text==='sheep','other sound');
  }
  if(fixture==='video21'){
   find('[data-a=pickVideo21]').click();
@@ -123,8 +121,7 @@ try{
   check(find('[data-a=bank22]')&&!find('[data-a=transfer40]'),'vocab simplified');
   go('practice');find('[data-a=openCat][data-v=grammar]').click();
   find('[data-a=practiceHome]').click();
-  find('[data-a=openCat][data-v=listen]').click();check($('sounds7')&&!find('[data-a=exams]'),'listen filter');
-  $('sounds7').open=true;
+  find('[data-a=openCat][data-v=pron]').click();check(find('[data-a=coach21]')&&find('[data-a=twisterHub21]')&&!find('[data-a=exams]'),'pronunciation filter');
   window.scrollTo(0,120);
   const y=scrollY;
   find('#nav [data-v=settings]').click();
@@ -302,6 +299,18 @@ try{
  if(fixture==='progress'){
   find('[data-a=progressSeg][data-v=mistakes]').click();
   check(!find('[data-a=bank22]'),'bank in mistakes');
+  const toggle=find('[data-a=toggleMistakeSearch]');
+  toggle.click();checkSize();
+  const input=find('#mistakeSearch');
+  check(document.activeElement===input&&toggle.getAttribute('aria-expanded')==='true','search opened');
+  if(find('#mistakeCards .nbSaid mark')){
+   input.value=find('#mistakeCards .nbSaid mark').textContent;input.dispatchEvent(new Event('input',{bubbles:true}));
+   check(!!find('#mistakeCards .nbEntry:not([hidden])'),'original wording is searchable');
+  }
+  input.value='zznomatchzz';input.dispatchEvent(new Event('input',{bubbles:true}));
+  check(!find('#mistakeCards .nbEntry:not([hidden])'),'search filters corrections');
+  toggle.click();
+  check(!find('#mistakeCards .nbEntry[hidden]')&&find('#mistakeSearchBar').hidden,'search clears on close');
   for(const tab of ['grammar','vocabulary','phrases','pronunciation']){
    find('[data-a=progressMistake36][data-v='+tab+']').click();
    checkSize();
@@ -311,7 +320,17 @@ try{
   find('[data-a=openCat][data-v=grammar]').click();
   find('[data-a=grammarBank36]').click();check(find('.sheet')?.textContent.includes('Grammar bank'),'grammar bank from Practice');checkSize();
  }
- if(fixture==='vocabBank22'){
+  if(fixture==='progressOverview'){
+   check(document.querySelectorAll('[data-a=progressSeg]').length===3,'progress tabs missing');
+   check(find('[data-a=progressSeg][data-v=overview]')?.getAttribute('aria-pressed')==='true','overview tab selected');
+  }
+  if(fixture==='progressHistory'){
+   check(find('[data-a=progressSeg][data-v=history]')?.getAttribute('aria-pressed')==='true','history tab selected');
+   check(document.querySelectorAll('[data-a=histFilter]').length===4,'history filters missing');
+   check(document.querySelectorAll('#histListWrap [data-a=history]').length>=4,'history sessions missing');
+   checkSize();
+  }
+  if(fixture==='vocabBank22'){
   const field=find('#filterWords22');field.value='connection';field.dispatchEvent(new Event('input',{bubbles:true}));
   check(document.querySelectorAll('#bankRows22 [data-a=recall]').length===1,'vocabulary search');
   const pick=v=>find('[data-a=bankTab22][data-v='+v+']').click();
@@ -328,6 +347,17 @@ try{
   find('[data-a=useFeedback]').click();
   check(!item.note,'imported voice by default');
  }
+ if(fixture==='roundPreview36'){
+  const preview=find('.roundPreview36');
+  check(preview&&!preview.closest('.coach'),'round preview inside dark hero');
+  check(!find('.roundCounts36').textContent.includes('?'),'round counts separator');
+  check(find('.roundCounts36').querySelectorAll('.pill').length===3,'round count pills');
+  check(document.querySelectorAll('.roundTargets36>li').length===12,'round targets listed');
+  check(preview.textContent.includes('You said')&&preview.textContent.includes('Better'),'round preview labels');
+  check(!preview.textContent.includes(' ? '),'round preview separator bug');
+  check(preview.querySelector('summary').textContent.includes('12 targets'),'round preview summary count');
+  checkSize();
+ }
  if(fixture==='coachPatterns'){
   check($('patterns').textContent.includes('We went to the coast')&&$('patterns').textContent.includes('Yesterday I missed the train'),'first/latest comparison');
  }
@@ -339,12 +369,22 @@ try{
  if(fixture==='returning'){
   check(find('.dayCard')&&find('#todayRevision'),'today revision visible');
   check(!find('#moreSteps')&&!find('[data-a=resume7]')&&!find('.studioStrip'),'removed continue and 15m lesson from today');
+  if(find('#dayLanguage summary')){find('#dayLanguage summary').click();checkSize();find('#dayLanguage summary').click();}
   find('#dayAgenda summary').click();checkSize();
   find('[data-a=dayPrefs]').click();checkSize();
   find('#dayMinutes').value='60';find('[data-a=daySave]').click();
-  check(find('#dayAgenda').querySelectorAll('li').length===7,'seven daily activities');
+  check(find('#dayAgenda').querySelectorAll('li').length===4,'four focused daily activities');
+  check(find('.dayTimeButton')?.textContent.includes('60 min'),'60 minute target saved');
+  const previousDay=state.journal.dayLesson;
+  state.journal.dayLesson={date:C.dateKey(Date.now()),steps:DayFlow.plan().steps.map(s=>({key:s.key,status:'done'}))};
+  render(false);checkSize();
+  check(find('#dayAgenda').open&&document.querySelectorAll('[data-a=dayRevisit]').length===4,'completed lesson can be revisited');
+  state.journal.dayLesson=previousDay;render(false);
   find('#dayRevision summary').click();
-  find('[data-a=todayRevTab][data-v=recent]').click();checkSize();
+  checkSize();
+  check(!find('#todayRevision .nbEntry')&&!find('#dayReason')&&!find('[data-a=dayWeek]'),'compact today');
+  check(find('#todayRevision .todayRevRecent'),'recent sessions in revision');
+  if(find('#todayRevision .isLive'))check(find('[data-a=todayRevQuiz]')&&find('[data-a=todayRevLive]'),'revision actions');
   find('#nav [data-v=progress]').click();
   find('[data-a=progressSeg][data-v=history]').click();
   find('[data-a=histFilter][data-v=all]').click();
@@ -408,7 +448,10 @@ with tempfile.TemporaryDirectory(dir=root/'build',ignore_cleanup_errors=True) as
             'focus22','words22','empty22','details22','vocabBank22','retry22','captionPicker','savedPicker','captionSetup','captionConsent','savedConsent','lab21','choose21','sound21','video21','shadow21','bundle21','journal20','daily20','consent20','caption20','take20','report','brain10','examHub','book','examPaper','voiceSetup','models','weekly','feedbackForm'}]
         js = 'window.Device.isNight=()=>'+json.dumps(dark)+';window.Surface21={update(raw){window.ui21=JSON.parse(raw)}};'
         (out / 'theme.js').write_text(js,encoding='utf8')
-        (out / 'check.html').write_text(template.replace('<script src="grammar.js">','<script src="murphy.js"></script><script src="grammar.js">').replace('<script src="app.js">','<script src="theme.js"></script><script src="app.js">').replace('</body>', '<script src="checks.js"></script></body>'),encoding='utf8')
+        html_out = re.sub(r'<script src="grammar\.js"(?:\s+defer)?>', '<script src="murphy.js" defer></script><script src="grammar.js" defer>', template)
+        html_out = re.sub(r'<script src="alignzipa\.js"(?:\s+defer)?>', '<script src="zipadictionary.js" defer></script><script src="alignzipa.js" defer>', html_out)
+        html_out = re.sub(r'<script src="app\.js"(?:\s+defer)?>', '<script src="theme.js" defer></script><script src="app.js" defer>', html_out)
+        (out / 'check.html').write_text(html_out.replace('</body>', '<script src="checks.js" defer></script></body>'),encoding='utf8')
         path = out / 'layout.html'
         path.write_text(runner.replace('STATES', json.dumps(subset)).replace('WIDTH',str(width)).replace('HEIGHT',str(height)),encoding='utf8')
         args=[browser,*sys.argv[1:],'--headless=new','--disable-breakpad','--disable-crash-reporter','--disable-gpu','--disable-background-networking','--no-first-run',

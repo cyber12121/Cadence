@@ -17,6 +17,7 @@ const DayView = (() => {
    const context = `<span class="dayVisuallyHidden"> ${esc(step.title)}</span>`;
    const status = step.status === 'done' ? 'Completed' : step.status === 'skipped' ? 'Skipped' : '';
    let action = '';
+   if (step.status === 'done') action = btn('dayRevisit', 'Revisit' + context, 'dayTextButton', '', step.key);
    if (step.status === 'skipped') action = btn('dayRestore', 'Restore' + context, 'dayTextButton', '', step.key);
    if (step.status === 'pending') action = btn('daySkip', 'Skip' + context, 'dayTextButton', '', step.key);
 
@@ -28,17 +29,20 @@ const DayView = (() => {
   }).join('');
  }
 
- function language(pack) {
+ function language(pack, stats, active) {
   if (!pack?.length) return '';
+  const label=active?'Words and expressions':'Today’s language';
   return `<details id="dayLanguage">
-   <summary>Today’s language ${ic('right', 18)}</summary>
-   <ul class="dayLanguageList" role="list">${pack.map(item => {
+   <summary><span>${esc(label)}</span> ${ic('right', 18)}</summary>
+   <ul class="dayLanguageList" role="list">${pack.map((item,i) => {
     const info = [item.kind, item.due ? 'Due for review' : item.stage].filter(Boolean).join(' · ');
-    return `<li><b>${esc(item.term)}</b>${info ? `<small>${esc(info)}</small>` : ''}
+    const actions = item.id ? `<div class="dayLangActions">${btn('say','Listen','dayTextButton','sound',item.term)}${btn('dayWord','Practise','dayTextButton','arrow',item.id)}</div>` : '';
+    return `<li><div class="dayLangHead"><div><b>${esc(item.term)}</b>${info ? `<small>${esc(info)}</small>` : ''}</div>${actions}</div>
      ${item.meaning ? `<p>${esc(item.meaning)}</p>` : ''}
-     ${item.example ? `<p class="dayExample">${esc(item.example)}</p>` : ''}
+     ${item.example && !pack.slice(0,i).some(x=>x.example===item.example) ? `<p class="dayExample">${esc(item.example)}</p>` : ''}
     </li>`;
    }).join('')}</ul>
+   ${stats?.studiedCount ? `<small>All time · ${stats.studiedCount} studied · ${stats.retainedCount} retained</small>` : ''}
   </details>`;
  }
 
@@ -72,30 +76,29 @@ const DayView = (() => {
 
   return `<section class="dayCard" aria-labelledby="dayHeading">
    <div class="dayHeader">
-    <div><h1 id="dayHeading">Today’s lesson</h1><p>${esc(focusNames[plan.focus])} · ${esc(plan.target)} goal</p></div>
+    <div><h1 id="dayHeading">Today’s lesson</h1><p>${esc(plan.singleFocus?'Speaking':focusNames[plan.focus])} · ${esc(plan.target)} goal</p></div>
     ${btn('dayPrefs', time, 'dayTimeButton')}
    </div>
-   ${plan.theme ? `<p class="dayTheme">${esc(plan.theme)}</p>` : ''}
+   ${!plan.singleFocus && plan.theme ? `<p class="dayTheme">${esc(plan.theme)}</p>` : ''}
    <div class="dayActivity">
     ${current ? `<small class="dayStepTime">${ic('clock', 16)} ${esc(current.minutes)} min</small>` : ''}
-    <h2>${esc(heading)}</h2>
+    <h2>${current?.key==='learn'&&plan.singleFocus?btn('dayStart',esc(heading),'dayLearnTitle','','learn'):esc(heading)}</h2>
     ${current?.detail ? `<p>${esc(current.detail)}</p>` : ''}
     ${current ? btn('dayStart', done || skipped ? 'Continue lesson' : 'Start lesson', 'btn dayPrimary', 'arrow', current.key) : ''}
+    <div class="dayProgress">
+     ${current ? `<progress aria-label="Lesson progress" value="${done}" max="${Math.max(1, steps.length)}"></progress>` : ''}
+     <small>${progress}</small>
+    </div>
    </div>
-   <div class="dayProgress">
-    ${current ? `<progress aria-hidden="true" value="${done}" max="${Math.max(1, steps.length)}"></progress>` : ''}
-    <small>${progress}</small>
-   </div>
+   ${plan.adaptation?.levelUpReady && plan.adaptation.suggestedLevel ? `<div class="dayResults"><p><b>Ready for ${esc(plan.adaptation.suggestedLevel)}?</b> Your recent independent speaking is consistently above your current level.</p><div class="dayLangActions">${btn('mode','Try placement check','dayTextButton','mic','placement')}${btn('chooseLevel','Change level','dayTextButton','arrow')}</div></div>` : ''}
    ${!current && done ? results(plan) : ''}
    <div class="dayDetails">
-    ${steps.length ? `<details id="dayAgenda">
-     <summary>Lesson plan ${ic('right', 18)}</summary>
+    ${plan.singleFocus && current && steps[0]?.key!=='review' ? language(plan.pack,plan.ledgerSummary,true) : ''}
+    ${steps.length ? `<details id="dayAgenda"${!current ? ' open' : ''}>
+     <summary>${!current && done ? 'Revisit lesson plan' : 'Lesson plan'} ${ic('right', 18)}</summary>
      <ol class="dayAgendaList" role="list">${agenda(steps, current)}</ol>
     </details>` : ''}
-    ${language(plan.pack)}
-    ${plan.reason ? `<details id="dayReason">
-     <summary>Why this lesson? ${ic('right', 18)}</summary><p>${esc(plan.reason)}</p>
-    </details>` : ''}
+    ${!plan.singleFocus || !current ? language(plan.pack,plan.ledgerSummary) : ''}
    </div>
   </section>`;
  }

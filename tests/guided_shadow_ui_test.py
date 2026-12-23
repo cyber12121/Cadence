@@ -1,5 +1,5 @@
 from pathlib import Path
-import shutil,subprocess,tempfile,json,os
+import shutil,subprocess,sys,tempfile,json,os
 src=Path('app/src/main/assets')
 out=Path('build/guided-results').resolve()
 out.mkdir(exist_ok=True)
@@ -7,15 +7,14 @@ for p in src.iterdir():
  if p.is_file():shutil.copyfile(p,out/p.name)
 (out/'device.js').write_text(Path('tests/device.js').read_text('utf8')+'\nDevice.shadowLessons=()=>'+json.dumps((src/'shadowing/lessons.json').read_text())+';Device.isNight=()=>location.hash.includes("dark");','utf8')
 p=out/'index.html'
-p.write_text(p.read_text('utf8').replace('<script src="course.js">','<script src="device.js"></script><script src="course.js">').replace('</body>','<script src="demo.js"></script></body>'),'utf8')
+p.write_text(p.read_text('utf8').replace('<script src="course.js" defer>','<script src="device.js" defer></script><script src="course.js" defer>').replace('<script src="course.js">','<script src="device.js"></script><script src="course.js">').replace('</body>','<script src="demo.js" defer></script></body>'),'utf8')
 (out/'demo.js').write_text("""
-state.setup=true;go('coach21');
+state.setup=true;go('shadow39');
 function tap(a,v){
  const b=document.querySelector('[data-a="'+a+'"]'+(v?'[data-v="'+v+'"]':''));
  if(!b)throw Error('missing '+a+' '+v+' on '+page);
  b.click()
 }
-tap('pronStart','shadowing');
 if(document.querySelectorAll('[data-a="gsLesson"]').length!==3)throw Error('lessons '+page);
 tap('gsLesson','tea');tap('gsRate','0.75');tap('gsLoop');tap('gsPlay','a');
 if(!calls.some(([a,x])=>a==='shadowReference'&&x.loop&&x.speed===.75))throw Error('reference');
@@ -35,11 +34,12 @@ setTimeout(()=>{
  tap('gsPlay','b');nativeEvent('playEnd',true);
  if(!calls.some(([a,x])=>a==='play'&&x.id==='abc'))throw Error('playback');
  setTimeout(()=>{
- if(!document.querySelector('.gsAnalysis')?.textContent.includes('% sound match'))throw Error('ZIPA estimate');
+ const gsText=document.querySelector('.gsAnalysis')?.textContent||'';
+ if(!/\d+%/.test(gsText)||!/sound match/i.test(gsText))throw Error('ZIPA estimate');
  if(document.documentElement.scrollWidth>innerWidth)throw Error('overflow');
 
  tap('gsWord','2');
- if(!document.querySelector('.grDetail h3'))throw Error('tip');
+ if(!document.querySelector('.grDetail h3, .psSheetWord, .psBreakList, .psBvSheet'))throw Error('tip');
  tap('dismiss');
  if(loadProfile(saved).guidedAttempts?.length!==1)throw Error('save');
  if(document.querySelectorAll('.grFocus button').length>2)throw Error('tip limit');
@@ -70,8 +70,9 @@ chrome=os.getenv('CADENCE_BROWSER') or shutil.which('chromium') or shutil.which(
 for w,theme in [(390,'light'),(768,'dark'),(320,'compact'),(390,'history'),(390,'retry')]:
  runner=out/'runner.html'
  runner.write_text(f'<body style="margin:0"><iframe style="border:0" width="{w}" height="880" src="index.html#{theme}"></iframe><script>setTimeout(()=>document.body.dataset.check=document.querySelector("iframe").contentDocument.body.dataset.check,1800)</script></body>')
+ no_sandbox=['--no-sandbox'] if ('--no-sandbox' in sys.argv or os.getenv('CADENCE_NO_SANDBOX')=='1') else []
  with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
-  r=subprocess.run([str(chrome),'--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+d,'--window-size='+str(w)+',900','--virtual-time-budget=2200','--dump-dom','--screenshot='+str(out/(theme+'.png')),runner.as_uri(),'--allow-file-access-from-files'],capture_output=True,timeout=75)
+  r=subprocess.run([str(chrome),*no_sandbox,'--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+d,'--window-size='+str(w)+',900','--virtual-time-budget=2200','--dump-dom','--screenshot='+str(out/(theme+'.png')),runner.as_uri(),'--allow-file-access-from-files'],capture_output=True,timeout=75)
   html=r.stdout.decode('utf8')
   assert r.returncode==0 and 'data-check="passed"' in html,theme+' failed, inspect '+str(out/(theme+'.png'))
   print(theme,w,'passed')

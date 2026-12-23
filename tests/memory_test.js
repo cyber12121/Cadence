@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
 const assets=path.resolve(__dirname,'../app/src/main/assets');
 const scripts=Array.from(fs.readFileSync(path.join(assets,'index.html'),'utf8').matchAll(/<script src="([^"]+)"/g),m=>m[1]);
 if(!scripts.includes('murphy.js')){const gi=scripts.indexOf('grammar.js');scripts.splice(gi>=0?gi:0,0,'murphy.js');}
+if(!scripts.includes('zipadictionary.js')){const zi=scripts.indexOf('alignzipa.js');scripts.splice(zi>=0?zi:0,0,'zipadictionary.js');}
 const day=86400000;
 let now=new Date(2026,7,10,12).getTime();
 class Clock extends Date {
@@ -704,7 +705,7 @@ nativeEvent('started',{id:sId,seconds:0});
 nativeEvent('stopped',{id:sId,seconds:18,voice:12,pauses:0});
 assert.doesNotMatch($('app').innerHTML,/Get a coaching report/);
 assert.doesNotMatch($('app').innerHTML,/id="text20"/);
-assert.match($('app').innerHTML,/data-phase="review"/);
+assert.match($('app').innerHTML,/data-phase="checking"/);
 assert.match($('app').innerHTML,/Checking sounds…/);
 assert.equal(shadowZipaBusy21,sId);
 assert.doesNotMatch($('app').innerHTML,/Check with Gemini audio|Live coaching/);

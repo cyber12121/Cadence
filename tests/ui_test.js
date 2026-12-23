@@ -6,6 +6,7 @@ const assets=path.join(__dirname,'../app/src/main/assets');
 const html=fs.readFileSync(path.join(assets,'index.html'),'utf8');
 const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>path.join(assets,m[1]));
 if(!scripts.some(s=>s.endsWith('murphy.js'))){const gi=scripts.findIndex(s=>s.endsWith('grammar.js'));scripts.splice(gi>=0?gi:0,0,path.join(assets,'murphy.js'));}
+if(!scripts.some(s=>s.endsWith('zipadictionary.js'))){const zi=scripts.findIndex(s=>s.endsWith('alignzipa.js'));scripts.splice(zi>=0?zi:0,0,path.join(assets,'zipadictionary.js'));}
 const cases={
  plus31Studio:'Sound games',plus31Picture:'Picture description',plus31Sounds:'studio',plus31Dictate:'Write what you hear',
  plus31Memory:'Memory center',plus31Profile:'My profile',plus31Stats:'Your badges',plus31Library:'Offline collections',

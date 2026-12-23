@@ -1,6 +1,13 @@
-"""Build an Android 8+ personal APK without remote dependencies (Python 3.9+, JDK 17+, SDK 36)."""
+"""Build an Android 8+ personal APK without remote dependencies (Python 3.9+, JDK 17+, SDK 36).
+
+By default, builds the current version without modifying tracked files. Pass --bump to increment
+versionCode and versionName in app/build.gradle and app/src/main/assets/app.js before building.
+"""
 from pathlib import Path
-import re,subprocess,os,zipfile,hashlib,secrets,tempfile,shutil
+import argparse,re,subprocess,os,zipfile,hashlib,secrets,tempfile,shutil
+parser=argparse.ArgumentParser(description='Build signed Cadence Live Android APK.')
+parser.add_argument('--bump',action='store_true',help='Increment versionCode and versionName in app/build.gradle and app.js before building')
+args=parser.parse_args()
 root=Path(__file__).resolve().parent
 os.chdir(root)
 jdk=Path(os.environ['JAVA_HOME'])/'bin'
@@ -13,7 +20,10 @@ def run(*cmd):
     print('>',Path(cmd[0]).name,str(cmd[1])[:55],flush=True)
     subprocess.run([str(x) for x in cmd],check=True)
 src=root/'app/src/main'
-ort=root/'app/libs/onnxruntime-android-1.22.0.aar'
+libs_dir=root/'app/libs'
+aars=sorted(libs_dir.glob('*.aar'),key=lambda p:(0 if 'sherpa' in p.name.lower() else 1,p.name))
+if not aars:
+    raise FileNotFoundError('No .aar libraries found in '+str(libs_dir))
 build=root/'build'
 build.mkdir(exist_ok=True)
 # Signing material is private to this build host. Never include it with the source.
@@ -46,18 +56,25 @@ def bump_version_name(name):
         raise ValueError('Cannot auto-bump non-numeric versionName: '+name)
     parts[-1]=str(int(parts[-1])+1)
     return '.'.join(parts)
-version_name=bump_version_name(old_version_name)
-version_code=str(int(old_version_code)+1)
-new_settings=re.sub(r"(versionCode )\d+",rf"\g<1>{version_code}",orig_settings,count=1)
-new_settings=re.sub(r"(versionName ')[^']+(')",rf"\g<1>{version_name}\g<2>",new_settings,count=1)
-new_app_js=orig_app_js.replace(old_ver_marker,'Cadence Live · Android · '+version_name,1)
-settings_path.write_bytes(new_settings.encode('utf8'))
-try:
-    app_js_path.write_bytes(new_app_js.encode('utf8'))
-except BaseException:
-    settings_path.write_bytes(orig_settings_bytes)
-    raise
-print(f'Version bumped: {old_version_name} ({old_version_code}) -> {version_name} ({version_code})',flush=True)
+bumped=False
+if args.bump:
+    version_name=bump_version_name(old_version_name)
+    version_code=str(int(old_version_code)+1)
+    new_settings=re.sub(r"(versionCode )\d+",rf"\g<1>{version_code}",orig_settings,count=1)
+    new_settings=re.sub(r"(versionName ')[^']+(')",rf"\g<1>{version_name}\g<2>",new_settings,count=1)
+    new_app_js=orig_app_js.replace(old_ver_marker,'Cadence Live · Android · '+version_name,1)
+    settings_path.write_bytes(new_settings.encode('utf8'))
+    try:
+        app_js_path.write_bytes(new_app_js.encode('utf8'))
+    except BaseException:
+        settings_path.write_bytes(orig_settings_bytes)
+        raise
+    bumped=True
+    print(f'Version bumped: {old_version_name} ({old_version_code}) -> {version_name} ({version_code})',flush=True)
+else:
+    version_name=old_version_name
+    version_code=old_version_code
+    print(f'Building current version: {version_name} ({version_code}) (pass --bump to increment)',flush=True)
 FIXED_TIME=(1980,1,1,0,0,0)
 EXCLUDED_DIRS={'.git','.cadence-signing','build','.gradle','__pycache__','node_modules'}
 EXCLUDED_SUFFIXES={'.p12','.jks','.keystore','.key','.apk','.aab','.zip','.log'}
@@ -119,10 +136,17 @@ def package_apk(d):
             info.internal_attr=entry.internal_attr
             info.create_system=entry.create_system
             a.writestr(info,linked.read(entry),compress_type=entry.compress_type)
-        with zipfile.ZipFile(ort) as runtime:
-            for name in runtime.namelist():
-                if name.startswith('jni/') and name.endswith('.so'):
-                    a.writestr(zipfile.ZipInfo('lib/'+name[4:],date_time=FIXED_TIME),runtime.read(name),compress_type=zipfile.ZIP_DEFLATED)
+        seen_so=set()
+        for aar in aars:
+            with zipfile.ZipFile(aar) as runtime:
+                for name in runtime.namelist():
+                    if name.startswith('jni/') and name.endswith('.so'):
+                        dest_so='lib/'+name[4:]
+                        if dest_so in seen_so:
+                            print(f'Skipping duplicate {dest_so} from {aar.name} (ensure sherpa-onnx and onnxruntime-android versions match)',flush=True)
+                            continue
+                        seen_so.add(dest_so)
+                        a.writestr(zipfile.ZipInfo(dest_so,date_time=FIXED_TIME),runtime.read(name),compress_type=zipfile.ZIP_DEFLATED)
         dex_info=zipfile.ZipInfo('classes.dex',date_time=FIXED_TIME)
         dex_info.compress_type=zipfile.ZIP_DEFLATED
         a.writestr(dex_info,(d/'classes.dex').read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
@@ -138,10 +162,16 @@ try:
     with tempfile.TemporaryDirectory(dir=build) as t:
         d=Path(t)
         classes=d/'classes';classes.mkdir()
-        with zipfile.ZipFile(ort) as runtime:
-            runtime.extract('classes.jar',d)
-        run(jdk/('javac'+exe),'-source','8','-target','8','-Xlint:-options','-encoding','UTF-8','-classpath',d/'classes.jar','-bootclasspath',str(android)+os.pathsep+str(tools/'core-lambda-stubs.jar'),'-d',classes,*sorted((src/'java').rglob('*.java')),*sorted((src.parent/'sdk'/'java').rglob('*.java')))
-        run(java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','26','--lib',android,'--output',d,d/'classes.jar',*sorted(classes.rglob('*.class')))
+        aar_jars=[]
+        for idx,aar in enumerate(aars):
+            with zipfile.ZipFile(aar) as runtime:
+                if 'classes.jar' in runtime.namelist():
+                    jar_out=d/f'aar_{idx}.jar'
+                    jar_out.write_bytes(runtime.read('classes.jar'))
+                    aar_jars.append(jar_out)
+        cp=os.pathsep.join(str(j) for j in aar_jars)
+        run(jdk/('javac'+exe),'-source','8','-target','8','-Xlint:-options','-encoding','UTF-8','-classpath',cp,'-bootclasspath',str(android)+os.pathsep+str(tools/'core-lambda-stubs.jar'),'-d',classes,*sorted((src/'java').rglob('*.java')),*sorted((src.parent/'sdk'/'java').rglob('*.java')))
+        run(java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','26','--lib',android,'--output',d,*aar_jars,*sorted(classes.rglob('*.class')))
         run(aapt,'compile','--dir',src/'res','-o',d/'resources.zip')
         apk=package_apk(d)
         destination=build/apk.name
@@ -181,7 +211,8 @@ try:
             raise ValueError('Copied source zip checksum mismatch: '+str(dl_zip))
         print('Copied to Downloads:',dl_apk,'and',dl_zip)
 except BaseException:
-    settings_path.write_bytes(orig_settings_bytes)
-    app_js_path.write_bytes(orig_app_js_bytes)
-    print(f'Build failed; restored version to {old_version_name} ({old_version_code})',flush=True)
+    if bumped:
+        settings_path.write_bytes(orig_settings_bytes)
+        app_js_path.write_bytes(orig_app_js_bytes)
+        print(f'Build failed; restored version to {old_version_name} ({old_version_code})',flush=True)
     raise

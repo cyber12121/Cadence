@@ -538,8 +538,93 @@
           criteria: ['Change register smoothly while preserving the facts.', 'Close with a specific request the client can answer.']
         }
       ]
+    },
+    {
+      id: 'negotiation', title: 'Negotiation and persuasion', focus: 'Persuade with clear trade-offs, handle disagreement and reach a workable compromise.',
+      stages: [
+        {
+          title: 'Pitch a practical change', seconds: 75,
+          prompt: 'You want your team or community group to adopt a new schedule. State your proposal concisely, give two supporting examples and name one cost honestly.',
+          followUps: ['Which group benefits least from your proposal?', 'What single detail would persuade a reluctant listener?'],
+          criteria: ['State a concrete recommendation early.', 'Support it with a specific example rather than general claims.']
+        },
+        {
+          title: 'Handle realistic disagreement', seconds: 90,
+          prompt: 'The other side rejects your first offer because of budget and time constraints. Acknowledge their main objection, propose a phased trial and explain what you can concede.',
+          followUps: ['What is your fallback if they still say no?', 'How would you verify the trial is working?'],
+          criteria: ['Restate the other side’s concern accurately.', 'Offer a conditional concession tied to a shared goal.']
+        },
+        {
+          title: 'Resolve an unexpected complication', seconds: 120,
+          prompt: 'Just before signing off, a key supplier withdraws and cuts your capacity in half. Renegotiate priorities on the spot without losing trust.',
+          followUps: ['What stays non-negotiable despite the setback?', 'How do you keep the other party committed to the new timeline?'],
+          criteria: ['Adapt the plan calmly under new constraints.', 'Close with a clear, mutually acceptable next step.']
+        }
+      ]
+    },
+    {
+      id: 'paraphrase', title: 'Paraphrasing and concise explanations', focus: 'Explain ideas clearly without specialized vocabulary and structure concise answers.',
+      stages: [
+        {
+          title: 'Speak around a missing word', seconds: 60,
+          prompt: 'Explain how a familiar device or service works to a newcomer without using technical jargon. If you cannot recall a word, describe its function or give an everyday comparison.',
+          followUps: ['How would you shorten that explanation to two sentences?', 'Which comparison made the idea clearest?'],
+          criteria: ['Avoid stalling when a word is missing.', 'Use function, contrast or an example to stay fluent.']
+        },
+        {
+          title: 'Give a structured concise brief', seconds: 75,
+          prompt: 'Summarise a recent decision or problem in three clear parts: the situation, the main trade-off and your recommendation. Keep every sentence focused.',
+          followUps: ['What detail did you leave out on purpose?', 'How would you expand point two if asked?'],
+          criteria: ['Use clear signposting between the three parts.', 'Finish with a direct recommendation.']
+        },
+        {
+          title: 'Clarify a misunderstanding', seconds: 90,
+          prompt: 'A listener misunderstood your earlier explanation and repeated back the wrong conclusion. Rephrase your point concisely without sounding defensive.',
+          followUps: ['What wording caused the confusion?', 'How do you check that you are now aligned?'],
+          criteria: ['Clarify the difference politely and concretely.', 'Confirm shared understanding in one short question.']
+        }
+      ]
+    },
+    {
+      id: 'nuance', title: 'Uncertainty, nuance and diplomacy', focus: 'Qualify claims accurately, express uncertainty and disagree diplomatically.',
+      stages: [
+        {
+          title: 'Express bounded uncertainty', seconds: 75,
+          prompt: 'You are asked to forecast the outcome of a new policy with incomplete data. Separate what is confirmed, what seems likely and what remains unknown.',
+          followUps: ['What evidence would change your view?', 'Why is overconfidence risky here?'],
+          criteria: ['Use hedging language accurately without sounding vague.', 'Distinguish evidence from speculation.']
+        },
+        {
+          title: 'Disagree diplomatically', seconds: 90,
+          prompt: 'A senior colleague suggests a shortcut that could create long-term problems. Validate their urgency, explain the hidden risk tactfully and propose a safer middle ground.',
+          followUps: ['How would you respond if they insist on speed?', 'Which phrase softened the disagreement while keeping the warning clear?'],
+          criteria: ['Preserve respect while keeping the core risk unmistakable.', 'Offer a constructive alternative.']
+        },
+        {
+          title: 'Balance competing values under pressure', seconds: 120,
+          prompt: 'A sudden change forces a choice between speed, fairness and cost. Explain the nuance to two stakeholders who care about different priorities.',
+          followUps: ['Which trade-off is hardest to justify?', 'What condition would trigger a review later?'],
+          criteria: ['Acknowledge both perspectives fairly.', 'Frame a nuanced decision with explicit boundaries.']
+        }
+      ]
     }
   ];
+
+  const spontaneousBank14 = {
+    A1: ['Describe your favourite room and why you like it.', 'Tell a friend what you did last weekend in four clear sentences.', 'Explain how to make a simple meal without looking at notes.'],
+    A2: ['Your bus is late and you will miss a dinner. Explain what happened and suggest a new plan.', 'Compare two places you enjoy visiting and say which is better for a quiet afternoon.', 'Describe an object you use every day without naming it directly.'],
+    B1: ['A friend disagrees with your choice of holiday destination. Give two reasons and a concrete example.', 'Tell a short story about a small mistake that taught you something useful.', 'Explain a rule from your workplace or school to someone who has never heard of it.'],
+    B2: ['A colleague challenges your priority list after an unexpected delay. Defend your top choice diplomatically.', 'Explain a complex habit or tool in 45 seconds using plain everyday words.', 'Weigh the trade-offs of working remotely versus in person, then qualify your conclusion.'],
+    C1: ['Concede a strong objection to a policy you favour, then reframe why a limited trial still makes sense.', 'Negotiate a reduced scope on the spot after a key resource drops out unexpectedly.', 'Explain an uncertain forecast to a sceptical manager without overstating the evidence.'],
+    C2: ['Reconcile two competing principles in a high-stakes decision while addressing an unexpected complication.', 'Reframe an apparent contradiction in your earlier position with precision and diplomacy.', 'Persuade a divided audience to endorse a provisional compromise under time pressure.']
+  };
+
+  function spontaneousPrompt14(level = 'B1', seed = 0) {
+    const lvl = Object.prototype.hasOwnProperty.call(spontaneousBank14, level) ? level : 'B1';
+    const list = spontaneousBank14[lvl];
+    const idx = Math.abs(Math.floor(Number(seed) || 0)) % list.length;
+    return { level: lvl, prep: 0, seconds: lvl === 'A1' || lvl === 'A2' ? 45 : 75, prompt: list[idx] };
+  }
 
   /**
    * Choose a future attempt from exercise.delayed. Pass previously attempted
@@ -573,7 +658,7 @@
     return path ? clonePath(path) : null;
   }
 
-  const api = Object.freeze({selectExercise, nextDelayed, listAdvancedPaths, getAdvancedPath});
+  const api = Object.freeze({selectExercise, nextDelayed, listAdvancedPaths, getAdvancedPath, spontaneousPrompt14});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.SpeakingTransfer = api;
 })();

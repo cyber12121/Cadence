@@ -99,3 +99,71 @@ assert.equal(run('pageCalls'),13);
 const loaded=performance.now();
 const pageLength=run("historySearch='';historyGroups(historyPage().visible,Date.now()).length");
 console.log('Synthetic 1200 rows, 13 bridge reads (ms)',(loaded-elapsed).toFixed(1),'first 50 rendered (ms)',(performance.now()-loaded).toFixed(1),'HTML chars',pageLength);
+
+run(`
+ state.journal.since=daysAgo(25);
+ state.journal.learning31={events:[]};
+ state.log=[
+  progressRow(301,1,{mode:'live',seconds:180,voice:100}),
+  progressRow(302,1,{mode:'topic',voice:120}),
+  progressRow(311,1,{mode:'live',seconds:-10}),
+  progressRow(312,1,{mode:'live',seconds:NaN}),
+  progressRow(313,1,{mode:'live',seconds:Infinity}),
+  progressRow(314,1,{mode:'live',seconds:'999'}),
+  progressRow(321,1,{mode:'topic',voice:-5}),
+  progressRow(322,1,{mode:'topic',voice:NaN}),
+  progressRow(323,1,{mode:'topic',voice:Infinity}),
+  progressRow(324,1,{mode:'topic',voice:'bad'})
+ ];
+`);
+const badDurations=run('allProgress()');
+const minutes=[...badDurations.matchAll(/Practice minutes<\/th><td>([^<]*)<\/td>/g)].map(m=>m[1]);
+assert.equal(minutes.length,2);
+for(const value of minutes){
+ const n=Number(value);
+ assert.ok(Number.isFinite(n)&&n>=0&&Number.isInteger(n));
+ assert.equal(value,'5');
+}
+assert.match(badDurations,/Longest recorded speech<\/span><b>02:00<\/b>/);
+assert.match(badDurations,/Longest Live call<\/span><b>03:00<\/b>/);
+run(`state.log=[
+ progressRow(311,1,{mode:'live',seconds:-10}),
+ progressRow(312,1,{mode:'live',seconds:NaN}),
+ progressRow(313,1,{mode:'live',seconds:Infinity}),
+ progressRow(314,1,{mode:'live',seconds:'999'}),
+ progressRow(321,1,{mode:'topic',voice:-5}),
+ progressRow(322,1,{mode:'topic',voice:NaN}),
+ progressRow(323,1,{mode:'topic',voice:Infinity}),
+ progressRow(324,1,{mode:'topic',voice:'bad'})
+]`);
+const onlyBad=run('allProgress()');
+for(const value of [...onlyBad.matchAll(/Practice minutes<\/th><td>([^<]*)<\/td>/g)].map(m=>m[1]))assert.equal(value,'0');
+assert.match(onlyBad,/Longest recorded speech<\/span><b>—<\/b>/);
+assert.match(onlyBad,/Longest Live call<\/span><b>—<\/b>/);
+
+run(`
+ state.journal.since=daysAgo(10);
+ const quizEvent=(key,age,correct)=>({kind:'repairquiz',key,time:daysAgo(age),correct});
+ state.journal.learning31={events:[
+  quizEvent('old',20,true),quizEvent('old2',21,true),quizEvent('old3',22,true),quizEvent('old4',23,true),quizEvent('old5',24,true),
+  quizEvent('future',-1,true),quizEvent('future2',-2,true),quizEvent('future3',-3,true),quizEvent('future4',-4,true),quizEvent('future5',-5,true)
+ ]};
+`);
+const staleOnly=run('allProgress()');
+assert.doesNotMatch(staleOnly,/recent choices correct/);
+assert.match(staleOnly,/Correction practice<\/b><small>Locked/);
+run(`state.journal.learning31={events:[
+ quizEvent('old',20,true),quizEvent('old2',21,true),quizEvent('old3',22,true),quizEvent('old4',23,true),quizEvent('old5',24,true),
+ quizEvent('future',-1,true),quizEvent('future2',-2,true),quizEvent('future3',-3,true),quizEvent('future4',-4,true),quizEvent('future5',-5,true),
+ quizEvent('valid',1,true),quizEvent('valid2',2,true),quizEvent('valid3',3,false)
+]}`);
+const mixed=run('allProgress()');
+assert.match(mixed,/2 of 3 recent choices correct/);
+assert.match(mixed,/Correction practice<\/b><small>Locked/);
+run(`state.journal.learning31.events.push(
+ quizEvent('valid4',4,true),quizEvent('valid5',5,true),quizEvent('valid6',6,true)
+)`);
+const earned=run('allProgress()');
+assert.match(earned,/5 of 6 recent choices correct/);
+assert.match(earned,/Correction practice<\/b><small>Earned/);
+console.log('PASS: safe durations, personal records and repairquiz journal windowing');

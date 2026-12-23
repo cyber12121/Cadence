@@ -1,6 +1,15 @@
-# Cadence Live 30.0
+# Cadence Live 30.12
 
-Install **build/Cadence-Live.apk**. This is the single Android release for Cadence Live. If Cadence Live is already installed, make an encrypted backup under Settings and install the update over the existing app. Keep the existing installation in place. Check **Settings** for version 30.0 after updating. The application ID is `app.cadence.coach.live` and the version code is 37. Keep a copy of your backup passphrase outside the app.
+Install **build/Cadence-Live.apk**. This is the single Android release for Cadence Live. If Cadence Live is already installed, make an encrypted backup under Settings and install the update over the existing app. Keep the existing installation in place. Check **Settings** for version 30.12 after updating. The application ID is `app.cadence.coach.live` and the version code is 49. Keep a copy of your backup passphrase outside the app.
+
+## Changes in 30.12
+
+- **Pronunciation and speaking practice:** Offline pronunciation hub with syllable guides, sound-pair practice, acoustic-match estimates and honest audio-evidence limits, guided shadowing, speaking transfer tasks, and the Studio sound games (including Pip).
+- **Daily coaching flow:** Daily lessons and a 30-day plan adapt to due grammar and vocabulary, short retries stay open for another attempt, and daily completion counts meaningful participation separately from mastery. Short or assisted attempts are still saved to Progress without claiming completed practice.
+- **Evidence-based feedback:** Corrections and levels are checked against the learner's actual words, quoting, uncertainty and style advice are kept distinct, and repeated reports are compared only across comparable modes, levels and skills.
+- **Live conversation and retention:** Live sessions use clearer reconnect and pacing rules, drop interrupted partner output, offer offline routes and require consent before optional audio or text checks. Vocabulary and grammar recall moves through spaced stages and needs changed context for retention.
+- **Progress and usability:** Shared History search and paging, a simpler Today, Practice, Progress and Settings layout, louder/cleaner accessibility states across 320–1280 px, reduced-motion support, low-storage guards, and deferred backup replacement so the previous local snapshot remains recoverable.
+- **Storage and recovery:** Failed recording saves can be retried or explicitly discarded without phantom progress, and daily step links, language memory and older backups restore with validation. Write-only document providers still cannot guarantee atomic external replacement (see `NEXT.md`).
 
 ## Changes in 30.0
 
@@ -350,7 +359,7 @@ The Android activity is written in Java. Its sandboxed WebView serves only the b
 
 - `app/src/main/java/app/cadence/coach/Take.java` handles sample-based timing and WAV capture.
 - `LiveSession.java` requests a one-use Google token, streams 16 kHz PCM input and plays 24 kHz replies. `assets/live.js` manages the Gemini WebSocket, interruptions and captions. The WebView can connect only to Google's Live API host. Long-lived API keys stay in native code and go only to the selected provider.
-- `Coach.java` handles model discovery and text requests to fixed provider endpoints. The bundled models.js implements the model picker and prompt tests. Its separate OpenRouter Responses API client handles optional recordings and topics. `assets/review.js` builds the live draft, consent preview, report and practice plan.
+- `Coach.java` handles model discovery and text requests to the fixed Google Gemini and NVIDIA endpoints. The bundled models.js implements the model picker and prompt tests, and legacy OpenRouter settings only remain for backup compatibility. `assets/review.js` builds the live draft, consent preview, report and practice plan.
 - `Journal.java` migrates legacy history transactionally and writes changed sessions. `Archive.java` compresses and protects backups with PBKDF2-HMAC-SHA256 and AES-256-GCM.
 - `assets/memory.js` derives the learner profile, comparison reports and review queue from saved evidence.
 - `AutoBackup.java` and `BackupJob.java` manage the encrypted document and pending writes. `assets/training.js` handles practice, self-review and assessment comparisons.
@@ -382,24 +391,14 @@ The script uses javac, D8, aapt2, zipalign and apksigner. Android Studio can alt
 ### Tests
 
 ```sh
-node tests/test.js
-node tests/live_test.js
-python tests/audio_test.py
-python tests/live_audio_test.py
-python tests/listening_test.py
-python tests/coach_test.py
-node tests/ui_test.js
-node tests/feedback_test.js
-node tests/memory_test.js
-node tests/grammar_test.js
-python tests/storage_test.py
-python tests/automatic_test.py
-python tests/draft_test.py
+python -u tests/run_all.py
 ```
+
+The runner discovers and runs every automated Node and Python test under `tests/`. Tests whose tooling is unavailable are reported as skipped (for example `phone_check.py` needs a connected Android device). For a focused run, execute a single file directly, such as `node tests/ui_test.js` or `python tests/storage_test.py`. `ui_test.js` reports 162 screen fixtures. Set `ANDROID_HOME` to the Android SDK with `adb` for device checks.
 
 The listening test needs Node.js and ffmpeg. It checks the source and audio hashes, duration, decoding and levels of all 96 clips. The clips are bundled with the project. Regeneration with prepare_listening.py is optional and requires Windows, the configured SAPI voices, pywin32, Node.js and ffmpeg.
 
-The live tests simulate the voice preview, an assessment with and without audio evidence, the fallback sequence, phrase usage, the listening quiz and restoring a check. The JavaScript tests exercise practice, all pronunciation styles, simulated streaming, tool calls, late events, caption edits, text approval, cancellation, progress and backup validation. UI fixtures exercise 146 screen states, including text imports and Gemini report consent. The feedback test checks labelled replies, example limits, opt-in pronunciation, saving, rollback, restart, provider changes, deletion, privacy, backup validation and practice statistics. Run `python tests/layout_test.py` with Chrome installed or set `CADENCE_BROWSER` to a Chromium executable. The test checks three phone sizes and a subset of screens in four wider windows. It covers touch targets, tab restoration, practice filters, dialog focus, simulated Android colours, scrolling, recording controls, model selection and history links. The memory test covers restart, model changes, opt-in summaries, spaced recall, deletion and profile reset. The automatic backup test exercises the queue and encrypted archive against a simulated document provider using an in-memory key. The storage test runs the Java journal and archive against a host SQLite harness, including migration, rollback, large backups, wrong passphrases and modified files. Python runs the production Java audio loops against simulated devices, including a ten-minute WAV. The coach test uses Gson from the Android SDK command-line tools or the local Gradle distribution as a host JSON shim and intercepts HTTPS in-process. No API key is needed. Run `python tests/render.py --fixtures` to generate a sample screen gallery in `build/screens/gallery.html`. Nothing under tests is bundled in the APK.
+The live tests simulate the voice preview, an assessment with and without audio evidence, the fallback sequence, phrase usage, the listening quiz and restoring a check. The JavaScript tests exercise practice, all pronunciation styles, simulated streaming, tool calls, late events, caption edits, text approval, cancellation, progress and backup validation. UI fixtures exercise 162 screen states, including text imports and Gemini report consent. The feedback test checks labelled replies, example limits, opt-in pronunciation, saving, rollback, restart, provider changes, deletion, privacy, backup validation and practice statistics. Run `python tests/layout_test.py` with Chrome installed or set `CADENCE_BROWSER` to a Chromium executable. The test checks three phone sizes and a subset of screens in four wider windows. It covers touch targets, tab restoration, practice filters, dialog focus, simulated Android colours, scrolling, recording controls, model selection and history links. The memory test covers restart, model changes, opt-in summaries, spaced recall, deletion and profile reset. The automatic backup test exercises the queue and encrypted archive against a simulated document provider using an in-memory key. The storage test runs the Java journal and archive against a host SQLite harness, including migration, rollback, large backups, wrong passphrases and modified files. Python runs the production Java audio loops against simulated devices, including a ten-minute WAV. The coach test uses Gson from the Android SDK command-line tools or the local Gradle distribution as a host JSON shim and intercepts HTTPS in-process. No API key is needed. Run `python tests/render.py --fixtures` to generate a sample screen gallery in `build/screens/gallery.html`. Nothing under tests is bundled in the APK.
 
 The APK passed Android signature and alignment checks. Android share-sheet handoff on a physical phone, microphone performance, Android Keystore and document-provider behaviour, live provider replies, speech engine quality, and CEFR rating accuracy have not been verified. Test a short session before a long talk.
 ## Guided shadowing preview

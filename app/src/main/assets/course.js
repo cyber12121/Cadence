@@ -136,11 +136,74 @@ function normalizePhrase(value){
  const cleaned=cleanPhrase(value);
  return cleaned?cleaned.split(' ').map(stemToken).join(' '):'';
 }
-// Keep explicit style preferences visible without adding them to mistake history.
+// Distinguish grammatical errors, unnatural expressions, acceptable alternatives, and stylistic improvements.
+function classifyCorrection(c){
+ if(!c||typeof c!=='object')return 'grammar';
+ const kind=String(c.kind||'').trim().toLowerCase();
+ const tag=String(c.tag||'').trim();
+ const why=String(c.why||'').trim();
+ if(kind==='optional'||/^(?:optional(?: wording| alternative)?|acceptable alternative|alternative)$/i.test(tag)||
+  /^(?:both (?:are|versions are) correct\b|your (?:original|sentence|wording) (?:is|was) (?:also )?(?:correct|acceptable|natural)\b)/i.test(why))return 'alternative';
+ if(kind==='style'||/^(?:style|stylistic(?: preference| improvement)?|naturalness|more natural(?: phrasing)?|word choice \(optional\)|optional improvement)$/i.test(tag)||
+  /^(?:optional\b|stylistic\b|for style\b|more formal\b|more concise\b)/i.test(why))return 'style';
+ if(kind==='usage'||kind==='unnatural'||/^(?:unnatural(?: expression| phrasing)?|collocation|idiom|phrasing|expression|word choice|register)$/i.test(tag))return 'unnatural';
+ return 'grammar';
+}
+// Keep explicit style preferences and acceptable alternatives visible without adding them to mistake history.
 function optionalWording(c){
- if(c.kind==='style'||c.kind==='optional')return true;
- return /^(?:optional(?: wording| improvement| alternative)?|style|stylistic(?: preference| improvement)?|naturalness|more natural(?: phrasing)?|word choice \(optional\))$/i.test((c.tag||'').trim())||
-  /^(?:optional\b|both (?:are|versions are) correct\b|your (?:original|sentence|wording) (?:is|was) (?:also )?(?:correct|natural)\b)/i.test((c.why||'').trim());
+ const cat=classifyCorrection(c);
+ return cat==='style'||cat==='alternative';
+}
+const SIMPLE_WHY={
+ 'past tense':'Using the past tense makes it clear when the event happened.',
+ 'subject-verb agreement':'Matching the verb to the subject keeps your sentence clear and natural.',
+ 'articles':'Choosing a, an, or the shows whether the listener knows which thing you mean.',
+ 'present perfect':'Present perfect links past actions to the present result.',
+ 'for and since':'Use for with a length of time and since with a starting point.',
+ 'conditionals':'Matching the if-clause and result clause keeps hypothetical meaning clear.',
+ 'passive voice':'Passive voice keeps the focus on the action or result rather than who did it.',
+ 'verb patterns':'Using the right verb form (-ing or to + verb) avoids awkward phrasing.',
+ 'prepositions of time':'The right time preposition (in, on, at) makes schedules easy to follow.',
+ 'prepositions of place':'The right place preposition makes locations immediately clear.',
+ 'word order':'Natural English word order helps listeners follow your point without effort.',
+ 'tense consistency':'Keeping the same time frame prevents confusion about when events occurred.'
+};
+function simpleCorrectionWhy(c){
+ const existing=clean(c?.why,400);
+ if(existing)return existing;
+ const cat=classifyCorrection(c);
+ const tag=skillTag(c?.tag||'');
+ if(SIMPLE_WHY[tag])return SIMPLE_WHY[tag];
+ if(cat==='unnatural')return 'This phrasing sounds more natural to everyday English listeners.';
+ if(cat==='alternative')return 'Your wording works; this is another natural way to say it.';
+ if(cat==='style')return 'A small style adjustment to make your point sound sharper.';
+ return 'Fixing this makes your meaning clearer to the listener.';
+}
+function recurringMistakes(log,excludeId=''){
+ const counts=new Map();
+ if(!Array.isArray(log))return counts;
+ for(const r of log){
+  if(!r||r.id===excludeId||r.flagged||!r.ai?.usable||!Array.isArray(r.ai.corrections))continue;
+  const seenInSession=new Set();
+  for(const c of r.ai.corrections){
+   if(!c||optionalWording(c))continue;
+   const tag=skillTag(c.tag||c.better);
+   if(!tag||tag==='expression'||seenInSession.has(tag))continue;
+   seenInSession.add(tag);
+   counts.set(tag,(counts.get(tag)||0)+1);
+  }
+ }
+ return counts;
+}
+function transcriptUncertain(r,text=''){
+ if(!r||typeof r!=='object')return false;
+ if(r.incomplete)return true;
+ const sample=String(text||r.ai?.transcript||r.caption||'').trim();
+ if(!sample)return false;
+ if(/\[(?:inaudible|unclear|unintelligible|crosstalk|noise|\?+)\]|\?\?\?/i.test(sample))return true;
+ const words=sample.match(/[a-z]+(?:['’-][a-z]+)*/gi)||[];
+ const unclear=(sample.match(/\b(?:inaudible|unclear)\b/gi)||[]).length;
+ return words.length>=4&&unclear>=2;
 }
 function classifySkillStage(info){
  if(!info||typeof info!=='object')return 'first_observation';
@@ -418,10 +481,10 @@ function collectPractice(r,v){
  for(const x of Array.isArray(v.corrections)?v.corrections:[]){
   const said=clean(x?.said),better=clean(x?.better);
   const key=JSON.stringify([tagKey(said),tagKey(better)]);
-  if(!said||!better||tagKey(said)===tagKey(better)||seen.has(key))continue;
+  if(!said||!better||tagKey(said)===tagKey(better)||cleanPhrase(said)===cleanPhrase(better)||seen.has(key))continue;
   seen.add(key);
   const correction={said,better,why:clean(x.why),tag:clean(x.tag,60)||'Expression'};
-  if(['grammar','usage','style','optional'].includes(x.kind))correction.kind=x.kind;
+  if(['grammar','usage','unnatural','style','optional','alternative'].includes(x.kind))correction.kind=x.kind==='unnatural'?'usage':x.kind==='alternative'?'optional':x.kind;
   if(x.practice)correction.practice=clean(x.practice,220);
   if(x.impact==='high')correction.impact='high';
   if(typeof x.repeats==='string'&&x.repeats.trim())correction.repeats=x.repeats.split('|').slice(0,4).map(s=>clean(s,160)).filter(Boolean).join('|');
@@ -514,8 +577,10 @@ function estimate(r){
 const required=3,rubric='8.0';
 function comparable(a,b){
  const eligible=r=>r?.ai?.usable&&!r.flagged&&!r.edited&&!r.incomplete&&!r.usedHint&&!r.memoryUsed&&
-  !r.ai.tooShortForLevel&&r.ai.confidence!=='low'&&!r.textReview20;
+  !r.ai.tooShortForLevel&&!r.ai.uncertainTranscript&&r.ai.confidence!=='low'&&!r.textReview20;
  return !!(eligible(a)&&eligible(b)&&a.mode===b.mode&&a.level===b.level&&a.ai.rubric===b.ai.rubric&&
+  (!a.ai.promptVersion||!b.ai.promptVersion||a.ai.promptVersion===b.ai.promptVersion)&&
+  (a.role||'')===(b.role||'')&&
   (a.provider||a.ai.provider)===(b.provider||b.ai.provider)&&
   (a.reportedModel||a.reportModel)===(b.reportedModel||b.reportModel)&&a.coaching===b.coaching&&a.mock?.kind===b.mock?.kind&&
   !!a.mock===!!b.mock&&!!a.check===!!b.check&&!!a.audioReview23===!!b.audioReview23&&
@@ -578,6 +643,6 @@ function assessmentWindow(state){
 function passes(state){
  return state.level==='C2'?[]:assessmentWindow(state).filter(x=>x.passed).map(x=>x.r);
 }
-return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,dueCorrections,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,skillKey,cleanPhrase,normalizePhrase,optionalWording,classifySkillStage,estimate,passes,repeatedAnswer,assessmentWindow,comparable,assess,required,rubric};
+return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,dueCorrections,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,skillKey,cleanPhrase,normalizePhrase,classifyCorrection,optionalWording,simpleCorrectionWhy,recurringMistakes,transcriptUncertain,classifySkillStage,estimate,passes,repeatedAnswer,assessmentWindow,comparable,assess,required,rubric};
 })();
 if(typeof module!=='undefined')module.exports=Course;

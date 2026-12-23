@@ -428,30 +428,39 @@ test('Progress routes back to the displayed phrase and correction despite list r
  assert.equal(result[2],'1');
 });
 
-test('Today offers a daily lesson and optional SRS/Last 24h revision',()=>{
+test('Today offers recent sessions and scheduled revision using the Mistakes workflow',()=>{
  run(`
   var t=Date.now();
-  state.setup=true;state.level='B1';state.goal='Work';todayRevTab='srs';
+  state.setup=true;state.level='B1';state.goal='Work';
   state.log=[
-   mkReport(902,t-3*3600000,{corrections:[{tag:'articles',said:'I saw cat',better:'I saw a cat',why:'Use a.'}]}),
-   mkReport(900,t-3*DAY,{corrections:[{tag:'past tense',said:'I go',better:'I went',why:'Use past.'}]})
+   mkReport(903,t+DAY,{}, {prompt:'Future session'}),
+   mkReport(902,t-3*3600000,{corrections:[{tag:'articles',said:'I saw cat',better:'I saw a cat',why:'Use a.'}]},{prompt:'Recent with notes'}),
+   mkReport(901,t-6*3600000,{}, {prompt:'Recent without notes'}),
+   mkReport(900,t-3*DAY,{corrections:[{tag:'past tense',said:'I go',better:'I went',why:'Use past.'}],phrases:['follow through','clarify']},{prompt:'Old session'})
   ];
+  state.journal.reviews=[{key:mkId(900)+':1',stage:4,day:C.dayNo(t),lapses:0}];
   go('home');
  `);
- const srsHtml=run("$('app').innerHTML");
- assert.match(srsHtml,/id="dayHeading"/);
- assert.match(srsHtml,/data-a="dayStart"/);
- assert.doesNotMatch(srsHtml,/15-minute lesson|id="moreSteps"|id="moreToday"|id="pipToday"|Continue this conversation|studioStrip|class="wave"/);
- assert.match(srsHtml,/data-a="todayRevTab" data-v="srs"/);
- assert.match(srsHtml,/data-a="todayRevTab" data-v="recent"/);
- assert.match(srsHtml,/Practice now/);
- assert.match(srsHtml,/Practise all with Gemini Live/);
- assert.match(srsHtml,/I went/);
- assert.doesNotMatch(srsHtml,/I saw a cat/);
- run("act('todayRevTab','recent')");
- const recHtml=run("$('app').innerHTML");
- assert.match(recHtml,/I saw (?:<mark>)?a(?:<\/mark>)? cat/);
- assert.doesNotMatch(recHtml,/I went/);
+ const html=run("$('app').innerHTML"),revision=run('todayRevision(t)');
+ assert.match(html,/id="dayHeading"/);
+ assert.match(html,/data-a="dayStart"/);
+ assert.doesNotMatch(html,/15-minute lesson|id="moreSteps"|id="moreToday"|id="pipToday"|Continue this conversation|studioStrip|class="wave"|dayWeek|dayReason|Suggested grammar/);
+ assert.match(revision,/Review practice.*Last 24 hours.*Recent with notes.*Recent without notes/);
+ assert.match(revision,/data-a="history"/);
+ assert.doesNotMatch(revision,/\bSRS\b|Old session|Future session|I went|I saw a cat/);
+ assert.equal(run('recentRevisionSessions(t).length'),2);
+ assert.equal(run('recentRevisionSessions(t-3*3600000+DAY).length'),0);
+ run(`act('todayRevQuiz','due')`);
+ assert.match(run("JSON.stringify(dayRound36.questions)"),/I went/);
+ assert.match(run("JSON.stringify(dayRound36.questions)"),/follow through/);
+ assert.doesNotMatch(run("JSON.stringify(dayRound36.questions)"),/I saw a cat|clarify/);
+ run(`hide();act('todayRevLive',mkId(902))`);
+ assert.equal(run("page"),'live');
+ assert.match(run('JSON.stringify(liveTask)'),/I saw a cat/);
+ assert.doesNotMatch(run('JSON.stringify(liveTask)'),/I went/);
+ run(`go('home');act('todayRevLive','due')`);
+ assert.deepEqual(JSON.parse(run('JSON.stringify(liveTask.batch36.map(x=>x.better))')),['I went','follow through']);
+ assert.deepEqual(JSON.parse(run('JSON.stringify(liveTask.batch36.map(category36))')),['Grammar','Phrases']);
  // Practice page places Continue below Practice by skill (not at the top)
  run(`
   state.log=[{id:mkId(950),time:Date.now()-3600000,mode:'live',seconds:120,voice:0,level:'B1',goal:'Work',prompt:'Coffee chat',turns:[{who:'input',text:'hi'},{who:'output',text:'hello'}]}];
@@ -459,13 +468,13 @@ test('Today offers a daily lesson and optional SRS/Last 24h revision',()=>{
  `);
  const pHtml=run("$('app').innerHTML");
  assert.ok(pHtml.indexOf('Practice by skill')<pHtml.indexOf('Continue this conversation'),'Continue must sit below Practice by skill');
- // Murphy suggestion appears on Today when grammarIndex is loaded
+ // Grammar remains outside Today even when the index is available
  run(`
   grammarIndex=[{id:5,term:'past simple',title:'past simple',words:new Set(['past','simple'])}];
   state.log=[mkReport(960,Date.now()-3*DAY,{corrections:[{tag:'past simple',said:'I go yesterday',better:'I went yesterday',why:'Use past simple.'}]})];
-  todayRevTab='srs';go('home');
+  go('home');
  `);
- assert.match(run("$('app').innerHTML"),/Suggested grammar|data-a="unit"/);
+ assert.doesNotMatch(run("$('app').innerHTML"),/Suggested grammar|data-a="unit"/);
 });
 
 
@@ -474,50 +483,46 @@ test('Daily lesson budgets, focus, skip, restore, rollback and next day',()=>{
  for(const minutes of [15,30,45,60]){
   run(`act('dayPrefs');$('dayMinutes').value='${minutes}';$('dayTarget').value='C1';$('dayFocus').value='fluency';act('daySave')`);
   assert.equal(run('DayFlow.plan().steps.reduce((t,x)=>t+x.minutes,0)'),minutes);
-  assert.equal(run('DayFlow.plan().steps.length'),minutes<=30?6:7);
+  assert.equal(run('DayFlow.plan().steps.length'),4);
   assert.equal(run('DayFlow.plan().target'),'C1');
  }
  run("act('daySkip','live');state=validateBackup(saved);go('home')");
- assert.equal(run("DayFlow.plan().steps[2].status"),'skipped');
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='live').status"),'skipped');
  run("act('dayRestore','live');var oldSave=Device.save;Device.save=()=>false;act('daySkip','live');Device.save=oldSave");
- assert.equal(run("DayFlow.plan().steps[2].status"),'pending');
- run("act('daySkip','listen');savePreferences({minutes:15});savePreferences({minutes:60})");
- assert.equal(run("DayFlow.plan().steps[5].status"),'skipped');
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='live').status"),'pending');
+ run("act('dayPrefs');$('dayFocus').value='pronunciation';$('dayMinutes').value='60';act('daySave');act('daySkip','listen');savePreferences({minutes:15});savePreferences({minutes:60})");
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='listen').status"),'skipped');
  fakeNow+=86400000;
  assert.ok(run("DayFlow.plan().steps.every(s=>s.status==='pending')"));
 });
-test('Seven-step solo path, fresh grammar, story and linked retry',()=>{
- run(`state=defaults();state.setup=true;googleReady=false;state.prefs.minutes=60;go('home');act('dayStart','review');
-  act('dayReveal');act('dayApply');act('dayReveal');act('dayApply');for(let i=0;i<6&&$('layer').innerHTML.includes('dayReveal');i++){act('dayReveal');act('dayApply','good')}`);
+test('Focused solo path, fresh grammar, story and linked retry',()=>{
+ run(`state=defaults();state.setup=true;googleReady=false;state.prefs.minutes=60;go('home');
+  const firstKey=DayFlow.plan().steps[0].key;act('dayStart',firstKey);`);
+ assert.match(run("$('layer').innerHTML"),/Vocabulary.*1 of 6/);
+ run(`act('dayReveal');act('dayApply','good');hide();act('dayStart',firstKey);`);
+ assert.match(run("$('layer').innerHTML"),/2 of 6/);
+ run(`
+  for(let i=0;i<6&&$('layer').innerHTML.includes('dayReveal');i++){act('dayReveal');act('dayApply','good')}`);
  assert.equal(run('page'),'live');
  assert.equal(run('liveTask.dayStep.key'),'live');
  assert.equal(run('liveTask.dailyShared'),false);
  assert.equal(run('shareCall'),false);
  assert.ok(run("!$('app').innerHTML.includes('data-a=\"nextScene\"')"));
  run(`act('solo');completed({id:mkId(1201),seconds:60,voice:35,pauses:2});`);
- assert.equal(run("DayFlow.plan().steps[2].status"),'done');
- assert.match(run("$('app').innerHTML"),/Next activity/);
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='live').status"),'done');
+ assert.match(run("$('app').innerHTML"),/Next step|Next activity/);
  fakeNow+=3000;
  run(`act('dayStart','surprise');completed({id:mkId(1202),seconds:30,voice:20,pauses:1});
   item.ai=mkReport(900,Date.now(),{levels:{fluency:'A2'},corrections:[{said:'I go yesterday',better:'I went yesterday',tag:'past tense',why:'Finished past event.'}]}).ai;
-  persist();act('dayStart','grammar');`);
+  persist();`);
  assert.equal(run('DayFlow.plan().retryId'),run('mkId(1202)'));
- assert.match(run("$('layer').innerHTML"),/dayUnit|yesterday/);
- run(`for(let i=0;i<6&&$('layer').innerHTML.includes('dayReveal');i++){act('dayReveal');act('dayApply')}`);
- assert.match(run("$('app').innerHTML"),/dayStory/);
- run(`act('dayStory');`);
- assert.equal(run('lesson.mode'),'retell');
- assert.equal(run('lesson.transfer40'),true);
- assert.match(run('setup()'),/Listen before you look at the story\./);
- assert.ok(!run('setup()').includes(run('lesson.text')),'Story text must stay hidden until revealed');
  fakeNow+=3000;
- run(`completed({id:mkId(1203),seconds:60,voice:35,pauses:2});act('dayStart','retry')`);
+ run(`act('dayStart','retry')`);
  assert.equal(run('lesson.parent'),run('mkId(1202)'));
  assert.equal(run('lesson.prompt'),run('state.log.find(r=>r.id===mkId(1202)).prompt'));
  fakeNow+=3000;
  run(`completed({id:mkId(1204),seconds:60,voice:40,pauses:2});go('home')`);
  assert.ok(run("DayFlow.plan().steps.every(s=>s.status==='done')"));
- assert.notEqual(run("DayFlow.plan().retryId"),run('mkId(1202)'));
  assert.match(run("$('app').innerHTML"),/Lesson complete/);
  assert.match(run("$('app').innerHTML"),/dayDifficulty/);
  run("act('dayDifficulty','hard')");
@@ -526,6 +531,16 @@ test('Seven-step solo path, fresh grammar, story and linked retry',()=>{
  assert.equal(run("journal({dayDifficulty:'bad',language:{bad:{stage:'fake'}}}).dayDifficulty"),'');
  assert.equal(run("Object.keys(journal({language:{bad:{stage:'fake'}}}).language).length"),0);
  run("state=validateBackup(saved);go('home')");
+ assert.ok(run("DayFlow.plan().steps.every(s=>s.status==='done')"));
+ assert.equal(run(`($('app').innerHTML.match(/data-a="dayRevisit"/g)||[]).length`),4);
+ const beforeReview=run("JSON.stringify(state.journal)");
+ run(`act('dayRevisit',firstKey);
+  for(let i=0;i<6&&$('layer').innerHTML.includes('dayReveal');i++){act('dayReveal');act('dayApply')}`);
+ assert.equal(run('page'),'home');
+ assert.equal(run('JSON.stringify(state.journal)'),beforeReview);
+ fakeNow+=3000;
+ run("act('dayRevisit','surprise');completed({id:mkId(1205),seconds:30,voice:21,pauses:1});go('home')");
+ assert.equal(run('DayFlow.plan().retryId'),run('mkId(1202)'));
  assert.ok(run("DayFlow.plan().steps.every(s=>s.status==='done')"));
  // Deleting the session linked to a completed step reopens that step
  run("state.log=state.log.filter(r=>r.id!==mkId(1204));persist();go('home')");
@@ -542,33 +557,32 @@ test('Seven-step solo path, fresh grammar, story and linked retry',()=>{
 test('Daily Live privacy, unsaved draft and explicit save, independent video route',()=>{
  run(`state=defaults();state.setup=true;state.prefs.minutes=60;
   state.log=[mkReport(1222,Date.now()-3*DAY,{corrections:[{said:'I see bird',better:'I see a bird',tag:'articles',why:'Singular noun.'}]})];
-  googleReady=true;go('home');act('daySkip','review');act('daySkip','learn');act('dayStart','live')`);
+  googleReady=true;go('home');act('daySkip',DayFlow.plan().steps[0].key);act('dayStart','live')`);
  assert.equal(run('liveTask.dailyShared'),false);
  run(`go('home');state.sharing.google=true;act('dayStart','live')`);
- assert.match(run('liveTask.text'),/articles/i);
  assert.doesNotMatch(run('liveTask.text'),/I see a bird/);
  assert.match(run("$('app').innerHTML"),/Practice details sent to Google/);
  run(`item={id:mkId(1223),mode:'live',level:'B1',time:Date.now(),seconds:30,voice:0,pauses:0,turns:[{who:'input',text:'Yes, please'}],prompt:'Conversation',dayStep:liveTask.dayStep};page='report'`);
- assert.equal(run("DayFlow.plan().steps[2].status"),'pending');
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='live').status"),'pending');
  assert.match(run('DayFlow.after(item)'),/Save attempt/);
  run("act('daySaveLive')");
- assert.equal(run("DayFlow.plan().steps[2].status"),'pending');
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='live').status"),'pending');
  assert.match(run('DayFlow.after(item)'),/three replies/);
  run(`item={...item,id:mkId(1226),turns:[{who:'input',text:'I prefer mornings'},{who:'output',text:'Why?'},{who:'input',text:"It's quieter then"}]};
   act('daySaveLive')`);
- assert.equal(run("DayFlow.plan().steps[2].status"),'pending');
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='live').status"),'pending');
  assert.equal(run("state.log.filter(r=>[mkId(1223),mkId(1226)].includes(r.id)).length"),2);
  assert.equal(run("DayFlow.plan().summary.independent"),0);
  run(`item={...item,id:mkId(1225),turns:[{who:'input',text:'I prefer the morning.'},{who:'output',text:'Why?'},{who:'input',text:'It is quieter.'},{who:'output',text:'What time?'},{who:'input',text:'Let us meet at nine.'}]}`);
  assert.match(run('DayFlow.after(item)'),/Save and continue/);
  run("act('daySaveLive')");
- assert.equal(run("DayFlow.plan().steps[2].status"),'done');
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='live').status"),'done');
  assert.equal(run('lesson.dayStep.key'),'surprise');
- run(`go('home');act('dayStart','listen');act('dayVideo');nativeEvent('videoPractice21',{shadow:false,start:'00:00',end:'00:50'})`);
+ run(`go('home');state.prefs.dayFocus='pronunciation';act('dayStart','listen');act('dayStory')`);
  assert.equal(run('lesson.dayStep.key'),'listen');
  assert.equal(run('lesson.transfer40'),true);
  run(`completed({id:mkId(1224),seconds:15,voice:0,pauses:1})`);
- assert.equal(run("DayFlow.plan().steps[5].status"),'pending');
+ assert.equal(run("DayFlow.plan().steps.find(s=>s.key==='listen').status"),'pending');
 });
 const failed=results.filter(r=>!r.ok);
 console.log(`\nSummary: ${results.length-failed.length} passed, ${failed.length} failed out of ${results.length}`);

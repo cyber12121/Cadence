@@ -1,0 +1,1077 @@
+/* Cadence Flat Editorial design system.
+   Unified across Light, Dark, and Focus themes.
+   Preserves all handlers, 48dp touch targets, safe areas, reduced motion, and WCAG AA contrast. */
+
+:root,
+:root[data-theme=dark],
+:root[data-theme=focus] {
+ --font:Roboto,"Noto Sans","Segoe UI",system-ui,sans-serif;
+ --nb-serif:var(--font);
+ --radius:8px;
+ --control-radius:6px;
+ --hero-radius:8px;
+ --shadow-card:none;
+ --brand-grad:var(--pale);
+ --on-brand-grad:var(--ink);
+}
+
+:root:not([data-theme=dark]):not([data-theme=focus]) {
+ --paper:#f6f7fb;
+ --white:#ffffff;
+ --surface:#eef0f7;
+ --muted:#eef0f7;
+ --ink:#181a24;
+ --gray:#5c6173;
+ --primary:#3b4cb8;
+ --teal:#3b4cb8;
+ --pale:#eef0fb;
+ --border:#e2e6f0;
+ --focus:#3b4cb8;
+}
+
+:root[data-theme=dark] {
+ --paper:#11141c;
+ --white:#181c28;
+ --surface:#202536;
+ --muted:#262c40;
+ --ink:#f1f4fa;
+ --gray:#a6b0c4;
+ --border:#2b3248;
+ --outline-subtle:#586382;
+ --pale:#222844;
+ --brand-grad:var(--pale);
+ --on-brand-grad:var(--ink);
+}
+
+body { -webkit-font-smoothing:antialiased }
+
+/* 1. Unified Flat Editorial surfaces: sharp 8px cards, 1px hairline borders, zero card shadows */
+main :is(
+ .group,.list,.card,.fold,.box,.histGroup,.catGrid,.ovHeroCard,.ovCard,.ovStats,
+ .compareCard34,.feedbackHeroDiff,.dayCard,.dayResults,.todayRevRecent,.murphyReview,
+ .modePicker,.nbEmpty,.nbEntry,.choiceResult33,.studioAnswer,.studioBadges>div,.wordNote,
+ .reportNav32,.pronHero21,.pronWord21,details.sylFold21,.gr figure,.grIntro,
+ .pronSession .psCard,.pronHost .psPracticeBody>details,.dayDetails details
+),
+main[data-page=progress]:has(.nbMasthead) #overviewMore,
+main[data-page=progress]:has(.nbMasthead) #overviewMore .group,
+main[data-page=progress]:has(.nbMasthead) #overviewMore .card,
+main[data-page=progress]:has(.nbMasthead) #overviewMore .box,
+main[data-page=progress]:has(.nbMistakes) #skillsLive22,
+main[data-page=progress]:has(.nbMistakes) #skillsLive22 .list {
+ border-radius:var(--radius);
+ box-shadow:none;
+}
+
+main :is(
+ .list,.card,.group,details,.ovCard,.ovStats,.ovHeroCard,.feedbackHeroDiff,
+ .compareCard34,.nbEmpty,.choiceResult33,.pronHero21,.pronSession .psCard,
+ .pronHost .psPracticeBody>details
+),
+main[data-page=progress]:has(.nbMasthead) #overviewMore,
+main[data-page=progress]:has(.nbMistakes) #skillsLive22 {
+ border-color:var(--border);
+}
+main .coach details,
+main .hero details {
+ background:transparent;
+ border-color:var(--hero-border);
+ color:var(--on-dark);
+ box-shadow:none;
+}
+
+/* Floating sheets stay clean and sharp */
+.sheet, .pronSession .psSheet {
+ border-radius:var(--radius) var(--radius) 0 0;
+ border-top:1px solid var(--border);
+}
+
+/* 2. Strict 3-tier button & control hierarchy (6px corners, zero shadows) */
+main :is(
+ .btn,.soft,.circle,.catCard,.dayTimeButton,.todayRevBtn,.levelchip,.searchPill,
+ .histSearchPill,.histAction,.reportNav32 button,.nbPractice .launchers .startLive,
+ .nbPractice .launchers .startTopic,.nbLiveCta,.bankControls22 #filterWords22,
+ #alertTime31,.choice,.pronSession .psCtaBtn,.pronSession .psQuizChoice,
+ .pronSession .psSoundChip,.pronSession .psExChip,.pronSession .psAltIcon,
+ .grFocus button,.gsRow button,.nbQuickChips .soft
+),
+.sheet :is(.btn,.soft,.circle) {
+ border-radius:var(--control-radius);
+ box-shadow:none;
+}
+
+/* Tier 1: solid primary CTA */
+main .btn:not(.alt), .sheet .btn:not(.alt) {
+ border:1px solid var(--primary);
+ font-size:var(--t14);
+ font-weight:600;
+}
+
+/* Tier 2: crisp hairline-bordered secondary buttons */
+main .btn.alt, main .soft, .sheet .btn.alt, .sheet .soft {
+ border:1px solid var(--border);
+ font-size:var(--t14);
+ font-weight:600;
+}
+
+/* Tier 3: quiet borderless links */
+main .link, .sheet .link {
+ border:0;
+ box-shadow:none;
+ font-weight:600;
+}
+
+/* Keep primary circular mic buttons circular, just flatten drop shadows */
+.pronSession .psMicBtn, .pronMicBig21 { box-shadow:none }
+
+/* Clean focus-within states without glow shadows */
+.histSearchPill:focus-within,
+.nbPractice .searchPill:focus-within {
+ box-shadow:none;
+ border-color:var(--primary);
+ outline:1px solid var(--primary);
+}
+
+main :is(.bubble,.mark) { border-radius:var(--control-radius) }
+
+/* Unified 36x36px 6px-radius icon tiles */
+main .line > .bubble {
+ width:36px;
+ height:36px;
+ border-radius:var(--control-radius);
+ background:var(--pale);
+ color:var(--primary);
+}
+
+main :is(.brand,.nbMasthead,header) .circle {
+ background:var(--white);
+ border:1px solid var(--border);
+ color:var(--ink);
+ border-radius:var(--control-radius);
+}
+
+/* Editorial tags/pills: clean 4px corners, tabular numbers */
+main .pill, .sheet .pill {
+ border-radius:4px;
+ font-variant-numeric:tabular-nums;
+}
+
+/* 3. Unified Typography Hierarchy & Tracked Editorial Eyebrows */
+#app > h1,
+#app > .row > h1,
+main :is(.nbMasthead h1,.wordmark,.nbPractice h1,.dayHeader h1,.voiceHero28 h1,.scene h1),
+main[data-page=settings] h1,
+main[data-page=live] h1 {
+ font-family:var(--font);
+ font-size:1.625rem;
+ line-height:1.24;
+ font-weight:700;
+ letter-spacing:-.025em;
+}
+
+main .welcome h1 {
+ font-size:1.75rem;
+ line-height:1.2;
+ font-weight:700;
+ letter-spacing:-.025em;
+}
+
+/* Tracked editorial eyebrows & section headers */
+main .eyebrow,
+.todayRevRecent > h3,
+main .section h2,
+.nbPractice .section h2,
+main[data-page=progress]:has(.nbMasthead) #sessionHistory > .section h2 {
+ font-family:var(--font);
+ font-size:var(--t12);
+ line-height:1.35;
+ font-weight:600;
+ letter-spacing:.05em;
+ text-transform:uppercase;
+ color:var(--gray);
+}
+
+main .section { margin-top:20px; margin-bottom:8px }
+main .dayActivity h2 { font-size:1.2rem; font-weight:650; letter-spacing:-.015em; text-transform:none; color:var(--ink) }
+main .line b { font-weight:600 }
+main .line small { font-size:var(--t12); line-height:1.45 }
+
+/* 4. Tappable Row & Card Affordance (hover border + tonal press) */
+main :is(.catCard,.nbEntry,.line[data-a],.progress31Unit,.todayRevRow) {
+ transition:border-color var(--press),background-color var(--press);
+}
+main :is(.catCard,.nbEntry):hover { border-color:var(--primary) }
+main :is(.line[data-a],.progress31Unit):hover { background:var(--surface) }
+main :is(.catCard,.nbEntry,.line[data-a],.progress31Unit):active { background:var(--surface) }
+@media(prefers-reduced-motion:reduce){
+ main :is(.catCard,.nbEntry,.line[data-a],.progress31Unit,.todayRevRow) { transition:none }
+}
+
+/* 5. Segmented controls */
+main .segControl,
+main[data-page=progress]:has(.nbMasthead) .segControl {
+ background:var(--surface);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ gap:4px;
+ padding:4px;
+ box-shadow:none;
+}
+
+main .segControl button,
+main[data-page=progress]:has(.nbMasthead) .segControl button {
+ min-height:48px;
+ border-radius:var(--control-radius);
+ font-size:var(--t12);
+ font-weight:500;
+ color:var(--gray);
+ padding-inline:4px;
+ box-shadow:none;
+}
+
+main .segControl button[aria-pressed=true],
+main[data-page=progress]:has(.nbMasthead) .segControl button[aria-pressed=true] {
+ background:var(--white);
+ color:var(--primary);
+ border:1px solid var(--border);
+ font-weight:600;
+ box-shadow:none;
+}
+
+/* 6. Decluttered Progress Overview (calm hero, compact period strip, single-strip stat grid) */
+main[data-page=progress] .nbOverview .pane {
+ display:grid;
+ gap:14px;
+}
+
+main[data-page=progress] .ovHeroCard {
+ padding:16px;
+ background:var(--white);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ margin:0;
+}
+main[data-page=progress] .ovHeroCard h2 {
+ margin:0;
+ font-family:var(--font);
+ font-size:1.125rem;
+ line-height:1.3;
+ font-weight:700;
+ letter-spacing:-.015em;
+ color:var(--ink);
+}
+main[data-page=progress] .ovHeroCard p {
+ margin:6px 0 0;
+ font-size:var(--t14);
+ line-height:1.45;
+ color:var(--gray);
+}
+main[data-page=progress] .ovHeroCard .btn { margin-top:12px }
+
+/* Compact inline period filter strip */
+main[data-page=progress] .nbFilters {
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:4px;
+ padding:4px;
+ margin:0;
+ background:var(--surface);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+}
+main[data-page=progress] .nbFilters .choice {
+ min-height:48px;
+ margin:0;
+ padding:0 8px;
+ border:1px solid transparent;
+ border-radius:var(--control-radius);
+ background:transparent;
+ color:var(--gray);
+ font-size:var(--t12);
+ font-weight:500;
+}
+main[data-page=progress] .nbFilters .choice.selected {
+ background:var(--white);
+ color:var(--primary);
+ border-color:var(--border);
+ font-weight:600;
+}
+
+/* Single-strip hairline stat grid (zero nested boxes) */
+main[data-page=progress] .ovStats {
+ margin:0;
+ background:var(--white);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ gap:0;
+ overflow:hidden;
+}
+main[data-page=progress] .ovStats .ovStat {
+ padding:12px 10px;
+ text-align:center;
+ border:0;
+ background:transparent;
+ border-right:1px solid var(--border);
+ border-bottom:1px solid var(--border);
+}
+main[data-page=progress] .ovStats .ovStat:nth-child(2n) { border-right:0 }
+main[data-page=progress] .ovStats .ovStat:nth-last-child(-n+2) { border-bottom:0 }
+@media(min-width:560px){
+ main[data-page=progress] .ovStats .ovStat { border-bottom:0; border-right:1px solid var(--border) }
+ main[data-page=progress] .ovStats .ovStat:nth-child(2n) { border-right:1px solid var(--border) }
+ main[data-page=progress] .ovStats .ovStat:last-child { border-right:0 }
+}
+main[data-page=progress] .ovStats .ovStat b {
+ display:block;
+ font-size:1.25rem;
+ line-height:1.2;
+ font-weight:700;
+ color:var(--ink);
+ font-variant-numeric:tabular-nums;
+}
+main[data-page=progress] .ovStats .ovStat small {
+ display:block;
+ margin-top:4px;
+ font-size:var(--t12);
+ color:var(--gray);
+}
+
+/* Calm Activity card */
+main[data-page=progress] .ovCard {
+ margin:0;
+ padding:14px 16px;
+ background:var(--white);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+}
+main[data-page=progress] .ovCard h2 {
+ margin:0 0 10px;
+ font-family:var(--font);
+ font-size:var(--t12);
+ font-weight:600;
+ letter-spacing:.05em;
+ text-transform:uppercase;
+ color:var(--gray);
+}
+main[data-page=progress] .ovCard .ovLegend {
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px 14px;
+ margin-top:8px;
+ font-size:var(--t12);
+ color:var(--gray);
+}
+main[data-page=progress] .ovCard > small {
+ display:block;
+ margin-top:6px;
+ font-size:var(--t12);
+ line-height:1.4;
+ color:var(--gray);
+}
+
+/* Quiet editorial disclosure for More reports & details */
+main[data-page=progress]:has(.nbMasthead) #overviewMore {
+ margin:0;
+ background:var(--white);
+}
+main[data-page=progress]:has(.nbMasthead) #overviewMore > summary,
+main[data-page=progress]:has(.nbMasthead) #overviewMore .fold > summary,
+main[data-page=progress]:has(.nbMistakes) #skillsLive22 > summary {
+ font-family:var(--font);
+ font-size:var(--t14);
+ font-weight:600;
+ color:var(--ink);
+ min-height:48px;
+}
+
+/* 7. Cleaner Speaking, Recording & Pronunciation Session Docks */
+.sessionActions,
+.pronSession .psDock {
+ background:var(--white);
+ border-top:1px solid var(--border);
+ box-shadow:none;
+}
+.sessionBody .prompt,
+.scene h1,
+.pronSession .psTarget {
+ max-width:38ch;
+ margin-inline:auto;
+}
+
+/* 8. Flat Editorial Bottom Navigation & Tablet Rail */
+#nav,
+:root[data-theme=dark] #nav,
+:root[data-theme=focus] #nav {
+ background:var(--white);
+ border-color:var(--border);
+ box-shadow:none;
+}
+
+#nav .navbtn { position:relative }
+#nav .navbtn svg { border-radius:var(--control-radius) }
+@media(max-width:899px){ #nav .navbtn svg { width:56px } }
+#nav .navbtn.active svg { background:var(--pale) }
+@media(max-width:599px){
+ #nav .navbtn.active::before {
+  content:"";
+  position:absolute;
+  top:0;
+  left:18%;
+  right:18%;
+  height:2px;
+  background:var(--primary);
+  border-radius:0 0 2px 2px;
+ }
+}
+@media(min-width:600px){
+ #nav .navbtn.active::before {
+  content:"";
+  position:absolute;
+  left:0;
+  top:20%;
+  bottom:20%;
+  width:3px;
+  background:var(--primary);
+  border-radius:0 2px 2px 0;
+ }
+}
+
+/* 9. Progress Mistakes & Notebook (Red/Yellow highlights strictly on Grammar only!) */
+main[data-page=progress] .nbMasthead { border:0; padding:0; margin-bottom:12px }
+#mistakeSearchBar {
+ display:flex; align-items:center; gap:10px; padding:0 12px; margin-bottom:14px;
+ border:1px solid var(--border); border-radius:var(--control-radius); background:var(--white); color:var(--gray);
+}
+#mistakeSearchBar:focus-within { border-color:var(--primary); outline:1px solid var(--primary) }
+#mistakeSearchBar svg { width:18px; flex:none }
+#mistakeSearch { min-width:0; min-height:48px; width:100%; background:transparent; color:var(--ink); border:0; padding:0; outline:none; font-size:var(--t14) }
+#mistakeSearch::placeholder { color:var(--gray) }
+#mistakeSearchBar[hidden], .nbMistakes [hidden] { display:none }
+.nbPanes .nbMistakes { gap:14px; grid-template-columns:minmax(0,1fr); min-width:0 }
+.nbMistakes .mistakeActions { display:flex; gap:12px; min-width:0; align-items:stretch }
+.nbMistakes .mistakeActions select { min-width:0; width:0; flex:1; min-height:48px; border-radius:var(--control-radius); font-size:var(--t14); padding-inline:10px 4px; font-weight:500; text-overflow:ellipsis }
+.nbMistakes .nbPracticeLink { flex:none; background:var(--pale); border:1px solid var(--border); border-radius:var(--control-radius); font-size:var(--t14); padding:0 12px }
+.nbMistakes :is(.nbPracticeLink,.nbLiveCta) svg { width:18px; height:18px }
+.nbMistakes .nbLiveCta { border-radius:var(--control-radius); min-height:48px; font-size:var(--t14) }
+.nbPanes .nbMistakes .yesterdayMistakeTabs {
+ display:flex; justify-content:space-between; gap:8px; overflow-x:auto; scrollbar-width:thin;
+ border-bottom:1px solid var(--border); min-width:0; max-width:100%;
+}
+.nbPanes .nbMistakes .yesterdayMistakeTabs button {
+ flex:none; width:auto; min-width:48px; overflow:visible; padding:8px 4px;
+ border-radius:0; background:transparent; font-size:var(--t12); font-variant-numeric:tabular-nums;
+}
+.nbMistakes .yesterdayMistakeTabs button:focus-visible { outline-offset:-3px }
+.nbMistakes .nbEntry { border-radius:var(--radius); padding:14px; gap:12px; border:1px solid var(--border); background:var(--white) }
+.nbMistakes .nbEntry:focus-visible, .nbMistakes .nbEntry:hover { border-color:var(--primary) }
+.nbMistakes .nbEntry .nbBetter { font-size:var(--t14); font-weight:500; line-height:1.42; color:var(--ink) }
+.nbMistakes .nbEntry :is(.nbSaid,.nbNote) { font-size:var(--t12); line-height:1.45; color:var(--gray) }
+.nbMistakes .nbEntry .isBetter > svg { color:var(--primary) }
+.nbMistakes .nbEntry .isSaid > svg { color:var(--gray) }
+
+/* Clean neutral X -> Y upgrade formatting for Phrases & Vocabulary */
+.nbMistakes .nbEntry .isUpgrade > svg { color:var(--primary) }
+.nbMistakes .nbEntry .nbFrom { color:var(--gray); font-weight:400 }
+.nbMistakes .nbEntry .nbArrow { color:var(--gray); font-weight:400 }
+.nbMistakes .nbEntry .nbTo { color:var(--ink); font-weight:600 }
+
+/* Clean neutral text for Phrases, Vocabulary, and Pronunciation entries (no red/yellow marks) */
+.nbMistakes .nbEntry:not(.is-grammar) mark {
+ background:transparent;
+ color:inherit;
+ padding:0;
+ border-radius:0;
+ font-weight:inherit;
+}
+
+/* Red & Yellow diff highlights strictly on Grammar mistakes */
+.nbMistakes .nbEntry.is-grammar .isSaid > svg { color:#dc2626 }
+.nbMistakes .nbEntry.is-grammar .nbBetter mark { background:#fef08a; color:#181a24 }
+.nbMistakes .nbEntry.is-grammar .nbSaid mark { background:#fee2e2; color:#991b1b }
+.nbMistakes .nbEntry.is-grammar mark { border-radius:3px; padding:0 3px; font-weight:inherit }
+:root[data-theme=dark] .nbMistakes .nbEntry.is-grammar .nbBetter mark { background:#544817; color:#fff4a8 }
+:root[data-theme=dark] .nbMistakes .nbEntry.is-grammar .nbSaid mark { background:#53232c; color:#ffc8c8 }
+:root[data-theme=dark] .nbMistakes .nbEntry.is-grammar .isSaid > svg { color:#ff9595 }
+:root[data-theme=focus] .nbMistakes .nbEntry.is-grammar .nbBetter mark { background:#fde68a; color:#262925 }
+:root[data-theme=focus] .nbMistakes .nbEntry.is-grammar .nbSaid mark { background:#fde2d2; color:#7c2d12 }
+:root[data-theme=focus] .nbMistakes .nbEntry.is-grammar .isSaid > svg { color:var(--danger) }
+#mistakeNoMatch { font-size:var(--t14); color:var(--gray); text-align:center; padding:16px }
+
+/* Practice MCQ green feedback on right answer (Light, Dark, Focus WCAG AA) */
+.choiceResults33 { list-style:none; padding:0; margin:12px 0; display:grid; gap:8px }
+.choiceResult33 {
+ margin:0;
+ padding:12px 14px;
+ border:1px solid var(--border);
+ border-radius:var(--control-radius);
+ background:var(--white);
+ color:var(--ink);
+ font-size:var(--t14);
+ font-weight:500;
+}
+.choiceResult33 small { display:block; margin-top:4px; font-size:var(--t12); color:var(--gray) }
+.choiceResult33.correct {
+ background:#ecfdf3;
+ border-color:#16a34a;
+ color:#14532d;
+ font-weight:600;
+}
+.choiceResult33.correct small { color:#166534 }
+.choiceResult33.selected:not(.correct) {
+ background:#fef2f2;
+ border-color:#dc2626;
+ color:#7f1d1d;
+}
+.choiceResult33.selected:not(.correct) small { color:#991b1b }
+:root[data-theme=dark] .choiceResult33.correct {
+ background:#132a1c;
+ border-color:#4ade80;
+ color:#bbf7d0;
+}
+:root[data-theme=dark] .choiceResult33.correct small { color:#86efac }
+:root[data-theme=dark] .choiceResult33.selected:not(.correct) {
+ background:#2f171c;
+ border-color:#f87171;
+ color:#fecaca;
+}
+:root[data-theme=dark] .choiceResult33.selected:not(.correct) small { color:#fca5a5 }
+:root[data-theme=focus] .choiceResult33.correct {
+ background:#e6f4ea;
+ border-color:#2f6f5e;
+ color:#1b4332;
+}
+:root[data-theme=focus] .choiceResult33.correct small { color:#2d6a4f }
+:root[data-theme=focus] .choiceResult33.selected:not(.correct) {
+ background:#fef3e8;
+ border-color:#9a3412;
+ color:#7c2d12;
+}
+:root[data-theme=focus] .choiceResult33.selected:not(.correct) small { color:#9a3412 }
+
+@media(max-width:359px){
+ .nbMistakes .mistakeActions { gap:6px }
+ .nbMistakes .nbPracticeLink { padding-inline:8px; font-size:var(--t12) }
+ .nbMistakes .nbPracticeLink svg { display:none }
+ .nbMistakes .mistakeActions select { font-size:var(--t12); padding-inline:6px 2px }
+ .nbMistakes .nbEntry { padding:12px; gap:8px }
+}
+
+/* 10. Dark-Mode 3-Step Tonal Layering (canvas -> card -> nested fold/box/input) */
+:root[data-theme=dark] main :is(.fold[open] > .foldBody,.box,.dayDetails details[open],#overviewMore .box) {
+ background:var(--surface);
+}
+:root[data-theme=dark] main :is(input,select,textarea):not(#mistakeSearch) {
+ background:var(--surface);
+}
+
+/* 11. Primary screens spacing rhythm */
+main[data-page=settings] > .row:first-child { margin-bottom:12px }
+main[data-page=settings] > .row:first-child .circle { background:var(--white); border:1px solid var(--border) }
+main[data-page=settings] > .list + .group,
+main[data-page=settings] > .group + .list { margin-top:12px }
+.nbPractice .nbMasthead { margin:0; padding:0; border:0 }
+.nbPractice .searchPill { margin:0; border-radius:var(--control-radius) }
+.nbPractice .searchPill input { font-size:var(--t14) }
+.nbPractice .searchPill input::placeholder { color:var(--gray) }
+.nbPractice #practiceBody .launchers { margin-top:0 }
+main[data-page=practice]:has(.nbPractice) #practiceBody .catGrid { border-radius:var(--radius) }
+main[data-page=progress]:has(.nbMasthead) #sessionHistory .histGroup { border-radius:var(--radius) }
+
+/* 12. Flatten remaining gradients (Pronunciation, Guided Shadowing, Onboarding, Memory) */
+.pronSession,
+:root[data-theme=dark] .pronSession,
+.pronSession[data-theme=dark],
+:root[data-theme=focus] .pronSession,
+.pronSession[data-theme=focus] {
+ --ps-bg:var(--paper);
+ --ps-surface:var(--white);
+ --ps-surface-2:var(--surface);
+ --ps-border:var(--border);
+ --ps-ink:var(--ink);
+ --ps-muted:var(--gray);
+ --ps-accent:var(--primary);
+ --ps-grad:var(--primary);
+ --ps-on-grad:var(--on-primary);
+ --ps-glow-green:none;
+ --ps-glow-indigo:none;
+ --ps-radius:var(--radius);
+ --ps-radius-sm:var(--control-radius);
+ --ps-shadow:none;
+ --ps-mic-shadow:none;
+}
+.pronMicBig21,
+.grActions .btn:first-child,
+.gs .gsMic,
+.pronHost .psMicBtn:not(.is-recording) {
+ background:var(--primary);
+ color:var(--on-primary);
+ border-color:transparent;
+ box-shadow:none;
+}
+.grIntro {
+ background:var(--pale);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ padding:16px;
+}
+.gr figure {
+ background:var(--white);
+ color:var(--ink);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+}
+.gr figcaption small,
+.gr figure p,
+.pronHost .pronPitch figure small { color:var(--gray) }
+.grHistory figure h1 { color:var(--ink) }
+.grBars { color:var(--gray) }
+.grBars i { background:var(--primary); opacity:.45 }
+.grBars div:last-child i { background:var(--primary); opacity:1 }
+.grFocus button { border-radius:var(--control-radius); border:1px solid var(--border) }
+.welcome,
+.memoryHero {
+ background:var(--hero-bg);
+ border:1px solid var(--hero-border);
+ border-radius:var(--radius);
+ box-shadow:none;
+}
+
+/* 13. Decluttered Session Report hierarchy */
+main[data-page=report] .reportTitle {
+ font-size:22px;
+ font-weight:600;
+ letter-spacing:-.015em;
+ line-height:1.3;
+ margin:4px 0 12px;
+}
+main[data-page=report] .metrics {
+ background:var(--white);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ gap:0;
+ overflow:hidden;
+ margin:10px 0 6px;
+}
+main[data-page=report] .metrics > div {
+ border:0;
+ border-radius:0;
+ background:transparent;
+ padding:12px 10px;
+}
+main[data-page=report] .metrics > div + div { border-left:1px solid var(--border) }
+main[data-page=report] > small { display:block; color:var(--gray); margin:4px 0 12px }
+main[data-page=report] :is(.card,.box,.group,.fold,.list) { margin-top:12px }
+main[data-page=report] .reportFooter {
+ display:grid;
+ gap:8px;
+ margin-top:16px;
+ padding-top:14px;
+ border-top:1px solid var(--border);
+}
+main[data-page=report] .reportFooter .link.negative { justify-self:start }
+
+/* 14. Leftover 12px card radii & Grammar Book (#reader) alignment */
+main[data-page=progress]:has(.nbMasthead) .histTools > .line,
+main[data-page=practice]:has(.nbPractice) #practiceBody .practiceExtras > .line,
+main[data-page=practice]:has(.nbPractice) #practiceBody #recentPractice,
+.pronHost :is(#listenOptions39,#takeOptions39,#soundDetails21),
+details.sylFold21,
+.takeCompare21 > div {
+ border-radius:var(--radius);
+ box-shadow:none;
+}
+.bankControls22 #filterWords22,
+#alertTime31 {
+ border-radius:var(--control-radius);
+}
+#reader :is(.card,.box,.group,.list,.fold) {
+ border-radius:var(--radius);
+ border:1px solid var(--border);
+ box-shadow:none;
+ background:var(--white);
+}
+#reader .unitTitle {
+ font-size:24px;
+ font-weight:600;
+ letter-spacing:-.02em;
+ line-height:1.25;
+ margin:12px 0 14px;
+}
+#reader .unitTabs { border-bottom:1px solid var(--border) }
+#reader :is(.btn,.soft,.choice) {
+ border-radius:var(--control-radius);
+ box-shadow:none;
+}
+:root[data-theme=dark] #reader :is(.fold[open] > .foldBody,.box) {
+ background:var(--surface);
+}
+
+/* 15. Live Conversation editorial alignment */
+.liveStatus {
+ background:var(--white);
+ color:var(--ink);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ padding:14px 16px;
+ box-shadow:none;
+}
+.liveStatus small { color:var(--gray) }
+.liveStatus .eyebrow { color:var(--primary); margin-bottom:8px }
+.liveCaptions .card {
+ background:var(--white);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ padding:12px 14px;
+}
+.liveCaptions .card:first-child { background:var(--pale); border-color:var(--border) }
+.liveCaptions b {
+ color:var(--primary);
+ font-size:var(--t12);
+ letter-spacing:.04em;
+ text-transform:uppercase;
+}
+.liveCaptions p { max-height:22vh; line-height:1.5; color:var(--ink) }
+.liveControls { gap:8px; padding-top:8px; border-top:1px solid var(--border) }
+.liveHelp button { border-radius:var(--control-radius) }
+
+/* 16. Replace --nb-mono with unified sans-serif + tabular numbers */
+body:has(main[data-page=progress] .nbMasthead),
+body:has(main[data-page=practice] .nbPractice) { --nb-mono:var(--font) }
+.nbEyebrow,
+main[data-page=progress]:has(.nbMasthead) .histDay,
+main[data-page=progress]:has(.nbMasthead) .histMeta,
+.nbDate {
+ font-family:var(--font);
+ font-variant-numeric:tabular-nums;
+}
+
+/* 17. Bottom sheets & dialogs polish */
+.sheet {
+ background:var(--paper);
+ border-top:1px solid var(--border);
+ box-shadow:none;
+}
+.sheetHead {
+ border-bottom:1px solid var(--border);
+ margin-bottom:10px;
+ padding:14px 0 10px;
+}
+.sheetHead:before { background:var(--border); height:3px; width:36px }
+.sheet :is(.card,.box,.group,.list,.fold) {
+ background:var(--white);
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ box-shadow:none;
+}
+.sheet :is(input,textarea,select,#ownText) {
+ border-color:var(--border);
+ border-radius:var(--control-radius);
+ background:var(--white);
+ color:var(--ink);
+}
+:root[data-theme=dark] .sheet :is(input,textarea,select,#ownText,.box,.fold[open] > .foldBody) {
+ background:var(--surface);
+}
+
+/* 18. Remaining 16px radii, shadows & legacy focus rings */
+.studioAnswer {
+ border-radius:var(--radius);
+ border:1px solid var(--border);
+ box-shadow:none;
+}
+.pronSession .psMicBtn.is-recording,
+.pronSession .psSheet { box-shadow:none }
+.nbPractice .searchPill:focus-within,
+.histSearchPill:focus-within {
+ border-color:var(--primary);
+ box-shadow:none;
+ outline:1px solid var(--primary);
+}
+
+/* 19. Nested Settings folds cleanup */
+main[data-page=settings] .group .fold {
+ border:0;
+ border-radius:0;
+ background:transparent;
+}
+main[data-page=settings] .group .fold + .fold,
+main[data-page=settings] .group .line + .fold,
+main[data-page=settings] .group .fold + .line {
+ border-top:1px solid var(--border);
+}
+main[data-page=settings] .group .fold[open] > .foldBody {
+ padding:12px 14px 14px;
+ border-top:1px solid var(--border);
+}
+
+/* 20. Mistake Detail sheet grammar diff parity (Light, Dark, Focus) */
+.mistakeSample32 {
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ background:var(--white);
+}
+.mistakeSample32 mark {
+ background:#fee2e2;
+ color:#991b1b;
+ padding:0 3px;
+ border-radius:3px;
+ font-weight:600;
+}
+.mistakeSample32.corrected mark { background:#fef08a; color:#181a24 }
+:root[data-theme=dark] .mistakeSample32 mark { background:#53232c; color:#ffc8c8 }
+:root[data-theme=dark] .mistakeSample32.corrected mark { background:#544817; color:#fff4a8 }
+:root[data-theme=focus] .mistakeSample32 mark { background:#fde2d2; color:#7c2d12 }
+:root[data-theme=focus] .mistakeSample32.corrected mark { background:#fde68a; color:#262925 }
+.mistakeFooter32 { border-top:1px solid var(--border) }
+
+/* 21. Active Recording prompt typography & steady timer */
+h1.prompt,
+.recording h2 {
+ font-size:clamp(1.375rem,5.2vw,1.625rem);
+ font-weight:600;
+ line-height:1.28;
+ letter-spacing:-.015em;
+ max-width:34ch;
+}
+#time { font-variant-numeric:tabular-nums }
+
+/* 22. Progress analytics bars & Dark-mode nested branches */
+.progress31Track,
+.progress31Goal progress { border-radius:4px }
+:root[data-theme=dark] .progress31Branches .progress31Fold { background:var(--surface) }
+
+/* 23. Flat Toast & Segmented Control */
+#toast {
+ border-radius:var(--radius);
+ box-shadow:none;
+ border:1px solid var(--border);
+}
+main[data-page=progress]:has(.nbMasthead) .segControl { border-radius:var(--radius) }
+main[data-page=progress]:has(.nbMasthead) .segControl button { border-radius:var(--control-radius) }
+main[data-page=progress]:has(.nbMasthead) .segControl button[aria-pressed=true] { box-shadow:none }
+
+/* 24. Pronunciation Practice & Breakdown readable chips, band pills & mouth guide */
+.psSoundIpa { font-size:var(--t12); color:var(--gray); font-weight:400; margin-inline:2px 6px }
+.psSoundScore,
+.soundStrip21 > span {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ padding:2px 7px;
+ border-radius:4px;
+ font-size:var(--t12);
+ font-weight:600;
+ font-variant-numeric:tabular-nums;
+ border:1px solid var(--border);
+ background:var(--surface);
+ color:var(--ink);
+}
+.psSheetScore {
+ display:flex;
+ align-items:baseline;
+ gap:8px;
+ padding:10px 12px;
+ border:1px solid var(--border);
+ border-radius:var(--radius);
+ background:var(--white);
+ margin-bottom:10px;
+}
+.psSheetScore strong { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums }
+.psSoundScore.band-excellent,
+.psSheetScore.band-excellent,
+.soundStrip21 > span.band-excellent { background:#ecfdf3; border-color:#16a34a; color:#14532d }
+.psSoundScore.band-good,
+.psSheetScore.band-good,
+.soundStrip21 > span.band-good { background:#eef7f2; border-color:#2f6f5e; color:#1b4332 }
+.psSoundScore.band-fair,
+.psSheetScore.band-fair,
+.soundStrip21 > span.band-fair { background:#fffbeb; border-color:#d97706; color:#92400e }
+.psSoundScore.band-weak,
+.psSheetScore.band-weak,
+.soundStrip21 > span.band-weak { background:#fef2f2; border-color:#dc2626; color:#991b1b }
+:root[data-theme=dark] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-excellent { background:#132a1c; border-color:#4ade80; color:#bbf7d0 }
+:root[data-theme=dark] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-good { background:#162925; border-color:#5eead4; color:#ccfbf1 }
+:root[data-theme=dark] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-fair { background:#322411; border-color:#fbbf24; color:#fde68a }
+:root[data-theme=dark] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-weak { background:#2f171c; border-color:#f87171; color:#fecaca }
+:root[data-theme=focus] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-excellent { background:#e6f4ea; border-color:#2f6f5e; color:#1b4332 }
+:root[data-theme=focus] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-good { background:#edf5f0; border-color:#3f8471; color:#234e41 }
+:root[data-theme=focus] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-fair { background:#fef9e7; border-color:#b45309; color:#78350f }
+:root[data-theme=focus] :is(.psSoundScore,.psSheetScore,.soundStrip21 > span).band-weak { background:#fef3e8; border-color:#9a3412; color:#7c2d12 }
+.psMouthWrap { display:grid; gap:8px; margin-bottom:10px }
+.psMouthMeta { display:flex; flex-wrap:wrap; gap:6px }
+.psVoiceBadge,
+.psAirBadge {
+ display:inline-flex;
+ align-items:center;
+ padding:4px 8px;
+ border-radius:4px;
+ font-size:var(--t12);
+ font-weight:600;
+ border:1px solid var(--border);
+ background:var(--surface);
+ color:var(--ink);
+}
+.psVoiceBadge.is-voiced { background:#ecfdf3; border-color:#16a34a; color:#14532d }
+:root[data-theme=dark] .psVoiceBadge.is-voiced { background:#132a1c; border-color:#4ade80; color:#bbf7d0 }
+:root[data-theme=focus] .psVoiceBadge.is-voiced { background:#e6f4ea; border-color:#2f6f5e; color:#1b4332 }
+.ipaSr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0 }
+.pronHost .psPracticeBody .psCueStrip { min-height:68px; display:flex; align-items:center }
+.pronHost .psPracticeBody .psCueStrip > * { width:100% }
+
+/* ===== BoldVoice Today's Plan Hub ===== */
+.psBvHub { display:grid; gap:18px; padding-bottom:28px }
+.psScanDays { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
+.psScanDay { display:grid; gap:6px; text-align:center }
+.psScanBar { display:block; height:5px; border-radius:99px; background:var(--border) }
+.psScanDay.is-done .psScanBar,
+.psScanDay.is-active .psScanBar { background:var(--primary) }
+.psScanDay small { font-size:var(--t12); color:var(--muted); font-weight:600 }
+.psScanDay.is-active small { color:var(--ink) }
+.psPlanHeading { margin:2px 0 -6px; font-size:24px; line-height:1.15; letter-spacing:-.02em; font-weight:800; color:var(--ink) }
+.psHubCoachBv { display:flex; align-items:flex-start; gap:12px; padding:4px 0 }
+.psHubCoachBv .psCoachAvatar { flex:0 0 38px; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:var(--surface-2,var(--surface)); border:1px solid var(--border); color:var(--primary) }
+.psHubCoachBv p { margin:0; font-size:var(--t14); line-height:1.45; color:var(--ink) }
+.psPlanRail { position:relative; display:grid; gap:14px; padding-left:28px }
+.psPlanRail::before { content:''; position:absolute; left:11px; top:20px; bottom:24px; width:2px; background:var(--border) }
+.psRailStep { position:relative }
+.psRailDot { position:absolute; left:-28px; top:14px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:var(--bg); border:2px solid var(--primary); color:var(--primary); z-index:1 }
+.psRailDot.is-star { background:var(--primary); color:var(--bg) }
+.psAssessRow { border:1px solid var(--border); border-radius:14px; background:var(--surface); overflow:hidden }
+.psAssessRow summary { list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; font-weight:700; color:var(--ink) }
+.psAssessRow summary::-webkit-details-marker { display:none }
+.psAssessScore { font-size:var(--t14); padding:3px 10px; border-radius:99px; background:var(--bg); border:1px solid var(--border); color:var(--muted) }
+.psAssessScore.has-score { color:var(--primary); border-color:var(--primary) }
+.psAssessDetail { padding:0 16px 14px; display:grid; gap:10px; border-top:1px solid var(--border) }
+.psAssessDetail p { margin:10px 0 0; font-size:var(--t13); color:var(--muted); line-height:1.45 }
+.psBvChallenge { display:grid; gap:12px; padding:18px; border-radius:16px; border:1px solid var(--border); background:var(--surface) }
+.psBvPreviewChips { display:flex; flex-wrap:wrap; gap:6px }
+.psBvCta { width:100%; justify-content:center; margin-top:4px }
+.psBvAlts { display:grid; gap:8px }
+.psHubFoot { display:flex; justify-content:center; padding-top:4px }
+
+/* ===== Recording Listening Pill ===== */
+.psListenPill { display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0 auto; min-height:48px; padding:0 16px; border-radius:99px; background:var(--primary); color:var(--bg); font-size:var(--t14); line-height:1.2; max-width:100% }
+.psListenPill strong { font-weight:700 }
+.psListenPill small { font-size:var(--t12); opacity:.86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.psListenDot { width:8px; height:8px; border-radius:50%; background:currentColor; flex:0 0 8px }
+.psDiscardIcon { min-width:48px; min-height:48px; width:48px; height:48px; padding:0; justify-content:center; border-radius:50% }
+.psCheckingNote { text-align:center; color:var(--muted); font-size:var(--t13); margin:6px 0 }
+
+/* ===== Full-Screen BoldVoice Word Breakdown ===== */
+.sheet:has(.psBvSheet) { width:100%; max-width:560px; height:100dvh; max-height:100dvh; margin:0; border-radius:0; padding:0; display:flex; flex-direction:column; overflow:hidden }
+.sheet:has(.psBvSheet) > .sheetHead { display:none }
+.psBvSheet { display:flex; flex-direction:column; height:100%; min-height:0; background:var(--bg); color:var(--ink) }
+.psBvTop { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:12px 16px 6px; gap:8px; flex:0 0 auto }
+.psBvTopLeft { display:flex; align-items:center; gap:8px; justify-self:start }
+.psBvTopRight { display:flex; align-items:center; gap:8px; justify-self:end }
+.psBvIconBtn { min-width:48px; min-height:48px; width:48px; height:48px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--ink); display:grid; place-items:center; cursor:pointer; padding:0 }
+.psBvIconBtn.is-saved { border-color:var(--primary); color:var(--primary) }
+.psBvTopTitle { font-size:18px; font-weight:800; color:var(--ink) }
+.psBvGauge { position:relative; width:124px; height:70px; display:grid; place-items:center }
+.psBvGauge svg { width:124px; height:70px; display:block }
+.psBvGaugeTrack { stroke:var(--border) }
+.psBvGaugeArc { stroke:var(--primary) }
+.psBvGauge.band-excellent .psBvGaugeArc { stroke:#16a34a }
+.psBvGauge.band-good .psBvGaugeArc { stroke:#2f6f5e }
+.psBvGauge.band-fair .psBvGaugeArc { stroke:#d97706 }
+.psBvGauge.band-weak .psBvGaugeArc { stroke:#dc2626 }
+.psBvGauge strong { position:absolute; bottom:8px; font-size:22px; font-weight:800; letter-spacing:-.02em; color:var(--ink) }
+.psBvScroll { flex:1 1 auto; overflow-y:auto; padding:6px 18px 20px; display:grid; gap:16px; align-content:start }
+.psBvHero { display:grid; justify-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border) }
+.psBvSyllables { display:inline-flex; align-items:baseline; gap:8px; font-size:34px; font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--ink) }
+.psBvSyllables.band-excellent { color:#16a34a }
+.psBvSyllables.band-good { color:#2f6f5e }
+.psBvSyllables.band-fair { color:#d97706 }
+.psBvSyllables.band-weak { color:#dc2626 }
+:root[data-theme=dark] .psBvSyllables.band-excellent { color:#4ade80 }
+:root[data-theme=dark] .psBvSyllables.band-good { color:#5eead4 }
+:root[data-theme=dark] .psBvSyllables.band-fair { color:#fbbf24 }
+:root[data-theme=dark] .psBvSyllables.band-weak { color:#f87171 }
+.psBvSyll.is-strong { border-bottom:3px solid currentColor; padding-bottom:2px }
+.psBvSyllSep { width:1px; height:24px; background:var(--border); align-self:center }
+.psBvPhoneStrip { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:5px; font-size:var(--t13); font-weight:700; letter-spacing:.04em }
+.psBvPhoneTok.band-excellent { color:#16a34a }
+.psBvPhoneTok.band-good { color:#2f6f5e }
+.psBvPhoneTok.band-fair { color:#d97706 }
+.psBvPhoneTok.band-weak { color:#dc2626 }
+:root[data-theme=dark] .psBvPhoneTok.band-excellent { color:#4ade80 }
+:root[data-theme=dark] .psBvPhoneTok.band-good { color:#5eead4 }
+:root[data-theme=dark] .psBvPhoneTok.band-fair { color:#fbbf24 }
+:root[data-theme=dark] .psBvPhoneTok.band-weak { color:#f87171 }
+.psBvPhoneDot { color:var(--muted) }
+.psBvStressPill { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:99px; background:var(--surface); border:1px solid var(--border); font-size:var(--t13); font-weight:600; color:var(--ink); text-align:center }
+.psBvStressStar { color:var(--primary); display:inline-flex }
+.psBvPlayback { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; margin-top:4px }
+.psBvPlayPill { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 18px; border-radius:99px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font-size:var(--t14); font-weight:600; cursor:pointer }
+.psBvPlayPill.is-speed { min-width:52px; padding:0 14px }
+.psBvPlayPill:disabled { opacity:.45; cursor:default }
+.psBvSounds { display:grid; gap:16px }
+.psBvSoundRow { display:grid; gap:10px; padding-bottom:14px; border-bottom:1px solid var(--border) }
+.psBvSoundRow:last-child { border-bottom:0; padding-bottom:0 }
+.psBvSoundTop { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.psBvChipBtn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:48px; min-height:48px; padding:0 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font-size:var(--t13); font-weight:700; cursor:pointer }
+.psBvPct { display:inline-flex; align-items:center; justify-content:center; min-width:44px; padding:4px 8px; border-radius:6px; font-size:var(--t13); font-weight:800; color:#ffffff; background:var(--muted) }
+.psBvPct.band-excellent { background:#16a34a }
+.psBvPct.band-good { background:#2f6f5e }
+.psBvPct.band-fair { background:#d97706 }
+.psBvPct.band-weak { background:#dc2626 }
+.psBvStatus { font-size:var(--t14); font-weight:600; color:var(--ink) }
+.psBvStatus.is-miss { color:#dc2626 }
+:root[data-theme=dark] .psBvStatus.is-miss { color:#f87171 }
+.psBvStatus.is-ok { color:#16a34a }
+:root[data-theme=dark] .psBvStatus.is-ok { color:#4ade80 }
+.psBvDelta { margin-left:auto; font-size:var(--t12); font-weight:700 }
+.psBvCards { display:grid; gap:8px; padding-left:44px }
+.psBvActionCard { display:flex; align-items:center; gap:12px; width:100%; min-height:50px; padding:10px 14px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--ink); cursor:pointer; text-align:left }
+.psBvCardIcon { flex:0 0 32px; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:var(--bg); border:1px solid var(--border); color:var(--primary) }
+.psBvCardLabel { flex:1 1 auto; font-size:var(--t14); font-weight:700 }
+.psBvCardPlay { color:var(--muted); display:inline-flex }
+.psBvEmpty { text-align:center; color:var(--muted); margin:12px 0 }
+.psBvFootNote { display:block; text-align:center; color:var(--muted); font-size:var(--t12); margin-top:4px }
+.psBvFoot { flex:0 0 auto; padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--border); background:var(--bg) }
+.psBvCloseBtn { width:100%; min-height:48px; border-radius:99px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font-size:var(--t15,15px); font-weight:700; cursor:pointer }
+
+/* ===== Tapered Scoring Scale ===== */
+.psScaleTaper { display:grid; gap:12px }
+.psScaleLead { margin:0; font-size:var(--t14); color:var(--muted) }
+.psTaperList { display:grid; gap:10px }
+.psTaperItem { display:grid; gap:4px }
+.psTaperBar { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-radius:10px; color:#ffffff; font-size:var(--t14); font-weight:700 }
+.psTaperItem.band-excellent .psTaperBar { width:100%; background:#16a34a }
+.psTaperItem.band-good .psTaperBar { width:88%; background:#2f6f5e }
+.psTaperItem.band-fair .psTaperBar { width:76%; background:#d97706 }
+.psTaperItem.band-weak .psTaperBar { width:64%; background:#dc2626 }
+.psTaperItem small { font-size:var(--t12); color:var(--muted) }
+.psScaleNote { font-size:var(--t12); color:var(--muted); line-height:1.4 }
+
+/* ===== Quiet Detected Sounds Pill, Syllable Review Chips & Word Stress Sheet ===== */
+.psHeardIpa { text-align:center; font-size:var(--t13); color:var(--muted); letter-spacing:.02em; padding:2px 8px }
+.psSyllStrip21 { display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; margin-top:4px }
+.psSyllChip { display:inline-flex; align-items:center; padding:4px 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font-size:var(--t14); font-weight:700 }
+.psSyllChip.is-strong { border-bottom:3px solid currentColor }
+.psSyllChip.band-excellent { color:#16a34a; border-color:#16a34a }
+.psSyllChip.band-good { color:#2f6f5e; border-color:#2f6f5e }
+.psSyllChip.band-fair { color:#d97706; border-color:#d97706 }
+.psSyllChip.band-weak { color:#dc2626; border-color:#dc2626 }
+:root[data-theme=dark] .psSyllChip.band-excellent { color:#4ade80; border-color:#4ade80 }
+:root[data-theme=dark] .psSyllChip.band-good { color:#5eead4; border-color:#5eead4 }
+:root[data-theme=dark] .psSyllChip.band-fair { color:#fbbf24; border-color:#fbbf24 }
+:root[data-theme=dark] .psSyllChip.band-weak { color:#f87171; border-color:#f87171 }
+.psSyllBar { width:1px; height:16px; background:var(--border) }
+.psStressSheet { display:grid; gap:14px; text-align:center; padding-top:4px }
+.psStressHead { display:inline-flex; align-items:center; justify-content:center; gap:6px; color:#10b981; font-size:var(--t15,15px) }
+.psStressTitle { margin:0; font-size:20px; font-weight:700; color:var(--ink); line-height:1.3 }
+.psStressCompare { border:1px solid var(--border); border-radius:16px; background:var(--surface); overflow:hidden; text-align:left }
+.psStressRow { display:flex; align-items:center; gap:12px; padding:14px 16px }
+.psStressRow + .psStressRow { border-top:1px solid var(--border) }
+.psStressMark { flex:0 0 24px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; color:#ffffff }
+.psStressMark.is-bad { background:#ef4444 }
+.psStressMark.is-good { background:#16a34a }
+.psStressText { flex:1 1 auto; display:grid; gap:2px }
+.psStressText small { font-size:var(--t12); color:var(--muted) }
+.psStressWord { font-size:22px; color:var(--ink); letter-spacing:-.01em }
+.psStressWord span { font-weight:400; opacity:.75 }
+.psStressWord strong { font-weight:800 }
+.psStressDot { margin:0 2px; opacity:.5 }
+.psStressPlay { flex:0 0 48px; width:48px; height:48px; border-radius:50%; border:1px solid var(--border); background:var(--bg); color:var(--ink); display:grid; place-items:center; cursor:pointer }
+.psStressPlay:disabled { opacity:.45; cursor:default }
