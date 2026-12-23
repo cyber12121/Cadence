@@ -1249,7 +1249,7 @@
 
 .pronSession .psExampleTag {
   align-self: flex-start;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1949,7 +1949,7 @@ main.full.pronHost {
 .gs fieldset{min-width:0;padding:0;border:0;margin:0}
 .gs legend,.gs p{color:var(--gray);font-size:.9rem;line-height:1.5}
 .gsRow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.gsRow button{flex:1 0 auto;min-height:46px;padding:6px 10px;background:var(--surface);color:var(--ink);border:1px solid transparent;border-radius:14px;font-size:.91rem;font-weight:600}
+.gsRow button{flex:1 0 auto;min-height:48px;padding:6px 10px;background:var(--surface);color:var(--ink);border:1px solid transparent;border-radius:14px;font-size:.91rem;font-weight:600}
 .gsRow button[aria-pressed=true]{background:var(--pale);border-color:var(--primary);color:var(--primary)}
 .gsCapture{display:grid;gap:12px;margin-top:24px;text-align:center;border-top:1px solid var(--border);padding-top:18px}
 .gsCapture p{margin:0}
@@ -2014,7 +2014,7 @@ main.full.pronHost {
 .sheet .grHistory{padding-bottom:0}
 
 .gsAnalysis { display:grid; gap:10px; margin:16px 0; overflow-wrap:anywhere }
-.gsAnalysis .pronWord21, .gsAnalysis summary { min-height:44px }
+.gsAnalysis .pronWord21, .gsAnalysis summary { min-height:48px }
 .gsAnalysis .pronWord21.practice { text-decoration:underline dotted; text-underline-offset:4px }
 .gsAnalysis .pronWord21.uncertain { text-decoration:underline dashed; text-underline-offset:4px }
 .pronHost :is(#listenOptions39,#takeOptions39,#soundDetails21) { padding:0 12px; border-radius:12px; box-shadow:none }
@@ -2072,7 +2072,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   display: grid;
   place-items: center;
   min-width: 0;
-  min-height: 42px;
+  min-height: 48px;
   padding: 0;
   font-size: 12px;
   line-height: 1;

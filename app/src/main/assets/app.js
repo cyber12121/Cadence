@@ -1606,7 +1606,7 @@ function piperCard(){
 }
 function settings(){
  const adv=!!state.prefs.advanced;
- const ver='<p class="center version">Cadence Live · Android · 30.32</p>';
+ const ver='<p class="center version">Cadence Live · Android · 30.33</p>';
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={

@@ -14,8 +14,8 @@ android {
         applicationId 'app.cadence.coach.live'
         minSdk 26
         targetSdk 36
-        versionCode 69
-        versionName '30.32'
+        versionCode 70
+        versionName '30.33'
     }
     buildTypes {
         release {

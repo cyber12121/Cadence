@@ -13,7 +13,8 @@ os.chdir(root)
 jdk=Path(os.environ['JAVA_HOME'])/'bin'
 sdk=Path(os.environ.get('ANDROID_HOME') or os.environ['ANDROID_SDK_ROOT'])
 tools=sdk/'build-tools'/os.environ.get('BUILD_TOOLS','35.0.0')
-android=sdk/'platforms'/'android-36'/'android.jar'
+_plat=sdk/'platforms'/'android-36'/'android.jar'
+android=_plat if _plat.exists() else sorted((sdk/'platforms').glob('android-*/android.jar'))[-1]
 exe='.exe' if os.name=='nt' else ''
 java=jdk/('java'+exe)
 def run(*cmd):

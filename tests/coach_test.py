@@ -167,7 +167,7 @@ public class Probe {
   assert c.review(job).getString("drill").equals("Say more");
   assert sent.getJSONArray("messages").length()==2;
   assert sent.getJSONArray("messages").getJSONObject(0).getString("content").equals(Coach.PLAIN_REVIEW_INSTRUCTION);
-  assert Coach.REVIEW_INSTRUCTION.contains("up to 3 distinct genuine errors")&&Coach.REVIEW_INSTRUCTION.contains("Recommend 3 useful words");
+  assert Coach.REVIEW_INSTRUCTION.contains("at most 3 distinct genuine errors")&&Coach.REVIEW_INSTRUCTION.contains("Recommend 3 useful words");
   assert Coach.REVIEW_INSTRUCTION.contains("cleanly at the practice level")&&Coach.REVIEW_INSTRUCTION.contains("one level above")&&Coach.REVIEW_INSTRUCTION.contains("Never infer pronunciation");
   assert Coach.REVIEW_INSTRUCTION.contains("English Grammar in Use (Murphy)")&&Coach.REVIEW_INSTRUCTION.contains("Do not guess chapter numbers");
   assert Coach.AUDIO_REVIEW_INSTRUCTION.contains("English Grammar in Use (Murphy)")&&Coach.AUDIO_REVIEW_INSTRUCTION.contains("not half or one sentence");

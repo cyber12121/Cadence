@@ -1,8 +1,9 @@
 :root{
  color-scheme:light;
  --font:Roboto,"Noto Sans","Segoe UI",system-ui,sans-serif;
- --t12:.75rem;--t14:.875rem;--t16:1rem;--t20:1.25rem;--t24:1.5rem;--t32:2rem;
- --w400:400;--w500:500;--w700:700;
+ --t12:.75rem;--t13:.875rem;--t14:.875rem;--t15:.9375rem;--t16:1rem;--t20:1.25rem;--t24:1.5rem;--t32:2rem;
+ --w400:400;--w500:500;--w600:600;--w700:700;
+ --bg:var(--paper);
  --s4:4px;--s8:8px;--s12:12px;--s16:16px;--s24:24px;--s32:32px;
  --control-radius:14px;--hero-radius:20px;--pill-radius:9999px;
  --press:120ms ease-out;--enter:240ms cubic-bezier(.2,0,0,1);
@@ -134,7 +135,7 @@ main>h1:first-child{margin:var(--s8) 0 var(--s16)}
 .note .link{margin-bottom:-8px}
 #nav[hidden]{display:none}
 #nav{position:fixed;left:0;bottom:0;right:0;max-width:610px;margin:auto;background:var(--white);display:flex;z-index:2;border-top:1px solid var(--border);padding:var(--s8) calc(var(--s4) + env(safe-area-inset-right)) calc(var(--s12) + env(safe-area-inset-bottom)) calc(var(--s4) + env(safe-area-inset-left))}
-:root[data-theme=dark] #nav{background:#0a0f0c}
+:root[data-theme=dark] #nav{background:var(--white)}
 .navbtn{flex:1;gap:var(--s4);flex-direction:column;font-size:var(--t12);color:var(--gray);font-weight:var(--w500);min-height:52px}
 .navbtn.active{color:var(--teal);font-weight:var(--w700)}
 .navbtn svg{width:64px;height:32px;padding:var(--s4) 0;border-radius:var(--pill-radius);transition:background-color var(--enter)}

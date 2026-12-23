@@ -1,6 +1,6 @@
 .dayCard {
  border: 1px solid var(--border);
- border-radius: 8px;
+ border-radius: var(--radius);
  background: var(--white);
 }
 
@@ -10,14 +10,14 @@
  align-items: center;
  justify-content: space-between;
  gap: 12px;
- padding: 12px 16px;
+ padding: 16px 16px 14px;
 }
 
 .dayHeader > div { min-width: 0; flex: 1 1 auto; }
 
 .dayHeader h1 {
  margin: 0;
- font-size: 1.375rem;
+ font-size: 1.5rem;
  line-height: 1.25;
  text-wrap: balance;
 }
@@ -25,13 +25,14 @@
 .dayHeader p,
 .dayActivity p,
 .dayDetails p { margin: 4px 0 0; }
-.dayHeader p { color: var(--gray); font-size: var(--t12); }
+.dayHeader p { color: var(--gray); font-size: var(--t14); line-height: 1.45; }
 
 .dayTheme {
  margin: 0;
- padding: 0 16px 12px;
+ padding: 0 16px 16px;
  color: var(--gray);
  font-size: var(--t14);
+ line-height: 1.5;
 }
 
 .dayTheme b,
@@ -40,23 +41,24 @@
 .dayTimeButton, .dayTextButton { min-height: 48px; min-width: 48px; }
 .dayTimeButton {
  flex: none;
- padding: 0 12px;
+ padding: 0 14px;
  border: 1px solid var(--border);
- border-radius: 6px;
+ border-radius: var(--control-radius);
  background: var(--paper);
  color: var(--ink);
- font-size: var(--t12);
+ font-size: var(--t14);
+ font-weight: var(--w600);
  font-variant-numeric: tabular-nums;
 }
 
 .dayActivity {
  display: grid;
- gap: 10px;
- padding: 16px;
+ gap: 14px;
+ padding: 18px 16px;
  border-top: 1px solid var(--border);
 }
 .dayActivity h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
-.dayActivity p { margin: 0; color: var(--gray); font-size: var(--t14); line-height: 1.5; }
+.dayActivity p { margin: 0; color: var(--gray); font-size: var(--t15); line-height: 1.55; }
 
 .dayStepTime {
  display: flex;
@@ -141,7 +143,7 @@
 }
 
 .dayLanguageList li {
- padding: 10px 0;
+ padding: 14px 0;
  overflow-wrap: anywhere;
 }
 
@@ -176,9 +178,9 @@
 
 .dayResults {
  display: grid;
- gap: 8px;
- margin-top: 8px;
- padding: 0 16px 16px;
+ gap: 12px;
+ margin-top: 12px;
+ padding: 16px;
  overflow-wrap: anywhere;
 }
 
@@ -224,7 +226,7 @@
 
 .dayPreviewToggle .link {
  width: auto;
- min-height: 44px;
+ min-height: 48px;
  padding-inline: 4px;
 }
 
