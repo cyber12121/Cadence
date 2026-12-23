@@ -60,6 +60,8 @@ def version(phone):
 
 def foreground(phone):
     info = phone("shell", "dumpsys", "window", "windows")
+    if "mCurrentFocus=" not in info:
+        info = phone("shell", "dumpsys", "window")
     if not re.search(r"mCurrentFocus=.*?" + re.escape(PACKAGE) + r"/", info):
         raise RuntimeError("Cadence is not in focus. Unlock the phone or review the system prompt.")
 

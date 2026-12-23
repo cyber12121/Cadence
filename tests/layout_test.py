@@ -75,8 +75,7 @@ try{
   check(lesson.phone21===0&&page==='setup','sound pair selection');
  }
  if(fixture==='video21'){
-  find('[data-a=pickVideo21]').click();
-  check(calls.at(-1)[0]==='video21','native picker');
+  check(!find('[data-a=pickVideo21]'),'retired video picker visible');
  }
  if(fixture==='journal20'){
   const first=find('[data-select20]');
@@ -112,7 +111,7 @@ try{
   check(document.querySelectorAll('.catCard').length===4,'four categories');
   check(!find('[data-a=openCat][data-v=exams]')&&find('[data-a=coach21]'),'pronunciation shortcut and four skill categories');
   find('[data-a=openCat][data-v=speak]').click();
-  check(find('[data-a=mode][data-v=debate]')&&find('[data-a=roleLab][data-v=interview]'),'valuable speaking items visible');
+  check(find('[data-a=mode][data-v=debate]')&&find('[data-a=liveRoles24]'),'valuable speaking items visible');
   check(!find('[data-a=path40]')&&!$('lifeLab')&&!$('soloDrills24'),'redundant speaking items removed');
   checkSize();go('practice');
   find('[data-a=openCat][data-v=grammar]').click();
@@ -121,13 +120,14 @@ try{
   check(find('[data-a=bank22]')&&!find('[data-a=transfer40]'),'vocab simplified');
   go('practice');find('[data-a=openCat][data-v=grammar]').click();
   find('[data-a=practiceHome]').click();
-  find('[data-a=openCat][data-v=pron]').click();check(find('[data-a=coach21]')&&find('[data-a=twisterHub21]')&&!find('[data-a=exams]'),'pronunciation filter');
-  window.scrollTo(0,120);
-  const y=scrollY;
+  find('[data-a=openCat][data-v=pron]').click();
+  check(page==='coach21' && find('.pronSession') && !find('[data-a=exams]'),'pronunciation hub');
+  act('back');
+  go('practice');
+  find('[data-a=openCat][data-v=grammar]').click();
   find('#nav [data-v=settings]').click();
   find('#nav [data-v=practice]').click();
-  check($('sounds7').open&&practiceCat==='listen'&&scrollY===y&&y>0,'tab state');
-  find('[data-a=practiceHome]').click();
+  check(practiceCat==='grammar','practice tab state');
  }
  if(fixture==='levels'){
   check(document.activeElement===find('.sheet')&&$('app').inert&&$('nav').inert,'dialog focus');
@@ -171,7 +171,7 @@ try{
  }
  if(fixture==='geminiReport'){
   const click=p=>find('[data-a=reportProvider][data-v='+p+']').click();
-  click('nvidia');check(find('[data-a=reviewWith]').dataset.v==='nvidia','NVIDIA choice');
+  click('opencode');check(find('[data-a=reviewWith]').dataset.v==='opencode','OpenCode choice');
   click('google');check(find('[data-a=reviewWith]').dataset.v==='google','Gemini choice');
   find('[data-a=reviewWith]').click();
   check(find('[data-a=confirmReview]').dataset.v==='google','wrong destination');
@@ -186,7 +186,8 @@ try{
   check(item.mode==='geminiChat'&&item.ai.focus==='Past simple','saving feedback');
  }
  if(fixture==='live'){
-  check(!find('#liveMoreOptions').open,'call options collapsed');
+  find('[data-a=liveGear]').click();
+  check(!!find('.sheet'),'call options open');
   const choice=find('#liveStyle');
   choice.value='friend';choice.dispatchEvent(new Event('change',{bubbles:true}));
   check(state.prefs.style==='friend'&&find('#liveStyle').value==='friend','partner selection');
@@ -231,6 +232,7 @@ try{
   check(document.querySelectorAll('#unitList [data-a=unit]').length===145,'cannot show all units');
  }
  if(fixture==='deepGrammar'){
+  find('[data-a=speakGear]').click();
   find('[data-a=unitExercises]').click();check(!!reading,'reader did not open');act('bookClose');
   check(!reading&&page==='setup'&&lesson.unit,'lost speaking setup');
  }

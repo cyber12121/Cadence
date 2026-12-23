@@ -117,13 +117,10 @@ run(`
  ];
 `);
 const badDurations=run('allProgress()');
-const minutes=[...badDurations.matchAll(/Practice minutes<\/th><td>([^<]*)<\/td>/g)].map(m=>m[1]);
-assert.equal(minutes.length,2);
-for(const value of minutes){
- const n=Number(value);
- assert.ok(Number.isFinite(n)&&n>=0&&Number.isInteger(n));
- assert.equal(value,'5');
+function durationRows(html){
+ return [...html.matchAll(/(?:Live call minutes|Estimated recorded speech \(min\))<\/th><td>([^<]*)<\/td>/g)].map(m=>m[1]);
 }
+assert.deepEqual(durationRows(badDurations),['3','2','3','2']);
 assert.match(badDurations,/Longest recorded speech<\/span><b>02:00<\/b>/);
 assert.match(badDurations,/Longest Live call<\/span><b>03:00<\/b>/);
 run(`state.log=[
@@ -137,7 +134,7 @@ run(`state.log=[
  progressRow(324,1,{mode:'topic',voice:'bad'})
 ]`);
 const onlyBad=run('allProgress()');
-for(const value of [...onlyBad.matchAll(/Practice minutes<\/th><td>([^<]*)<\/td>/g)].map(m=>m[1]))assert.equal(value,'0');
+assert.deepEqual(durationRows(onlyBad),['0','0','0','0']);
 assert.match(onlyBad,/Longest recorded speech<\/span><b>—<\/b>/);
 assert.match(onlyBad,/Longest Live call<\/span><b>—<\/b>/);
 

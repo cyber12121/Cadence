@@ -9,7 +9,7 @@ const send=(a,x={})=>{
  }
  if(a==='speak')x={reader:state.prefs.reader,rate:state.prefs.rate,...x};
  if(a==='analyse')trackUse('google');
- if(!x.catalog&&['testNvidia','googleModels'].includes(a))trackUse('probe');
+ if(!x.catalog&&['testNvidia','testOpencode','googleModels'].includes(a))trackUse('probe');
  D.command(a,JSON.stringify(x));
 };
 const defaults=()=>({version:1,studio:studio10(),papers:[],prefs:preferences(),grammar:bookState(),journal:journal(),sharing:defaultSharing(),level:'B1',goal:'Everyday',liveModel:LIVE_MODEL,captionModel:LIVE_MODEL,transcriptionModel:'',nvidiaModel:NV_MODEL,opencodeModel:OC_MODEL,googleText:'',reportProvider:'google',reportFallbacks:[],coaching:'natural',saveAudio:false,setup:false,myVocab:[],log:[]});
@@ -565,10 +565,10 @@ function liveScreen(){
  const stageTitle=liveTask.role==='mistake'?(liveTask.mistake28?.tag||'Mistake coach'):liveTask.role==='sound'?'Pronunciation coach':(own?.title||esl?.title||C.scenes[state.goal][liveScene]||'Live speaking');
  if(call){
   if(!call.active){
-   const opening=esl?.questions?.[esl.startQ||0]||own?.title||C.scenes[state.goal][liveScene]||'Connecting to Gemini…';
+   const opening=esl?.questions?.[0]||own?.title||C.scenes[state.goal][liveScene]||'Connecting to Gemini…';
    return '<div class="speakStage"><div class="speakTop">'+circle('hangup','Cancel','close')+
     '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(stageTitle)+'</span></div>'+
-    circle('liveGear','Speaking options','settings')+'</div>'+
+    '<span aria-hidden="true"></span>'+'</div>'+
     '<div class="speakCanvas"><div class="speakBubble is-coach"><p class="speakBubbleText">'+esc(opening)+'</p>'+
     '<p class="speakBubbleSub">Connecting to Gemini… Allow microphone access if prompted.</p></div>'+
     '<div class="speakBubble is-user"><span class="speakDots" aria-hidden="true"><i></i><i></i><i></i></span></div></div>'+
@@ -579,10 +579,10 @@ function liveScreen(){
   return '<div class="speakStage"><div class="speakTop">'+circle('hangup','End call now','close')+
    '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(stageTitle)+'</span></div>'+
    (call.lesson?.eslTopic&&!closing?'<span class="pill" id="eslCountPill">0/'+call.lesson.eslTopic.questions.length+'</span>':'')+
-   '<span class="pill" id="callTime">00:00</span>'+circle('liveGear','Speaking options','settings')+'</div>'+
+   '<span class="pill" id="callTime">00:00</span>'+'<span aria-hidden="true"></span>'+'</div>'+
    '<div class="speakStatusRow"><small id="callState" role="status"></small><small id="micState"></small></div>'+
    '<small id="paceHint" hidden></small><span id="liveIcon" hidden></span>'+
-   (closing?'':'<div id="liveMeter" hidden></div>')+
+   (closing?'':'<div id="liveMeter" aria-hidden="true">'+'<i></i>'.repeat(18)+'</div>')+
    (liveTask.mock&&!closing?mockCard():'')+
    (!liveTask.mock&&!closing&&liveTask.seconds?'<small id="liveAim" class="liveAim"></small>':'')+
    '<div class="speakCanvas" id="liveChatCanvas" aria-label="Live captions">'+
@@ -597,7 +597,7 @@ function liveScreen(){
  if(liveTask.dayStep)return DayFlow.preview(liveTask);
  if(liveTask.role==='mistake')return mistakeSetup28();
  if(liveTask.role==='sound')return voiceSetup28();
- const openingPrompt=esl?.questions?.[esl.startQ||0]||own?.text||C.scenes[state.goal][liveScene];
+ const openingPrompt=esl?.questions?.[0]||own?.text||C.scenes[state.goal][liveScene];
  return '<div class="speakStage"><div class="speakTop">'+circle('back','Back','close')+
   '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(stageTitle)+'</span></div>'+
   circle('liveGear','Speaking options','settings')+'</div>'+
@@ -753,7 +753,7 @@ function startLive(test,model=state.liveModel,prompt='',sample=''){
     let captured=closeConversation(session);
     if(!captured)captured=recoverTape20(session);
     if(captured&&!message&&session.active&&page==='report'&&!item?.ai&&!item?.flagged&&!item?.check&&!item?.mock&&
-       transcriptReady20(item)&&hasKey(state.reportProvider)&&selectedModel(state.reportProvider)&&allowance8(false).left>0){
+       transcriptReady20(item)&&state.reportProvider!=='nvidia'&&hasKey(state.reportProvider)&&selectedModel(state.reportProvider)&&allowance8(false).left>0){
      render();
      reviewConsent(state.reportProvider);
      return;
@@ -1999,7 +1999,7 @@ function validateBackup(raw){
  if(s.version!==1||!C.levels.includes(s.level)||!Array.isArray(s.log)||s.log.length>50000||!Object.keys(C.scenes).includes(s.goal))throw Error();
  let seen=new Set();
  const log=s.log.map(r=>{
-   if(typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||(r.parent!==undefined&&r.parent!==''&&(typeof r.parent!=='string'||!/^[a-f0-9]{32}$/.test(r.parent)))||seen.has(r.id)||!storedMode(r.mode)||!C.levels.includes(r.level)||typeof r.prompt!=='string'||!Number.isFinite(r.time)||r.time<=0||r.time>Date.now()+86400000||!Number.isFinite(r.voice)||!Number.isFinite(r.seconds)||r.seconds<(isFeedback(r)||typed28(r)||r.mode==='live'&&r.voiceModel==='device-esl31'&&r.esl23?.id?0:1)||r.seconds>(r.mode==='live'?86400:1800)||r.voice<0||r.voice>r.seconds||!Number.isInteger(r.pauses)||r.pauses<0)throw Error();
+   if(typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||(r.parent!==undefined&&r.parent!==''&&(typeof r.parent!=='string'||!/^[a-f0-9]{32}$/.test(r.parent)))||seen.has(r.id)||!storedMode(r.mode)||!C.levels.includes(r.level)||typeof r.prompt!=='string'||!Number.isFinite(r.time)||r.time<=0||r.time>Date.now()+86400000||!Number.isFinite(r.voice)||!Number.isFinite(r.seconds)||(r.mode==='shadow'?r.seconds<=0:r.seconds<(isFeedback(r)||typed28(r)||r.mode==='live'&&r.voiceModel==='device-esl31'&&r.esl23?.id?0:1))||r.seconds>(r.mode==='live'?86400:1800)||r.voice<0||r.voice>r.seconds||!Number.isInteger(r.pauses)||r.pauses<0)throw Error();
    seen.add(r.id);
    if(isFeedback(r))return restoreReviewMeta(restoreFeedback(r),r);
    let x={id:r.id,time:r.time,mode:r.mode,level:r.level,prompt:r.prompt.slice(0,1500),planned:Number.isInteger(r.planned)&&r.planned>0&&r.planned<=1800?r.planned:C.modes[r.mode][3],seconds:r.seconds,voice:r.voice,pauses:r.pauses,audio:false,keep:false,usedHint:!!r.usedHint,responded:!!r.responded,responseAt:Number.isFinite(r.responseAt)?r.responseAt:0,turn:Number.isInteger(r.turn)?Math.min(99,Math.max(0,r.turn)):0,slot:Number.isInteger(r.slot)?r.slot:-1,ai:r.ai?C.normalise(r.ai):null};

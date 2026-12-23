@@ -136,12 +136,19 @@ def package_apk(d):
             info.internal_attr=entry.internal_attr
             info.create_system=entry.create_system
             a.writestr(info,linked.read(entry),compress_type=entry.compress_type)
+        # Duplicate native runtimes must satisfy both ZIPA/VAD and Sherpa JNI.
+        ort_versions={}
         seen_so=set()
         for aar in aars:
             with zipfile.ZipFile(aar) as runtime:
                 for name in runtime.namelist():
                     if name.startswith('jni/') and name.endswith('.so'):
                         dest_so='lib/'+name[4:]
+                        if name.endswith(('/libonnxruntime.so','/libonnxruntime4j_jni.so','/libsherpa-onnx-jni.so','/libsherpa-onnx-c-api.so')):
+                            abi=name.split('/')[1]
+                            version=re.search(rb'VERS_\d+\.\d+\.\d+\x00',runtime.read(name))
+                            if version and ort_versions.setdefault(abi,version[0])!=version[0]:
+                                raise ValueError(f'Incompatible ONNX Runtime libraries for {abi}: {aar.name} {name}')
                         if dest_so in seen_so:
                             print(f'Skipping duplicate {dest_so} from {aar.name} (ensure sherpa-onnx and onnxruntime-android versions match)',flush=True)
                             continue

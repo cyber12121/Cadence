@@ -69,7 +69,7 @@ function eslProgress31(topic,turns){
    if(current>=0)asked.add(current);
   }else if(t.who==='input'&&t.text.trim()){
    const reply=norm(t.text).trim();
-   if(!reply||/^(?:um+|uh+|hmm+|sorry|pardon|please repeat|say that again|what are you asking|what did you ask|what do you mean|i (?:dont|didnt) understand(?: the question)?|(?:can|could|would) you (?:please )?(?:repeat|rephrase|explain|clarify|say that again)(?: (?:that|it|the question))?)(?: please)?$/.test(reply)){
+   if(!reply||/^(?:um+|uh+|hmm+|sorry|pardon|please repeat|say that again|what are you asking|what does (?:that|this|it) mean|could you say that again|what did you ask|what do you mean|i (?:dont|didnt) understand(?: the question)?|(?:can|could|would) you (?:please )?(?:repeat|rephrase|explain|clarify|say that again)(?: (?:that|it|the question|what (?:that|this|it) means|what you mean|the last question))?)(?: please)?$/.test(reply)){
     clarifying=current>=0;
     continue;
    }
@@ -95,7 +95,7 @@ function liveInstructions(l,withData=true){
   const rules=
    'Run strictly scripted ESL '+(grammar?'grammar ':'')+'Q&A at the supplied level and topic. Ask questions verbatim in array order from the first, ONE AT A TIME. '+
    'Wait for each full answer. Cadence text selections override order by 1-based array index. Continue from that question. '+
-   'If I ask what you mean, explain briefly in simple English, repeat the same question verbatim and wait. Do not count clarification as an answer. Otherwise do NOT invent or paraphrase questions. Do NOT adapt, advise, correct or add acknowledgements. '+
+   'If I ask what you mean, explain briefly in simple English, repeat the same question verbatim and wait. Do not count clarification as an answer. Otherwise follow the script. Do NOT invent or paraphrase questions. Do NOT adapt, advise, correct or add acknowledgements. '+
    (grammar?'Defer grammar feedback to the report. ':'')+
    'After all answers say "Topic complete. Tap Finish and review when ready." ';
   return rules+(withData?untrustedTag+JSON.stringify(eslData(t,l.level))+' ':'');

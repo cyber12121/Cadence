@@ -20,7 +20,7 @@ final class ZipaFeatures {
     }
     static float[][] extract(byte[] pcm,int start,int end){
         int n=end-start;
-        if(start<0||end>pcm.length/2||n<400||n>16000*16)throw new IllegalArgumentException();
+        if(start<0||end>pcm.length/2||n<400||n>16000*30)throw new IllegalArgumentException();
         float[][] frames=new float[(n+80)/160][80];
         double[] x=new double[512],y=new double[512];
         for(int f=0;f<frames.length;f++){

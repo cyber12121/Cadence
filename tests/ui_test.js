@@ -54,7 +54,7 @@ for(const [name,expected] of Object.entries(cases)){
   const version=fs.readFileSync(path.join(__dirname,'../app/build.gradle'),'utf8').match(/versionName\s+['"]([^'"]+)/)[1];
   assert.ok(elements.app.innerHTML.includes('Cadence Live \u00b7 Android \u00b7 '+version));
  }
- const output=elements.app.innerHTML+(elements.layer?.innerHTML||'')+(elements.reader?.innerHTML||'');
+ const output=elements.app.innerHTML+(elements.liveChatLog?.innerHTML||'')+(elements.layer?.innerHTML||'')+(elements.reader?.innerHTML||'');
  assert.ok(output.includes(expected),name+' missing '+expected);
  assert.doesNotMatch(output,/undefined|NaN|<script|auth_tokens\/|nvapi-|sk-or-/);
  const ids=[...output.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);

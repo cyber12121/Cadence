@@ -119,7 +119,7 @@ function snap(){
   const r={id:'6'.repeat(32),time:Date.now()-5000,mode:'live',level:'B2',goal:'Work',prompt:'A project update',turns:[{who:'input',text:'Can we reschedule?'},{who:'output',text:'Would Thursday work for you?'}],ai:demoResult,voice:0,seconds:120,slot:-1,coaching:'natural'};
   state.log=[r];go('practice');
   if(view==='hour7'||view==='plan7'){act('minutes',view==='hour7'?60:45);go('home');if($('moreSteps'))$('moreSteps').open=true}
-  if(view==='studio7'){act('openCat','listen');$('sounds7').open=true}
+  if(view==='studio7'){act('openCat','pron')}
   if(view==='advanced7'){act('live');act('liveRoles24')}
   if(view==='drill7')act('soundLesson7',3);
   if(view==='month7'||view==='setC7'){act('exams');act('paperForm','2');$('monthPapers').open=true;if(view==='setC7')act('mockListen')}
@@ -233,7 +233,7 @@ function snap(){
  }
  if(['draft','finished','consent','recap','geminiReport','geminiConsent'].includes(view)){
    if(view.startsWith('gemini'))state.googleText='gemini-example';
-   googleReady=nvidiaReady=true;
+   googleReady=nvidiaReady=opencodeReady=true;
    act('live');liveScene=0;act('startLive');
    call.configured=true;call.send=()=>{};
    call.native({id:call.id,type:'ready'});
@@ -294,7 +294,7 @@ function snap(){
    saveLevel('B1');begin('conversation');act('solo');recordFixture();
  }
  if(view==='providers'||view==='voiceTest'||view==='catalog'){
-   googleReady=nvidiaReady=true;go('settings');act('settingsCat','connections');
+   googleReady=nvidiaReady=opencodeReady=true;go('settings');act('settingsCat','connections');
    if(view==='voiceTest')act('testModel','live');
    if(view==='catalog'){
      catalog.nvidia=[{id:'vendor/'+('longname'.repeat(18)),name:'Test provider'},{id:NV_MODEL,name:'Nemotron'}];
@@ -338,7 +338,7 @@ function snap(){
  if(['caption20','journal20','daily20','consent20','take20'].includes(view)){
    D.offlineEnglish=()=>true;saveLevel('B1');begin('topic');lesson.prep=0;
    lesson.prompt='Which small habit has made your life easier?';
-   state.saveAudio=true;state.reportProvider='nvidia';nvidiaReady=true;
+   state.saveAudio=true;state.reportProvider='opencode';opencodeReady=true;
    act('start','');nativeEvent('started',{id:'a'.repeat(32),seconds:0});clearInterval(timer);
    const caption='I started walking to work last spring. At first I was tired, but now I feel much more awake.';
    if(view==='caption20'){caption20=caption;render(false)}

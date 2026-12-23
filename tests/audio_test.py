@@ -18,7 +18,8 @@ spec={
 'android/media/AudioRecord.java':'''
 package android.media;
 public class AudioRecord {
-  public static final int RECORDSTATE_RECORDING=3,READ_BLOCKING=0;
+  public static final int STATE_INITIALIZED=1; public int getState(){return STATE_INITIALIZED;}
+  public static final int RECORDSTATE_RECORDING=3,READ_BLOCKING=0,READ_NON_BLOCKING=1;
   public static int frames;
   public AudioRecord(int... args){}
   public static int getMinBufferSize(int a,int b,int c){return 1600;}
@@ -31,9 +32,9 @@ public class AudioRecord {
     return len;
   }
 }''',
-'android/media/MediaRecorder.java':'package android.media; public class MediaRecorder {public static class AudioSource{public static int VOICE_RECOGNITION=6;}}',
+'android/media/MediaRecorder.java':'package android.media; public class MediaRecorder {public static class AudioSource{public static int VOICE_RECOGNITION=6,MIC=1;}}',
 'android/media/AudioFormat.java':'package android.media; public class AudioFormat{public static int CHANNEL_IN_MONO=16, ENCODING_PCM_16BIT=2;}',
-'android/os/SystemClock.java':'package android.os; public class SystemClock{public static void sleep(long ms){}}',
+'android/os/SystemClock.java':'package android.os; public class SystemClock{public static long elapsedRealtime(){return System.nanoTime()/1000000;}public static void sleep(long ms){}}',
 'android/content/res/AssetManager.java':'package android.content.res; public class AssetManager {}',
 'ai/onnxruntime/OrtException.java':'package ai.onnxruntime; public class OrtException extends Exception {}',
 'SileroVad.java':'''

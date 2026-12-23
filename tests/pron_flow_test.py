@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const stops=()=>calls.filter(([method])=>method==='stop').length;
   const beforeStop=stops();
   tapStop();
-  check(stops()===beforeStop,'single tap keeps recording');
+  check(stops()===beforeStop+1,'single tap stops recording');
   tapStop();
   check(stops()===beforeStop+1,'double tap stops once');
   nativeEvent('stopped', {id, seconds: 3, voice: 2, pauses: 0});
@@ -292,6 +292,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   googleReady=true;
   action('dayWordLive36');
   check(liveTask.mistake28.better==='on time' && liveTask.noHistory,'selected phrase preview');
+  action('liveGear');
   click('[data-a="mistakeTime28"][data-v="600"]');
   check(liveTask.seconds===600 && !calls.slice(callMark).some(([method])=>method==='liveStart'),'time goal without starting');
   layout('adaptive Live preview');
@@ -301,7 +302,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   check(liveTask.saveOutcome28 && liveTask.manualTurn28,'opt-in outcomes and manual turn mode');
   call=new GeminiLive({lesson:{...liveTask,level:'B1',mode:'instant'},command(){},update(){}});
   call.active=true;call.since=Date.now();updateCall(true);
-  check(find('.liveControls #liveTurn28') && !find('#mute'),'persistent manual turn button');
+  check(find('.speakDock #liveTurn28') && !find('#mute'),'persistent manual turn button');
   layout('manual speaking');
   call=null;liveTask={};
 

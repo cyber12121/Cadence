@@ -64,6 +64,7 @@ public class JSONObject {
  public String optString(String k){return optString(k,"");}
  public String optString(String k,String d){return o.has(k)&&!o.get(k).isJsonNull()?getString(k):d;}
  public boolean optBoolean(String k){return Boolean.TRUE.equals(opt(k));}
+ public JSONObject optJSONObject(String k){return o.has(k)&&o.get(k).isJsonObject()?getJSONObject(k):null;}
  public JSONObject getJSONObject(String k){return new JSONObject(o.get(k).toString());}
  public JSONArray getJSONArray(String k){return new JSONArray(o.getAsJsonArray(k));}
  public JSONArray optJSONArray(String k){return o.has(k)&&!o.get(k).isJsonNull()?getJSONArray(k):null;}
@@ -194,7 +195,7 @@ public class Probe {
    catch(Coach.Issue e){assert count==before+1;assert !e.getMessage().contains("fake-");}
   }
   status=200;
-  // F-13: retry once on 502/503/504 with bounded jittered delay (600-1200 ms)
+  // F-13: retry twice on 502/503/504 with bounded jittered delay (600-1200 ms)
   int before503=count;
   statuses=new int[]{503,200};statusIdx=0;
   long t0=System.currentTimeMillis();
@@ -202,15 +203,15 @@ public class Probe {
   long elapsed503=System.currentTimeMillis()-t0;
   assert count==before503+2&&elapsed503>=550&&elapsed503<=3000;
   int before502=count;
-  statuses=new int[]{502,502};statusIdx=0;
+  statuses=new int[]{502,502,502};statusIdx=0;
   try{c.review(job);throw new AssertionError("Expected 502 failure");}
-  catch(Coach.Issue e){assert count==before502+2&&e.getMessage().contains("502");}
-  // F-13: retry once on 429 only when numeric Retry-After <= 5
+  catch(Coach.Issue e){assert count==before502+3&&e.getMessage().contains("502");}
+  // F-13: retry once on 429 only when numeric Retry-After <= 10
   int before429Ok=count;
   statuses=new int[]{429,200};statusIdx=0;retryAfter="0";
   assert c.review(job).getString("focus").equals("Pace");
   assert count==before429Ok+2;
-  for(String badAfter:new String[]{"10","Sun, 06 Nov 1994 08:49:37 GMT",""}){
+  for(String badAfter:new String[]{"11","Sun, 06 Nov 1994 08:49:37 GMT",""}){
    int before429Bad=count;
    statuses=new int[]{429,200};statusIdx=0;retryAfter=badAfter.isEmpty()?null:badAfter;
    try{c.review(job);throw new AssertionError("Unexpected 429 retry");}
@@ -412,7 +413,7 @@ public class Probe {
    JSONObject shadowBad=g.analyse(recording,new JSONObject().put("id","shadow3").put("context",shadowCtx),null);
    assert !shadowBad.optBoolean("usable")&&shadowBad.getString("focus").equals("record again");
   }finally{recording.delete();}
-  assert java.util.Set.of(Coach.Service.values()).equals(java.util.Set.of(Coach.Service.GOOGLE,Coach.Service.NVIDIA));
+  assert java.util.Set.of(Coach.Service.values()).equals(java.util.Set.of(Coach.Service.GOOGLE,Coach.Service.NVIDIA,Coach.Service.OPENCODE));
   System.out.println("PASS: text-only reviews, explicit Google WAV transcription, provider isolation, error handling and cancellation");
  }
 }'''

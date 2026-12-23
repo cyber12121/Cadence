@@ -140,7 +140,7 @@ const DayFlow=(()=>{
    return isDraft()?box(btn('daySaveLive','Save practice','btn','tick')):box(btn('dayHome','Back to lesson','btn alt','arrow'));
   if(linked(r)&&isDraft())return box(btn('daySaveLive',participated(r)?'Save and continue lesson':'Save attempt','btn','arrow'));
   if(!state.journal.dayLesson?.steps?.some(s=>s.sessionId===r.id)||state.journal.dayLesson.date!==today())
-   return linked(r)?box('<p>'+(r.mode==='live'?'Give three replies of at least two words each, 12 words in total.':'Record at least '+(r.mode==='shadow'?'three':'eight')+' seconds of speech.')+' Your attempt is saved.</p>'+btn('dayStart','Try again','btn alt','refresh',r.dayStep.key)):'';
+   return linked(r)?box('<p>'+(r.mode==='live'?'Give three replies totalling 12 words or two totalling 18. Use at least two words per reply.':'Record at least '+(r.mode==='shadow'?'three':'eight')+' seconds of speech.')+' Your attempt is saved.</p>'+btn('dayStart','Try again','btn alt','refresh',r.dayStep.key)):'';
   return DayView.next(plan());
  }
  let drill=null;
@@ -361,5 +361,5 @@ const DayFlow=(()=>{
   }
   return true;
  }
- return {commitEvidence,removeSessions,participated,clean,plan,config,bind,linked,observe,preview,save,after,action,resumeDrill(){if(drill&&drill.date===today())show()}};
+ return {refreshLedger(r){if(linked(r))syncLedger(clean(state.journal.dayLesson))},commitEvidence,removeSessions,participated,clean,plan,config,bind,linked,observe,preview,save,after,action,resumeDrill(){if(drill&&drill.date===today())show()}};
 })();

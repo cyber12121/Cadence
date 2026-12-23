@@ -6,7 +6,7 @@ const activeReportProviders={google:'Gemini',opencode:'OpenCode'};
 const validProvider=p=>Object.prototype.hasOwnProperty.call(reportProviders,p);
 const providerName=p=>reportProviders[p]||(p==='free'?'Legacy provider':'Unknown provider');
 function reportOptions(){
- return '<div class="reportOptions" role="group" aria-label="Default provider for text reports">'+
+ return (state.reportProvider==='nvidia'?'<p>Legacy NVIDIA selection. Choose Gemini or OpenCode to resume text reports.</p>':'')+'<div class="reportOptions" role="group" aria-label="Default provider for text reports">'+
   Object.entries(activeReportProviders).map(([id,label])=>'<button data-a="reportProvider" data-v="'+id+'" aria-pressed="'+(state.reportProvider===id)+'">'+label+'</button>').join('')+'</div>';
 }
 function changeReportProvider(provider){
@@ -46,6 +46,7 @@ function fallbackControls(){
 }
 function reportControls(inSettings=false){
  const p=state.reportProvider,id=selectedModel(p);
+ if(p==='nvidia')return reportOptions()+fallbackControls();
  const choose=btn('pickModel',id?'Change model':'Choose '+providerName(p)+' model',id?'link':'btn','book',p);
  const key=p==='google'?'googleKey':p==='opencode'?'opencodeKey':'nvidiaKey';
  const label=p==='google'?'Google':p==='opencode'?'OpenCode':'NVIDIA';

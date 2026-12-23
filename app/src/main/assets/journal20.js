@@ -551,6 +551,8 @@ function recoverTape20(session){
  item={id:session.draftId,mode:'conversation',title20:'Live voice',time:Date.now(),level:session.lesson.level,
   goal:session.lesson.goal,prompt:session.lesson.scene,seconds,voice:0,pauses:0,planned:seconds,turn:0,
   slot:-1,usedHint:true,keep:true,audio:true,incomplete:true,ai:null};
- state.log.unshift(item);if(persist())forgetCheckpoint();
+ state.log.unshift(item);
+ if(persist())forgetCheckpoint();
+ else {state.log.shift();unsavedReport=item;}
  page='report';return true;
 }

@@ -987,6 +987,10 @@ vm.runInContext('('+function(){
  ]);
  assert.equal(progress.answered.size,0);
  assert.ok(progress.asked.has(0));
+ const pending=[{who:'output',text:example.questions[0]},{who:'input',text:'Could you explain what that means?'}];
+ assert.equal(eslProgress31(example,pending).answered.size,0);
+ pending.push({who:'output',text:'I mean the day after today.'},{who:'input',text:'Yes, they will.'});
+ assert.ok(eslProgress31(example,pending).answered.has(0));
  console.log('PASS: ESL starting question, ordered skips, late learner captions and speaker labels');
 }.toString()+')()',ctx);
 

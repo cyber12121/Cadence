@@ -108,7 +108,7 @@ function shadowZipaCard21(r,tools=false){
  const act=alive&&!busy?btn('shadowZipa21',z?.ipa?'Re-check sounds offline':'Check sounds offline','btn alt','sound',r.id):'';
  if(tools)return loops+(z?.ipa?act:'');
  if(busy)return '<p role="status" class="psCheckingNote">Checking sounds…</p>';
- if(z?.ipa)return '<div class="psHeardIpa" aria-label="Detected sounds">['+esc(z.ipa)+']</div>';
+ if(z?.ipa)return '<div class="psHeardIpa" aria-label="Detected sounds">['+esc(z.ipa)+']</div>'+loops;
  if(z?.issue)return '<p role="status" class="psCheckingNote">'+esc(z.issue)+'</p>'+act;
  return act;
 }
@@ -503,7 +503,7 @@ function pronTipSheet21(r,pair){
   '<div class="psTipHero"><span class="psTipBadge" aria-hidden="true">'+ic('bolt',20)+'</span>'+
   '<div class="psTipHeroText"><b>'+(pair?esc(phonePair21(r.phone21)[0]+' vs '+phonePair21(r.phone21)[1]):'A small tip for your next take')+'</b>'+
   '<small>'+(pair?'Sound pair cue':'Offline ZIPA feedback')+'</small></div></div>'+
-  '<div class="psTipBody">'+tipRows+'</div>'+
+  '<div class="psTipBody">'+tipRows+'</div>'+(!pair&&!r.flagged?pronPitchPanel21(r):'')+
   '<div class="psTipActions">'+
   btn('pronSaveTip21',saved?'Bookmarked':'Bookmark take','soft',saved?'tick':'book')+
   '<button class="btn" data-a="dismiss" type="button">Close</button>'+
@@ -1088,7 +1088,7 @@ function pronStage(r,phase,feedback=''){
  if(active){
   extra='<div class="pronMeter"><span id="time">'+clock(Math.max(0,r.seconds-(met?.seconds||0)))+'</span><div id="waveform" aria-hidden="true">'+'<i></i>'.repeat(24)+'</div></div>'+recordCaption20();
  }else if(!review){
-  extra=(r.localClip?clipControls8(r):'')||'<span hidden></span>';
+  extra=(r.localClip?clipControls8(r):'')+pronFinishControl();
  }else{
   const checking=pair?scoring21===r.id:shadowZipaBusy21===r.id;
   if(checking)model.phase='checking';
@@ -1155,13 +1155,13 @@ function pronStage(r,phase,feedback=''){
  const marked=words?.length?'<div class="pronWords21'+(words.length===1?' singleWord21':'')+'">'+words.map((w,i)=>{
   const band=Number.isFinite(w.score)&&typeof zipaBand==='function'?zipaBand(w.score):null;
   const guide=words.length===1&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
-  const syllStrip=words.length===1?(guide?.length
+  const syllStrip=words.length===1?(!pair&&guide?.length
    ?'<span class="psSyllStrip21">'+guide.map(s=>'<span class="psSyllChip'+(s.strong?' is-strong':'')+(band?' band-'+band.id:'')+'">'+esc(s.hint)+'</span>').join('<span class="psSyllBar" aria-hidden="true"></span>')+'</span>'
-   :'<span class="soundStrip21">'+w.phones.filter(p=>p.expected).map(p=>'<span class="'+p.status+pronBandClass21(p.score)+'">'+esc(pronSoundLabel21(p.expected))+'</span>').join('')+'</span>'):'';
+   :'<span class="soundStrip21">'+w.phones.filter(p=>p.expected).map(p=>'<span class="'+p.status+pronBandClass21(p.score)+'">'+esc(pair?p.expected:pronSoundLabel21(p.expected))+'</span>').join('')+'</span>'):'';
   return '<button class="pronWord21 '+w.status+(band?' band-'+band.id:'')+'" data-a="pronWord21" data-v="'+i+'" aria-haspopup="dialog"><b>'+esc(w.word)+'</b>'+syllStrip+
    '<small>'+(pronWordStatus21[w.status]||'Unclear')+'</small></button>';
  }).join('')+'</div>':'';
- return window.PronView.render(model,extra,marked,zipaScore);
+ return window.PronView.render(model,extra+(review&&!r.flagged?feedback:''),marked,zipaScore);
 }
 function pronLine(){
  const view=window.PronSession.view(pronQueue.state);

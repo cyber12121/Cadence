@@ -418,7 +418,7 @@ main[data-page=progress] .progress31 .progress31Fold > summary > small { margin-
 .speakBubbleText{margin:0;color:var(--ink);font-size:14.5px;line-height:1.42;font-weight:400}
 .speakBubbleSub{margin:6px 0 0;color:var(--gray);font-size:12px;line-height:1.35}
 .speakBubbleTools{display:flex;align-items:center;gap:2px;margin-top:8px;margin-left:-6px}
-.speakIconBtn{min-width:40px;min-height:40px;width:40px;height:40px;border-radius:9999px;color:var(--gray);background:transparent}
+.speakIconBtn{min-width:48px;min-height:48px;width:48px;height:48px;border-radius:9999px;color:var(--gray);background:transparent}
 .speakIconBtn:hover{color:var(--ink);background:var(--state-layer)}
 .speakStatusRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 2px}
 .speakStatusRow small{margin:0;color:var(--gray);font-size:12px}
@@ -479,3 +479,7 @@ main[data-page=progress] .progress31 .progress31Fold > summary > small { margin-
 @media(prefers-reduced-motion:reduce){
  .ovHeroCard,.compareCard34,.feedbackHeroDiff,.speakMicBtn,.speakDots i,.speakMicSpin{transition:none;animation:none}
 }
+
+#liveMeter{display:flex;align-items:center;justify-content:center;gap:3px;height:18px;flex:none}#liveMeter i{width:3px;height:16px;background:currentColor;transform:scaleY(.12);border-radius:3px}@media(prefers-reduced-motion:reduce){#liveMeter{display:none}}
+
+.speakStage button.speakIconBtn,.speakStage .speakTop button,[data-a="todayRevQuiz"],[data-a="todayRevLive"],[data-a="murphyReview"],button[data-a="history"],button[data-a="startGrammarQuiz10"],button[data-a="startGrammarLive10"]{min-height:48px;min-width:48px}

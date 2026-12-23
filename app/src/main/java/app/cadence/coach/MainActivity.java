@@ -517,6 +517,7 @@ public final class MainActivity extends CadenceHost {
                         .put("qualityIssues",new org.json.JSONArray(qc.issues)));
                 }
             }catch(Exception|LinkageError e){
+                android.util.Log.e("Cadence","Offline ZIPA failed",e);
                 String msg=e instanceof IOException?e.getMessage():"Offline ZIPA analysis is unavailable on this device.";
                 try{send("shadowIpa21",new JSONObject().put("id",id).put("issue",msg!=null&&!msg.isEmpty()?msg:"Offline ZIPA analysis failed."));}
                 catch(JSONException ignored){}

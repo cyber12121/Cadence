@@ -72,6 +72,7 @@ import java.nio.charset.StandardCharsets;
 import com.google.gson.*;
 import android.database.Cursor;
 public class SQLiteDatabase {
+ public boolean enableWriteAheadLogging(){return true;}
  final Process db;
  final PrintWriter out;final BufferedReader in;
  boolean success;
@@ -109,10 +110,11 @@ import android.content.Context;
 public abstract class SQLiteOpenHelper {
  private SQLiteDatabase db;
  public SQLiteOpenHelper(Context c,String file,Object f,int v){}
+ public void onConfigure(SQLiteDatabase db){}
  public abstract void onCreate(SQLiteDatabase db);
  public abstract void onUpgrade(SQLiteDatabase db,int old,int next);
  public SQLiteDatabase getReadableDatabase(){return getWritableDatabase();}
- public SQLiteDatabase getWritableDatabase(){if(db==null){db=new SQLiteDatabase();onCreate(db);}return db;}
+ public SQLiteDatabase getWritableDatabase(){if(db==null){db=new SQLiteDatabase();onConfigure(db);onCreate(db);}return db;}
  public void close(){db.close();}
 }''',
 'org/json/JSONException.java':'''package org.json;

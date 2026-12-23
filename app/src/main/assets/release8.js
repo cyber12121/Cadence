@@ -9,13 +9,13 @@ function checkpointCall(s,force=false){
  s.lastCopy=now;s.draftId=s.draftId||liveId();
  const l=s.lesson;
  checkpointItem({id:s.draftId,time:now,mode:'live',level:l.level,goal:l.goal,prompt:l.scene,
-  coaching:l.mode,turns,seconds:Math.max(1,Math.floor((now-s.since)/1000)),voiceModel:s.model});
+  coaching:l.mode,dayStep:l.dayStep,dayTheme:l.dayTheme,esl23:cleanEsl23(l.eslTopic),turns,seconds:Math.max(1,Math.floor((now-s.since)/1000)),voiceModel:s.model});
 }
 function checkpointItem(r){
  if(!D.checkpoint)return;
  // Persist only captions and display fields. Never write tokens, audio, memory or hidden reference notes.
- const {id,time,level,goal,prompt,coaching,turns,seconds,voiceModel}=r;
- D.checkpoint(JSON.stringify({id,time,level,goal,prompt,coaching,turns,seconds,voiceModel}));
+ const {id,time,level,goal,prompt,coaching,turns,seconds,voiceModel,dayStep,dayTheme,esl23}=r;
+ D.checkpoint(JSON.stringify({id,time,level,goal,prompt,coaching,turns,seconds,voiceModel,dayStep,dayTheme,esl23}));
 }
 function forgetCheckpoint(){
  if(recoveredDraft?.audio&&!state.log.some(r=>r.id===recoveredDraft.id))send('delete',{id:recoveredDraft.id});
@@ -27,9 +27,9 @@ function loadCheckpoint(){
  const data=D.loadCheckpoint?.();
  if(!data)return;
  try{
-  const {id,time,level,goal,prompt,coaching,turns,seconds,voiceModel}=JSON.parse(data);
+  const {id,time,level,goal,prompt,coaching,turns,seconds,voiceModel,dayStep,dayTheme,esl23}=JSON.parse(data);
   if(state.log.some(r=>r.id===id)||time<=state.journal.since||Date.now()-time>86400000)return forgetCheckpoint();
-  const row={id,time,level,goal,prompt,coaching,turns,seconds,voiceModel,mode:'live',adaptive:true,
+  const row={id,time,level,goal,prompt,coaching,turns,seconds,voiceModel,dayStep,dayTheme,esl23,mode:'live',adaptive:true,
     usedHint:true,memoryUsed:true,slot:-1,voice:0,pauses:0};
   recoveredDraft=validateBackup(JSON.stringify({...defaults(),log:[row]})).log[0];
   if(D.tapeSeconds20?.(id)>0)recoveredDraft.audio=recoveredDraft.keep=true;
@@ -223,7 +223,7 @@ function personalAction8(a,v){
  }else if(a==='flag8')flagSheet8(item);
  else if(a==='confirmFlag8'&&item){
   const old=item.flagged;item.flagged=!old;
-  if(!isDraft()&&!DayFlow.commitEvidence(()=>DayFlow.observe(item))){item.flagged=old;return true}
+  if(!isDraft()&&!DayFlow.commitEvidence(()=>{DayFlow.observe(item);DayFlow.refreshLedger(item)})){item.flagged=old;return true}
   hide();render(false);
  }else return false;
  return true;

@@ -24,11 +24,11 @@ const load=()=>vm.runInNewContext(source+'\nStudio',{...context});
 let studio=load();
 const act=(a,v='')=>assert.ok(studio.action('studio'+a,String(v)),a);
 const current=()=>saved.events.at(-1);
-act('Open');assert.match(output,/Adaptive drill/);assert.match(output,/listen-4/);
+act('Open');assert.match(output,/Adaptive drill/);assert.match(output,/gap-2/);
 assert.match(output,/Pronunciation coach/);
 assert.doesNotMatch(output,/optional Gemini/);
 assert.equal(studio.action('studioLive','1'),false);
-delta=1;act('Open');assert.match(output,/listen-6/);
+delta=1;act('Open');assert.match(output,/gap-4/);
 act('Due','odd-7');assert.equal(saved.draft.pair,7);
 for(let j=0;j<5;j++){
  act('Play');
