@@ -126,7 +126,7 @@ def copy_atomic(source,target):
 def package_apk(d):
     manifest=(src/'AndroidManifest.xml').read_text(encoding='utf8').replace('<manifest ',f'<manifest package="{package}" ',1)
     (d/'AndroidManifest.xml').write_text(manifest,encoding='utf8')
-    run(aapt,'link','-0','mp3','-0','onnx','-o',d/'app.apk','-I',android,'--manifest',d/'AndroidManifest.xml','--min-sdk-version','26','--target-sdk-version','36','--version-code',version_code,'--version-name',version_name,'-A',src/'assets',d/'resources.zip')
+    run(aapt,'link','-0','mp3','-0','onnx','-0','zip','-o',d/'app.apk','-I',android,'--manifest',d/'AndroidManifest.xml','--min-sdk-version','26','--target-sdk-version','36','--version-code',version_code,'--version-name',version_name,'-A',src/'assets',d/'resources.zip')
     # Write known local sizes and CRCs before zipalign, keeping resource compression and fixed timestamps intact.
     with zipfile.ZipFile(d/'app.apk') as linked, zipfile.ZipFile(d/'with-code.apk','w') as a:
         for entry in linked.infolist():

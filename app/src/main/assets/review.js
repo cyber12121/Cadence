@@ -348,6 +348,8 @@ function normaliseReview(r,v){
  if(r.check&&report.rubric===C.rubric)for(const k of ['accuracy','range','coherence','interaction'])if(!report.proof[k])report.levels[k]=null;
  if(report.confidence==='high')report.confidence='medium';
  if(!r.audioReview23)report.transcript=''; // Keep the original attributed turns as the only copy.
+ let genuineCount=0;
+ report.corrections=report.corrections.filter(c=>C.optionalWording(c)||++genuineCount<=3);
  return report;
 }
 function confirmReplaceReport22(){
@@ -598,6 +600,7 @@ function shortReason32(reason,view){
  return '<p>'+esc(reason)+'</p>';
 }
 function correctionPanel(r,view='Balanced'){
+ const spk=typeof speakIcon==='function'?(t,l)=>speakIcon(t,l):()=>'';
  const note=r.ai.uncertainTranscript&&!typed28(r)?'<small role="status">Transcript had unclear parts. Level estimates are paused; check what you said before practising a correction.</small>':
   r.ai.tooShortForLevel&&!typed28(r)?'<small role="status">Too little speech for a level estimate.</small>':
   r.ai.confidence==='low'&&!typed28(r)?'<small role="status">Check the transcript before practising a correction. The review has limited evidence.</small>':'';
@@ -606,26 +609,26 @@ function correctionPanel(r,view='Balanced'){
  const optionalBlock=optionalFixes.length&&view!=='Quick'?
   more22('optionalWording32','Natural alternatives ('+optionalFixes.length+')',
    '<small class="optionalAltNote">Acceptable alternatives and style suggestions only — not errors. Excluded from your mistake count and mastery tracking.</small>'+
-   optionalFixes.map(c=>{
+   optionalFixes.map((c,idx)=>{
     const optLabel=C.classifyCorrection(c)==='alternative'?'Acceptable alternative':'Style suggestion';
     return '<div class="optionalAltRow">'+(c.said?'<small>You said</small><p class="altSaid">'+esc(c.said)+'</p>':'')+
-     '<small>'+optLabel+'</small><p><b>'+esc(c.better)+'</b></p><small>'+esc(C.simpleCorrectionWhy(c))+'</small></div>';
+     '<div class="speakRow"><small>'+optLabel+'</small>'+spk(c.better,'Listen to alternative '+(idx+1))+'</div><p><b>'+esc(c.better)+'</b></p><small>'+esc(C.simpleCorrectionWhy(c))+'</small></div>';
    }).join('')):'';
- const crossFixes=view==='Quick'?[]:crossSessionMistakes11(r);
+ const fixes=rankedMistakes36(r),unit=r.mode==='live'?'answer':'sentence';
+ const crossFixes=view==='Quick'?[]:crossSessionMistakes11(r).slice(0,Math.max(0,3-fixes.length));
  const crossBlock=crossFixes.length?more22('crossSession11','Recurring across sessions ('+crossFixes.length+')',
   crossFixes.map(({index,priorSessions,impact,cat})=>{
    const c=rawFixes[index];
    const kindLabel=cat==='unnatural'?'Unnatural phrasing':'Grammar error';
    const meta=[c.tag||'Correction',kindLabel,'Also in '+priorSessions+' earlier session'+(priorSessions===1?'':'s'),impact?'High impact':''].filter(Boolean).join(' · ');
-   return '<div class="optionalAltRow"><small>'+esc(meta)+'</small><p class="altSaid">'+esc(c.said)+'</p><p><b>'+esc(c.better)+'</b></p><small>'+esc(C.simpleCorrectionWhy(c))+'</small></div>';
+   return '<div class="optionalAltRow"><div class="speakRow"><small>'+esc(meta)+'</small>'+spk(c.better,'Listen to recurring correction')+'</div><p class="altSaid">'+esc(c.said)+'</p><p><b>'+esc(c.better)+'</b></p><small>'+esc(C.simpleCorrectionWhy(c))+'</small></div>';
   }).join('')):'';
- const fixes=rankedMistakes36(r),unit=r.mode==='live'?'answer':'sentence';
  if(!fixes.length)return note+(view==='Quick'?'':box('<p>No recurring mistakes were identified in this session.</p>'))+crossBlock+optionalBlock;
  if(view==='Quick')return note+fixes.map(({index,examples,priorSessions,impact,cat})=>{
   const c=rawFixes[index];
   const kindLabel=cat==='unnatural'?'Unnatural phrasing':'Grammar';
   const meta=[c.tag||kindLabel,examples.size+' '+unit+(examples.size===1?'':'s'),priorSessions?priorSessions+' earlier session'+(priorSessions===1?'':'s'):'',impact?'High impact':''].filter(Boolean).join(' · ');
-  return '<div class="quickFix"><small>'+esc(meta)+'</small><p>'+esc(c.better)+'</p></div>';
+  return '<div class="quickFix"><div class="speakRow"><small>'+esc(meta)+'</small>'+spk(c.better,'Listen to correction')+'</div><p>'+esc(c.better)+'</p></div>';
  }).join('');
  const chapters=sessionChapters(rawFixes,r.id||'');
  const cards=fixes.map(({index:i,examples,priorSessions,impact,cat})=>{
@@ -633,8 +636,8 @@ function correctionPanel(r,view='Balanced'){
   const [original,corrected]=typeof mistakeComparison32==='function'&&c.said&&c.better?mistakeComparison32(c.said,c.better):[esc(c.said),esc(c.better)];
   const kindLabel=cat==='unnatural'?'Unnatural phrasing':'Grammar error';
   const meta=[c.tag||'Correction',kindLabel,examples.size+' '+unit+(examples.size===1?'':'s'),priorSessions?'Also in '+priorSessions+' earlier session'+(priorSessions===1?'':'s'):'',impact?'High impact':''].filter(Boolean).join(' · ');
-  return '<div class="fix"><details class="reviewFix"'+(view==='Detailed'?' open':'')+'><summary><span class="fixPreview">'+
-   '<small>'+esc(meta)+'</small><b>'+corrected+'</b></span></summary>'+
+  return '<div class="fix"><details class="reviewFix"'+(view==='Detailed'?' open':'')+'><summary><span class="speakRow"><span class="fixPreview grow">'+
+   '<small>'+esc(meta)+'</small><b>'+corrected+'</b></span>'+spk(c.better,'Listen to '+(c.tag||'correction'))+'</span></summary>'+
    '<div class="fixBody"><small>You said</small><p class="said">'+original+'</p>'+
    shortReason32(C.simpleCorrectionWhy(c),view)+
    '<details><summary>Examples from '+examples.size+' '+unit+(examples.size===1?'':'s')+'</summary>'+
@@ -648,7 +651,8 @@ function correctionPanel(r,view='Balanced'){
    '<div class="tools">'+(state.log.includes(r)?btn('dismissUnhelpful22','This suggestion is not helpful.','link','',i):'')+
    '</div></details></div></details></div>';
  });
- return note+section('Recurring mistakes',pil(cards.length))+box(cards.join(''))+crossBlock+optionalBlock;
+ const allBetter=fixes.map(({index:i})=>rawFixes[i].better).filter(Boolean).join('. ');
+ return note+section('Recurring mistakes','<span class="rowHead">'+pil(cards.length)+spk(allBetter,'Listen to all recurring mistakes')+'</span>')+box(cards.join(''))+crossBlock+optionalBlock;
 }
 function studyPanel(r,prev){
  const a=r.ai;

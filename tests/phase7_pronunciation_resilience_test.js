@@ -151,5 +151,106 @@ test('Offline pending review queue saves, surfaces on Today, and clears on revie
   assert.deepEqual(out.after, []);
 });
 
+test('Pending review retry opens consent sheet, leaveReport keeps queued audio, and <1s audio is rejected', () => {
+  const ctx = bootApp();
+  const out = vm.runInContext(`(() => {
+    const deleted = [];
+    D.command = (a, p) => { if (a === 'delete') deleted.push(JSON.parse(p).id); };
+    googleReady = true;
+    state.transcriptionModel = 'gemini-audio';
+    const rec = { id: 'b'.repeat(32), mode: 'topic', time: Date.now(), seconds: 15, audio: true, keep: false, prompt: 'Describe a trip' };
+    state.log = [rec];
+    queuePendingReview(rec.id);
+    page = 'report'; item = rec;
+    leaveReport();
+    const deletedWhilePending = deleted.slice();
+    page = 'home'; item = null;
+    act('retryPendingReview', rec.id);
+    const retryPage = page;
+    const retrySheet = $('layer').innerHTML;
+    hide('dismiss');
+    const tiny = { id: 'c'.repeat(32), mode: 'topic', time: Date.now(), seconds: 0.4, audio: true, keep: false, prompt: 'Short' };
+    state.log.push(tiny);
+    item = tiny; page = 'report';
+    askGoogleAudio();
+    const tinySheet = $('layer').innerHTML;
+    const tinyToast = $('toast').textContent;
+    clearPendingReview(rec.id);
+    return JSON.parse(JSON.stringify({ deletedWhilePending, retryPage, retrySheet, tinySheet, tinyToast }));
+  })()`, ctx);
+  assert.deepEqual(out.deletedWhilePending, []);
+  assert.equal(out.retryPage, 'report');
+  assert.match(out.retrySheet, /Send audio for full review/);
+  assert.equal(out.tinySheet, '');
+  assert.match(out.tinyToast, /at least 1 second/);
+});
+
+test('Busy spinner shows slow notice, resets on status, cancels on timeout, and dismiss cancels active request', () => {
+  const ctx = bootApp();
+  const out = vm.runInContext(`(() => {
+    const timers = new Map();
+    const cmds = [];
+    let seq = 1;
+    const origSet = setTimeout, origClear = clearTimeout;
+    setTimeout = (fn, ms) => { const id = seq++; timers.set(id, { fn, ms }); return id; };
+    clearTimeout = id => timers.delete(id);
+    D.command = (a, p) => cmds.push([a, JSON.parse(p || '{}')]);
+    try {
+      const rec = { id: 'd'.repeat(32), mode: 'topic', time: Date.now(), seconds: 250, audio: true, keep: true, prompt: 'Long talk' };
+      state.log = [rec]; item = rec; page = 'report';
+      requested = rec.id; reviewProvider = '';
+      showBusy('Listening to your answer');
+      const slow = [...timers.values()].find(t => t.ms === 45000);
+      slow.fn();
+      const slowHint = $('busyHint').textContent;
+      const attemptsBefore = allowance8(false).used;
+      nativeEvent('status', 'Listening to part 2 of 2');
+      const statusText = $('status').textContent;
+      const resetHint = $('busyHint').textContent;
+      const attemptsAfter = allowance8(false).used;
+      const timeout = [...timers.values()].find(t => t.ms === 240000);
+      timeout.fn();
+      const afterTimeout = { busy, requested, queued: readPendingReviews(), cancelled: cmds.some(c => c[0] === 'cancel'), layer: $('layer').innerHTML };
+
+      cmds.length = 0;
+      requested = rec.id; reviewProvider = 'google';
+      showBusy('Asking Gemini');
+      act('dismiss');
+      const afterDismiss = { busy, requested, reviewProvider, cancelled: cmds.some(c => c[0] === 'cancel'), layer: $('layer').innerHTML };
+
+      requested = rec.id; reviewProvider = '';
+      showBusy('Listening');
+      nativeEvent('result', { _unexpected: true });
+      const mismatchedClears = !busy;
+      // Trigger mismatch explicitly with wrong id
+      item = { ...rec, id: 'e'.repeat(32) };
+      requested = rec.id; reviewProvider = '';
+      showBusy('Listening');
+      nativeEvent('result', { usable: true });
+      const afterMismatch = { busy, requested, layer: $('layer').innerHTML };
+      return JSON.parse(JSON.stringify({ slowHint, statusText, resetHint, attemptsBefore, attemptsAfter, afterTimeout, afterDismiss, afterMismatch, mismatchedClears }));
+    } finally {
+      setTimeout = origSet; clearTimeout = origClear;
+    }
+  })()`, ctx);
+  assert.match(out.slowHint, /Taking longer than usual/);
+  assert.equal(out.statusText, 'Listening to part 2 of 2');
+  assert.match(out.resetHint, /Keep this screen open/);
+  assert.equal(out.attemptsAfter, out.attemptsBefore + 1);
+  assert.equal(out.afterTimeout.busy, '');
+  assert.equal(out.afterTimeout.requested, '');
+  assert.equal(out.afterTimeout.cancelled, true);
+  assert.deepEqual(out.afterTimeout.queued, ['d'.repeat(32)]);
+  assert.equal(out.afterTimeout.layer, '');
+  assert.equal(out.afterDismiss.busy, '');
+  assert.equal(out.afterDismiss.requested, '');
+  assert.equal(out.afterDismiss.reviewProvider, '');
+  assert.equal(out.afterDismiss.cancelled, true);
+  assert.equal(out.afterDismiss.layer, '');
+  assert.equal(out.afterMismatch.busy, '');
+  assert.equal(out.afterMismatch.requested, '');
+  assert.equal(out.afterMismatch.layer, '');
+});
+
 console.log(`\nPhase 7 tests: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

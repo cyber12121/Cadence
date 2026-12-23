@@ -30,7 +30,8 @@ test('PiperTts.java exposes curated female/male Piper catalog, reflection engine
 
 test('MainActivity.java routes readExercise through PiperTts with Android TTS fallback and lifecycle cleanup', () => {
   assert(mainJava.includes('PiperTts piper;'), 'Missing piper field');
-  assert(mainJava.includes('piper=new PiperTts(this);'), 'Missing piper init');
+  assert(mainJava.includes('piper=new PiperTts(this,()->send("piperStatus",true));'), 'Missing piper init');
+  assert(mainJava.includes('piper.ensureBundledVoiceAsync();'), 'Missing bundled Piper voice auto-extract call');
   assert(mainJava.includes('if(piper!=null&&piper.isReadyToSpeak())'), 'Missing Piper-first speak branch');
   assert(mainJava.includes('Delivery39.contour(Delivery39.mono16(pcm,hz))'), 'Missing shadowing pitch contour from Piper PCM');
   assert(mainJava.includes('if(piper!=null)piper.stop();'), 'Missing piper.stop() in silence()');
@@ -56,6 +57,18 @@ test('build_apk.py and app/build.gradle auto-package sherpa-onnx AAR and dedupli
   assert(buildPy.includes('seen_so=set()'), 'build_apk.py should deduplicate native .so entries');
   assert(buildGradle.includes("fileTree(dir: 'libs', include: ['*.aar', '*.jar'])"), 'build.gradle should use fileTree for AARs');
   assert(buildGradle.includes("pickFirsts += ['**/libonnxruntime.so']"), 'build.gradle should configure pickFirsts for libonnxruntime.so');
+});
+
+test('Bundled Lessac voice asset exists and review speaker icons wire to Piper TTS', () => {
+  const bundledZip = path.join(root, 'app/src/main/assets/piper/en_US-lessac-medium.zip');
+  assert(fs.existsSync(bundledZip), 'Missing bundled Piper voice zip asset');
+  assert(piperJava.includes('void ensureBundledVoiceAsync()'), 'Missing ensureBundledVoiceAsync()');
+  assert(buildPy.includes("'-0','zip'"), 'build_apk.py should store .zip assets uncompressed');
+  assert(buildGradle.includes("'zip'"), 'build.gradle should include zip in noCompress');
+  assert(appJs.includes('function speakIcon('), 'Missing speakIcon helper');
+  assert(appJs.includes("case 'speakClip':"), 'Missing speakClip action');
+  const polishCss = fs.readFileSync(path.join(root, 'app/src/main/assets/polish.css'), 'utf8');
+  assert(polishCss.includes('.speakMini{') && polishCss.includes('min-width:48px;min-height:48px'), 'speakMini must meet 48x48 touch target');
 });
 
 console.log(`\nPhase 8 Piper TTS tests passed (${passed}/${passed}).`);

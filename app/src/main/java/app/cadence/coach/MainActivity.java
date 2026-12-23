@@ -244,7 +244,8 @@ public final class MainActivity extends CadenceHost {
             dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);
             unregisterBack=()->dispatcher.unregisterOnBackInvokedCallback(callback);
         }
-        piper=new PiperTts(this);
+        piper=new PiperTts(this,()->send("piperStatus",true));
+        piper.ensureBundledVoiceAsync();
         initWebView();
         tts=new TextToSpeech(this,status->runOnUiThread(()->{
             if(!dead&&status==TextToSpeech.SUCCESS&&tts!=null){
@@ -1106,8 +1107,8 @@ public final class MainActivity extends CadenceHost {
             if(coach==null||dead)return;
             send("status",text);
         }));
-        coach=initial;
-        submitWorker(()->{
+        synchronized(this){coach=initial;}
+        boolean started=submitWorker(()->{
             Coach c=initial;
             Exception lastError=null;
             for(int i=0;i<services.size();i++){
@@ -1182,6 +1183,10 @@ public final class MainActivity extends CadenceHost {
                 warn(msg);
             });
         });
+        if(!started){
+            synchronized(this){if(coach==initial)coach=null;}
+            warn("Could not start the request. Please try again.");
+        }
     }
     void cancel(){Coach c;synchronized(this){c=coach;coach=null;}if(c!=null)c.cancel();}
     private void backupPassword(byte[] encrypted,boolean recurring){

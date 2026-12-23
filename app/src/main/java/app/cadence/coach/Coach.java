@@ -250,7 +250,7 @@ final class Coach {
         "Each correction needs a precise grammar tag, why (rule in plain English) and practice (new spoken question). Ignore uncertain captions and self-repairs. Set grammar to the most recurring grammar rule, otherwise the main supported rule. Never invent counts.\n";
     private static final String ERROR_CHECK=
         "Check every learner answer for grammatical errors in tense, agreement, articles, plurals, prepositions, verb forms and word order. "+
-        "Group corrections by rule. Give up to 3 distinct genuine errors first, then up to 3 more if useful. "+
+        "Group corrections by rule. Give at most 3 distinct genuine errors per session. "+
         "Include the 3 most recurring grammar errors first by distinct learner answers (sentences for monologues). Cite repeats from separate answers. If fewer recur, fill remaining slots by meaning impact. Skip self-repairs, style and uncertain captions. "+
         "Use said (exact learner quote), better (minimal fix), why (explain the rule and contrast), tag, kind (grammar|usage), impact (high|normal), repeats (up to 4 other exact error quotes joined by |), practice (fresh spoken question). "+
         "Set grammar to the most recurring supported grammar topic. Without evidence use empty arrays and empty grammar.\n";

@@ -22,8 +22,9 @@ final class ZipaReader {
         return units==null?null:(token,startMs,endMs,confidence)->{
             int centerMs=(startMs+endMs)/2;
             int durationMs=Math.max(30,endMs-startMs+20);
+            int f0=Delivery39.pitchHz(pcm,startMs,endMs);
             units.add(new Object[]{token,centerMs,
-                ZipaFeatures.energyDb(pcm,startMs,endMs),Math.round(confidence*1000)/1000.0,durationMs});
+                ZipaFeatures.energyDb(pcm,startMs,endMs),Math.round(confidence*1000)/1000.0,durationMs,f0});
         };
     }
     // Offline whole-take IPA estimate for Shadowing (first 16 s of detected speech).

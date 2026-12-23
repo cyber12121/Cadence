@@ -170,6 +170,7 @@ function pickerAction(a,v){
 function pickerDone(kind,v){
  const p=picker;
  if(!p?.wait)return;
+ if(typeof clearBusyTimers==='function')clearBusyTimers();
  busy='';p.wait='';
  if(p.preset&&kind!=='modelList'){picker=null;sheet('Import failed',issue22(v||'Try again later.'),btn('recommended22','Back','btn'));return}
  if(kind==='modelList'){

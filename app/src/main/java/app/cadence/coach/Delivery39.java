@@ -63,4 +63,51 @@ final class Delivery39 {
         }
         return valid>=8?result:new int[0];
     }
+    /** Estimate median voiced fundamental frequency (75-450 Hz) inside [startMs, endMs] of 16 kHz PCM16 mono. */
+    static int pitchHz(byte[] pcm,int startMs,int endMs){
+        if(pcm==null||pcm.length<1280)return 0;
+        int totalSamples=pcm.length/2;
+        int mid=(startMs+endMs)/2;
+        int half=Math.max(25,(endMs-startMs)/2+10);
+        int s0=Math.max(0,(mid-half)*16);
+        int s1=Math.min(totalSamples,(mid+half)*16);
+        int len=s1-s0;
+        if(len<640)return 0;
+        int count=1+(len-640)/160;
+        int[] vals=new int[count];
+        int valid=0;
+        double[] x=new double[320],corr=new double[117];
+        for(int f=0;f<count;f++){
+            int base=(s0+160*f)*2;
+            if(base+1280>pcm.length)break;
+            double mean=0;
+            for(int i=0;i<x.length;i++){
+                int p=base+4*i;
+                x[i]=(((pcm[p]&255)|(pcm[p+1]<<8))+((pcm[p+2]&255)|(pcm[p+3]<<8)))*.5;
+                mean+=x[i]/320;
+            }
+            double power=0;
+            for(int i=0;i<x.length;i++){x[i]-=mean;if(i<200)power+=x[i]*x[i];}
+            if(power<200*90*90)continue;
+            double best=0;
+            for(int lag=18;lag<=116;lag++){
+                double dot=0,other=0;
+                for(int i=0;i<200;i++){
+                    double v=x[i+lag];dot+=v*x[i];other+=v*v;
+                }
+                corr[lag]=dot/Math.sqrt(power*other+1);
+                best=Math.max(best,corr[lag]);
+            }
+            for(int lag=19;lag<=115;lag++){
+                if(corr[lag]>=Math.max(.66,best*.91)&&corr[lag]>=corr[lag-1]&&corr[lag]>corr[lag+1]){
+                    int f0=Math.round(8000f/lag);
+                    if(f0>=75&&f0<=450)vals[valid++]=f0;
+                    break;
+                }
+            }
+        }
+        if(valid==0)return 0;
+        Arrays.sort(vals,0,valid);
+        return vals[valid/2];
+    }
 }

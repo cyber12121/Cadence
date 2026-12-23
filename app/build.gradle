@@ -6,7 +6,7 @@ plugins {
 android {
     namespace "app.cadence.coach"
     compileSdk 36
-    androidResources { noCompress += ['onnx'] }
+    androidResources { noCompress += ['onnx', 'zip'] }
     packaging { jniLibs { pickFirsts += ['**/libonnxruntime.so'] } }
     buildFeatures { compose true }
     kotlinOptions { jvmTarget = '17' }
@@ -14,8 +14,8 @@ android {
         applicationId 'app.cadence.coach.live'
         minSdk 26
         targetSdk 36
-        versionCode 66
-        versionName '30.29'
+        versionCode 69
+        versionName '30.32'
     }
     buildTypes {
         release {

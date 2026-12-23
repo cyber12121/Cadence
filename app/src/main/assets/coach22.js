@@ -266,8 +266,9 @@ function fixAction32(a,i){
 }
 function phraseRow22(w,i,day=false){
  const m=w.meaning||'',source=w.source||'';
- return '<details class="word22"><summary><span>'+
-  '<b>'+esc(w.phrase)+'</b>'+(source?'<small>Instead of “'+esc(source)+'”</small>':'')+'</span></summary>'+
+ const spk=typeof speakIcon==='function'?speakIcon([w.phrase,w.example].filter(Boolean).join('. '),'Listen to '+w.phrase):'';
+ return '<details class="word22"><summary><span class="speakRow"><span class="grow">'+
+  '<b>'+esc(w.phrase)+'</b>'+(source?'<small>Instead of “'+esc(source)+'”</small>':'')+'</span>'+spk+'</span></summary>'+
   (w.local?'<small>On-device suggestion</small>':'')+(m?'<p>'+esc(m)+'</p>':'')+(w.example?'<p class="quote">'+esc(w.example)+'</p>':'')+
   wordDetail32({...w,usageNote:w.usage})+
   (day?'':'<div class="tools">'+btn('hearWord','Listen','link','sound',i)+btn('saveReview31','Save word','link','book',i)+btn('wordQuiz33','Quiz me','link','tick','report:'+i)+btn('wordLive33','Gemini Live','link','mic','report:'+i)+'</div>')+'</details>';
@@ -442,7 +443,7 @@ function vocabulary22(r){
  const incomplete=[words,phrases].some(set=>set.filter(w=>!w.local&&w.example).length<3);
  const retry=!isFeedback(r)&&!isDraft()&&!r.flagged&&speech20(r)&&incomplete&&(rows.length<8||rows.some(w=>!w.example||w.local));
  if(!rows.length&&!retry)return '';
- const groupRows=(title,set)=>set.length?'<h3>'+title+'</h3>'+set.slice(0,3).map(w=>phraseRow22(w,w.index)).join(''):'';
+ const groupRows=(title,set)=>set.length?'<div class="speakRow"><h3>'+title+'</h3>'+(typeof speakIcon==='function'?speakIcon(title+'. '+set.slice(0,3).map(w=>w.phrase).join(', '),'Listen to '+title):'')+'</div>'+set.slice(0,3).map(w=>phraseRow22(w,w.index)).join(''):'';
  const extra=rows.length-Math.min(3,words.length)-Math.min(3,phrases.length);
  return '<div class="reviewWords">'+(rows.length?groupRows('Words',words)+groupRows('Phrases',phrases):'<p>The coach returned no vocabulary for this take.</p>')+
   (rows.length?'<div id="studyPhrases">'+btn('bank22',extra?'Vocabulary bank · '+extra+' more':'Vocabulary bank','link','book')+'</div>':'')+
@@ -512,13 +513,15 @@ function quickReview22(r,summaryOnly=false){
  const a=r.ai;
  const focus=clean20(a.focus,1500),strength=clean20(a.strength,1500);
  if(summaryOnly){
+  const spk=typeof speakIcon==='function'?(t,l)=>speakIcon(t,l):()=>'';
   const preview=(text,label)=>{
    if(!text)return '';
    const first=text.match(/^.{1,145}?[.!?](?=\s|$)/)?.[0];
-   if(!first&&text.length>145)return more22(label+'22',label,'<p>'+esc(text)+'</p>');
-   return '<p>'+esc(first||text)+'</p>'+(first&&text.length>first.length?more22(label+'22',label,'<p>'+esc(text.slice(first.length).trim())+'</p>'):'');
+   if(!first&&text.length>145)return more22(label+'22',label,'<div class="speakRow"><p class="grow">'+esc(text)+'</p>'+spk(text,'Listen to '+label)+'</div>');
+   return '<div class="speakRow"><p class="grow">'+esc(first||text)+'</p>'+spk(text,'Listen to '+label)+'</div>'+(first&&text.length>first.length?more22(label+'22',label,'<div class="speakRow"><p class="grow">'+esc(text.slice(first.length).trim())+'</p>'+spk(text.slice(first.length).trim(),'Listen to more '+label)+'</div>'):'');
   };
-  return partialNote31(a)+'<article class="coach review22">'+eyebrow(a.grammarOnly?'Grammar focus':'Your next step')+
+  const heading=a.grammarOnly?'Grammar focus':'Your next step';
+  return partialNote31(a)+'<article class="coach review22"><div class="speakRow">'+eyebrow(heading)+spk(heading+'. '+[focus,strength&&strength!==focus?strength:''].filter(Boolean).join(' '),'Listen to '+heading)+'</div>'+
    preview(focus,'Focus')+
    (strength&&strength!==focus?preview(strength,'Strengths'):'')+
    successfulUsage22(r)+'</article>';
@@ -686,7 +689,8 @@ function voiceOnly38(r){
   (r.textReview20||r.mode==='live'&&!r.audioReview23));
 }
 function voicePanel38(r){
- const notes=(r.voiceNotes38||[]).map(t=>'<p class="transcript">'+esc(t)+'</p>').join('');
+ const spk=typeof speakIcon==='function'?(t,l)=>speakIcon(t,l):()=>'';
+ const notes=(r.voiceNotes38||[]).map((t,i)=>'<div class="speakRow"><p class="transcript grow">'+esc(t)+'</p>'+spk(t,'Listen to voice feedback '+(i+1))+'</div>').join('');
  return (notes?more22('delivery38','Voice feedback',notes):'')+
   (voiceOnly38(r)?btn('voiceOnly38',notes?'Review audio again':'Add audio-only feedback','btn alt','mic'):'');
 }
@@ -724,14 +728,15 @@ function receiveAudio22(v){
 }
 function shadowReport22(r,can,facts,compare,source,actions,saving){
  const a=r.ai;
- const targets=(a.targets||[]).length?section('Focus sounds and stress')+a.targets.slice(0,3).map((t,i)=>
-  box('<div class="row"><b>'+esc(t.word||'Target '+(i+1))+'</b>'+(t.target_sound_or_stress?pil(t.target_sound_or_stress):'')+'</div>'+
+ const spk=typeof speakIcon==='function'?(t,l)=>speakIcon(t,l):()=>'';
+ const targets=(a.targets||[]).length?section('Focus sounds and stress',spk((a.targets||[]).slice(0,3).map(t=>[t.word,t.observed,t.drill].filter(Boolean).join('. ')).join(' '),'Listen to focus sounds'))+a.targets.slice(0,3).map((t,i)=>
+  box('<div class="row"><b>'+esc(t.word||'Target '+(i+1))+'</b>'+(t.target_sound_or_stress?pil(t.target_sound_or_stress):'')+spk([t.word,t.observed,t.drill].filter(Boolean).join('. '),'Listen to '+(t.word||'target '+(i+1)))+'</div>'+
    (t.observed?'<p><small>Heard · </small>'+esc(t.observed)+'</p>':'')+
    (t.drill?'<p><small>Drill · </small>'+esc(t.drill)+'</p>':'')+
    (t.word||t.drill?'<div class="tools">'+btn('speakShadowTarget','Listen','soft','sound',i)+'</div>':''))).join(''):
   (a.word_notes?.length?'':box('<p>No specific sound or stress drills were returned for this take.</p>'));
  return pronStage(r,'review',more22('geminiPron22','Saved feedback',
-  '<article class="coach review22">'+eyebrow('Pronunciation feedback · '+(a.confidence==='medium'?'Medium':'Low')+' confidence')+
+  '<article class="coach review22"><div class="speakRow">'+eyebrow('Pronunciation feedback · '+(a.confidence==='medium'?'Medium':'Low')+' confidence')+spk([a.chunk_drill||a.focus,a.strength].filter(Boolean).join('. '),'Listen to pronunciation feedback')+'</div>'+
   '<h2>'+esc(a.chunk_drill||a.focus)+'</h2>'+
   (a.strength?'<p>'+esc(a.strength)+'</p>':'')+
   '</article>'+
@@ -900,12 +905,14 @@ function compare37(r,rows){
 }
 function detailedCoach35(r){
  const a=r.ai,level=r.level||state.level,next=rewriteTarget22(level);
- const line35=(label,text)=>text?'<div class="answerLine35"><small>'+esc(label)+'</small><p>'+esc(text)+'</p></div>':'';
+ const spk=typeof speakIcon==='function'?(t,l)=>speakIcon(t,l):()=>'';
+ const line35=(label,text)=>text?'<div class="answerLine35"><div class="speakRow"><small>'+esc(label)+'</small>'+spk(text,'Listen to '+label)+'</div><p>'+esc(text)+'</p></div>':'';
  const notes=[['What went well',a.strength],['What to improve',a.focus],['Coach’s observations',a.evidence],['Next exercise',a.drill]];
  const seen=new Set();
+ const coachTexts=[];
  const coach=notes.map(([label,text])=>{
   if(typeof text!=='string'||!text.trim()||seen.has(text))return '';
-  seen.add(text);return line35(label,text);
+  seen.add(text);coachTexts.push(label+'. '+text);return line35(label,text);
  }).join('');
  const rows=discussionRows35(r),reviews=new Map((a.answerReviews||[]).map(v=>[v.id,v]));
  const compare=(current,upgrade,why)=>line35('Corrected · '+level,current)+
@@ -914,21 +921,23 @@ function detailedCoach35(r){
   line35('Your transcript',a.transcript||r.caption);
  const audio=r.audioReview23&&a.transcript?more22('audioText35','Audio transcript',line35('From the recording',a.transcript)):'';
  const skipped=deviceEsl31(r)?remaining31(r)?.questions||[]:[];
- const unanswered=skipped.length?'<h3>Unanswered questions</h3>'+skipped.map((q,i)=>line35('Question '+(i+1),q)).join(''):'';
+ const unanswered=skipped.length?'<div class="speakRow"><h3>Unanswered questions</h3>'+spk(skipped.join('. '),'Listen to unanswered questions')+'</div>'+skipped.map((q,i)=>line35('Question '+(i+1),q)).join(''):'';
+ const coachHeading='<div class="speakRow"><h2>Coach feedback</h2>'+spk(coachTexts.join(' '),'Listen to all coach feedback')+'</div>';
  const upgrades=validUpgrades37(r);
- if(upgrades.length)return '<section class="coachNotes35"><h2>Coach feedback</h2>'+coach+'</section>'+compare37(r,upgrades)+unanswered+audio;
+ if(upgrades.length)return '<section class="coachNotes35">'+coachHeading+coach+'</section>'+compare37(r,upgrades)+unanswered+audio;
  const exchanges=rows.map(row=>{
   const review=reviews.get(row.id);
   const missing=row.answer&&(!review?.corrected||(next!==level&&!review?.upgrade));
-  return '<article class="exchange35"><h3>'+esc(row.prompt?'Question '+row.id:'Answer '+row.id)+'</h3>'+
+  const heading=row.prompt?'Question '+row.id:'Answer '+row.id;
+  return '<article class="exchange35"><div class="speakRow"><h3>'+esc(heading)+'</h3>'+spk([row.prompt,row.answer,review?.coach].filter(Boolean).join('. '),'Listen to '+heading)+'</div>'+
    line35('Partner',row.prompt)+line35('Your answer',row.answer||'No answer captured.')+
    (review?compare(review.corrected,review.upgrade,review.coach):'')+
    (missing?'<small>Not all versions were returned for this answer.</small>':'')+'</article>';
  }).join('');
  const example=compare(a[level.toLowerCase()],a[next.toLowerCase()],a.rewriteWhy);
- return '<section class="coachNotes35"><h2>Coach feedback</h2>'+coach+'</section>'+
+ return '<section class="coachNotes35">'+coachHeading+coach+'</section>'+
   (rows.length?'<h2>Discussion transcript</h2>'+exchanges+unanswered:'<h2>Transcript</h2>'+transcript)+audio+
-  (example&&(!rows.length||!reviews.size)?'<section class="exchange35"><h3>Session example</h3>'+line35('Original excerpt',a.original)+example+'</section>':'');
+  (example&&(!rows.length||!reviews.size)?'<section class="exchange35"><div class="speakRow"><h3>Session example</h3>'+spk([a[next.toLowerCase()]||a[level.toLowerCase()],a.rewriteWhy].filter(Boolean).join('. '),'Listen to session example')+'</div>'+line35('Original excerpt',a.original)+example+'</section>':'');
 }
 function primaryRecommendation32(r){
  const a=r?.ai||{};
@@ -998,6 +1007,7 @@ function reportSections32(r,previous,details){
  const unit=grammar.id?list(line(murphyTitle(grammar.id),'Recommended grammar · Unit '+grammar.id,'book','unit',grammar.id)):'';
  const view=state.prefs.feedbackView||'Balanced';
  const expand=html=>view==='Detailed'?html.replace(/<details class="card more22" id="(analysis22|grammar32)">/g,'<details class="card more22" id="$1" open>'):html;
+ const spk32=typeof speakIcon==='function'?(t,l)=>speakIcon(t,l):()=>'';
  const takeawayDiff=(()=>{
   if(rec.kind!=='correction'||!rec.correction?.said||!rec.correction?.better)return '';
   const [origHtml,fixHtml]=mistakeComparison32(rec.correction.said,rec.correction.better);
@@ -1005,7 +1015,7 @@ function reportSections32(r,previous,details){
   const shortWhy=whyText.match(/^.{1,160}?[.!?](?=\s|$)/)?.[0]||whyText;
   return '<div class="feedbackHeroDiff">'+
    '<div class="diffRow"><small>You said</small><p class="said">'+origHtml+'</p></div>'+
-   '<div class="diffRow fixed"><small>Try</small><p><b>'+fixHtml+'</b></p></div>'+
+   '<div class="diffRow fixed"><div class="speakRow"><small>Try</small>'+spk32(rec.correction.better+(shortWhy?'. '+shortWhy:''),'Listen to suggested fix')+'</div><p><b>'+fixHtml+'</b></p></div>'+
    (shortWhy?'<p class="diffWhy">'+esc(shortWhy)+'</p>':'')+'</div>';
  })();
  const summary=view==='Quick'&&count?correctionPanel(r,'Quick'):quickReview22(r,true);
@@ -1020,7 +1030,7 @@ function reportSections32(r,previous,details){
  const task=clean20(a.drill||a.focus||'',4000);
  const question=task.match(/(?:^|['“"‘]|[.:!]\s+)([^'“"‘.!?]{5,150}\?)/)?.[1];
  const prompt=question||task.match(/^.{1,160}?[.!?](?=\s|$)/)?.[0]||(task.length<=160?task:'Record a new answer');
- const plan='<article class="challenge32">'+eyebrow('Speaking challenge')+'<h2>'+esc(prompt)+'</h2>'+
+ const plan='<article class="challenge32"><div class="speakRow">'+eyebrow('Speaking challenge')+spk32(prompt,'Listen to speaking challenge')+'</div><h2>'+esc(prompt)+'</h2>'+
   (task!==prompt?more22('tips32','Full instructions','<p>'+esc(task)+'</p>'):'')+
   btn('drill','Record a new answer','btn','mic')+'</article>'+
   (active==='practice'&&typeof SpeakingPractice40!=='undefined'&&SpeakingPractice40.reportExercise(r,rec)?btn('transfer40','Speak in a new situation','btn alt','mic','report'):'')+

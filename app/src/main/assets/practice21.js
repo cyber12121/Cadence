@@ -121,17 +121,20 @@ function pronTiming21(words,units){
   const u=units[i],raw=u[0]||'',peak=u[1],energy=u[2];
   const conf=Number.isFinite(u[3])&&u[3]>=0&&u[3]<=1?u[3]:null;
   const dur=Number.isFinite(u[4])&&u[4]>0?u[4]:30;
+  const pitchHz=Number.isFinite(u[5])&&u[5]>=60&&u[5]<=600?Math.round(u[5]):0;
   if(i+1<units.length&&(units[i+1][0]||'')==='˞'){
    const next=units[i+1];
    const nextConf=Number.isFinite(next[3])&&next[3]>=0&&next[3]<=1?next[3]:conf;
    const nextDur=Number.isFinite(next[4])&&next[4]>0?next[4]:30;
+   const nextPitch=Number.isFinite(next[5])&&next[5]>=60&&next[5]<=600?Math.round(next[5]):0;
+   const mergedPitch=pitchHz&&nextPitch?Math.round((pitchHz+nextPitch)/2):(pitchHz||nextPitch);
    for(const ph of zipaPhones(raw+'˞')){
     rawMerged.push({ph,peak,endPeak:next[1],energy:Math.max(energy,next[2]),
-     conf:conf!==null&&nextConf!==null?(conf+nextConf)/2:(conf??nextConf),dur:dur+nextDur});
+     conf:conf!==null&&nextConf!==null?(conf+nextConf)/2:(conf??nextConf),dur:dur+nextDur,pitchHz:mergedPitch});
    }
    i++;continue;
   }
-  for(const ph of zipaPhones(raw))rawMerged.push({ph,peak,endPeak:peak,energy,conf,dur});
+  for(const ph of zipaPhones(raw))rawMerged.push({ph,peak,endPeak:peak,energy,conf,dur,pitchHz});
  }
  if(!rawMerged.length)return;
  const phones=words.flatMap(w=>w.phones.filter(p=>p.heard&&!p.geminate));
@@ -156,6 +159,8 @@ function pronTiming21(words,units){
   p.confidence=confs.length?confs.reduce((a,b)=>a+b,0)/confs.length:null;
   const durSum=slice.reduce((s,u)=>s+u.dur,0);
   p.duration=Math.max(30,durSum||p.endPeak-p.peak+30);
+  const pitches=slice.map(s=>s.pitchHz).filter(n=>n>=60&&n<=600).sort((a,b)=>a-b);
+  p.pitchHz=pitches.length?pitches[Math.floor(pitches.length/2)]:0;
   pos=matchedIdx+matchedLen;
  }
  for(const w of words){
@@ -167,17 +172,48 @@ function pronTiming21(words,units){
   for(const p of timed)p.clip=clip(p.peak,p.endPeak);
   const vowels=timed.filter(p=>/^[ɑæʌɔaɛɝeɪioʊuəɚ]/u.test(p.expected));
   if(w.stress&&vowels.length>=Math.max(2,w.stress)){
-   for(const v of vowels)v.prominence=Math.round((v.energy+3*Math.log2(Math.max(30,v.duration||30)/120))*10)/10;
-   const ranked=vowels.slice().sort((a,b)=>b.prominence-a.prominence);
+   const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+   const meanEnergy=vowels.reduce((s,v)=>s+v.energy,0)/vowels.length;
+   const meanDur=vowels.reduce((s,v)=>s+Math.max(30,v.duration||30),0)/vowels.length;
+   const voicedPitches=vowels.map(v=>v.pitchHz).filter(n=>n>=60&&n<=600).sort((a,b)=>a-b);
+   const hasPitch=voicedPitches.length>=2;
+   const medPitch=hasPitch?voicedPitches[Math.floor(voicedPitches.length/2)]:0;
+   const metrics=[];
+   for(let vi=0;vi<vowels.length;vi++){
+    const v=vowels[vi];
+    const dur=Math.max(30,v.duration||30);
+    const intensityDelta=v.energy-meanEnergy;
+    const durationScore=6*Math.log2(dur/Math.max(30,meanDur));
+    const pitchSemi=hasPitch&&v.pitchHz?12*Math.log2(v.pitchHz/medPitch):0;
+    const combined=hasPitch
+     ?(0.40*intensityDelta+0.35*durationScore+0.25*(2.2*pitchSemi))
+     :(0.55*intensityDelta+0.45*durationScore);
+    v.prominence=Math.round((v.energy+combined)*10)/10;
+    v.stressScore=Math.round(combined*10)/10;
+    metrics.push({
+     syllableIndex:vi+1,
+     hint:guide?.[vi]?.hint||('Syll '+(vi+1)),
+     strong:vi+1===w.stress,
+     pitchHz:v.pitchHz||0,
+     pitchSemi:Math.round(pitchSemi*10)/10,
+     durationMs:Math.round(dur),
+     intensityDb:Math.round(v.energy*10)/10,
+     prominence:v.stressScore
+    });
+   }
+   w.stressMetrics=metrics;
+   const ranked=vowels.slice().sort((a,b)=>b.stressScore-a.stressScore);
    const energyRanked=vowels.slice().sort((a,b)=>b.energy-a.energy);
    if(w.status==='match'&&energyRanked[0].energy-energyRanked[1].energy>=4&&energyRanked[0].energy>-50)
     w.loudest=vowels.indexOf(energyRanked[0])+1;
-   const gap=ranked[0].prominence-(ranked[1]?.prominence??0);
+   const gap=ranked[0].stressScore-(ranked[1]?.stressScore??0);
    const top=vowels.indexOf(ranked[0])+1;
-   if((top!==w.stress||gap<2.5)&&ranked[0].energy>-55){
-    const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+   w.stressFactors={hasPitch,expected:w.stress,heard:top,gap:Math.round(gap*10)/10};
+   if((top!==w.stress||gap<1.6)&&ranked[0].energy>-55){
     const hint=guide?.[w.stress-1]?.hint?.toLowerCase()||'';
     if(hint)w.stressHint={expected:w.stress,heard:top,gap:Math.round(gap*10)/10,syllable:hint,
+     hasPitch,factors:hasPitch?'Pitch, duration & intensity':'Duration & intensity',
+     breakdown:metrics,
      message:'Try stressing the syllable \u201c'+hint+'\u201d'};
    }
   }
@@ -202,6 +238,7 @@ function pronAligned21(r){
     entry.result.band=scored.band;
    }
   }
+  if(typeof zipaScoreSyllables==='function')zipaScoreSyllables(entry.result.words);
   if(isPair&&typeof zipaPairContrastCheck==='function'){
    const pDef=phonePair21(r.phone21),side=r.phone21%2;
    const check=zipaPairContrastCheck(entry.result.words,pDef[2+side],pDef[2+(1-side)],pDef[1-side],entry.result.score);
@@ -267,7 +304,66 @@ function pronBvCard21(action,label,iconName,val){
   '<span class="psBvCardLabel">'+esc(label)+'</span>'+
   '<span class="psBvCardPlay" aria-hidden="true">'+ic('play',14)+'</span></button>';
 }
-function pronSoundRowHtml21(p,previous,wi,pi,playable,word){
+let pronMouthState21={part:'tongue',mode:'start',compare:false};
+const pronDemos21=[
+ {id:'th-unvoiced',sound:'θ',contrast:'s',title:'Voiceless TH /θ/',subtitle:'think · bath · Thursday',
+  steps:['Rest the very tip of your tongue gently between your upper and lower front teeth.','Keep your throat completely still — no vibration.','Blow a steady, soft stream of air over the tongue tip without snapping it back.'],
+  tip:'Avoid pulling the tongue behind the teeth (which turns /θ/ into /s/ or /t/).',
+  words:['think','three','Thursday'],sentence:'I think three friends arrive on Thursday.'},
+ {id:'th-voiced',sound:'ð',contrast:'d',title:'Voiced TH /ð/',subtitle:'this · mother · breathe',
+  steps:['Place the tongue tip lightly against the edge of the upper front teeth.','Turn on your voice in your throat — you should feel a gentle buzz on your fingers.','Let voiced air flow continuously instead of stopping it like /d/.'],
+  tip:'Touch your neck: /ð/ vibrates continuously while /d/ is a quick tap behind the teeth.',
+  words:['this','mother','breathe'],sentence:'This weather makes it easier to breathe.'},
+ {id:'american-r',sound:'ɹ',contrast:'l',title:'English R /ɹ/',subtitle:'red · right · around',
+  steps:['Pull the tongue tip slightly back and up without touching the roof of your mouth.','Bunch the sides of the tongue lightly against the upper back teeth.','Round your lips slightly forward as you voice the sound.'],
+  tip:'If the tongue tip touches the ridge behind your teeth, it will sound like /l/.',
+  words:['red','right','around'],sentence:'Turn right around the red corner.'},
+ {id:'l-vs-r',sound:'l',contrast:'ɹ',title:'Light L /l/ vs R /ɹ/',subtitle:'light · glass · really',
+  steps:['Press the very tip of the tongue firmly onto the bumpy ridge behind your upper teeth.','Keep the sides of your tongue relaxed so air flows around both sides.','Release cleanly into the vowel without rounding your lips.'],
+  tip:'Feel the firm tongue-tip contact for /l/, versus zero contact for /ɹ/.',
+  words:['light','late','glass'],sentence:'The light stayed on until late.'},
+ {id:'ih-vs-ee',sound:'ɪ',contrast:'i',title:'Short IH /ɪ/ vs Long EE /i/',subtitle:'ship · live · sit',
+  steps:['Relax your lips and cheeks — do not pull them into a wide smile.','Keep the tongue slightly lower and looser than in /i/ ("see").','Make the vowel quick and crisp rather than stretched.'],
+  tip:'Smile and hold for /i/ ("sheep"); relax and keep it short for /ɪ/ ("ship").',
+  words:['ship','live','sit'],sentence:'The ship carried six bags of rice.'},
+ {id:'ae-vs-eh',sound:'æ',contrast:'ɛ',title:'Open AE /æ/ vs EH /ɛ/',subtitle:'bad · cap · matter',
+  steps:['Drop your jaw noticeably lower than for /ɛ/ ("bed").','Spread the corners of your mouth slightly while keeping the tongue tip behind the lower teeth.','Keep the front of the tongue low and flat.'],
+  tip:'Put two fingers vertically between your teeth to feel the wider jaw opening for /æ/.',
+  words:['bad','cap','matter'],sentence:'Put the black cap back in the bag.'},
+ {id:'v-vs-w',sound:'v',contrast:'w',title:'Labiodental V /v/ vs W /w/',subtitle:'vine · very · save',
+  steps:['Tuck your lower lip lightly under the edge of your upper front teeth.','Do not round your lips into a circle (that makes /w/).','Turn on your voice and push steady air through the lip-teeth gap.'],
+  tip:'Feel the buzz on your lower lip against your top teeth for /v/.',
+  words:['vine','very','van'],sentence:'The van carried very fresh vines.'},
+ {id:'sh-vs-s',sound:'ʃ',contrast:'s',title:'SH /ʃ/ vs S /s/',subtitle:'she · ship · finish',
+  steps:['Pull the tongue slightly farther back from the teeth than for /s/.','Push your lips forward into a soft, rounded trumpet shape.','Release a wide, hush-like stream of air without voice.'],
+  tip:'Think of a quiet "shh" — lips forward and wide air channel, unlike sharp narrow /s/.',
+  words:['she','ship','finish'],sentence:'She should finish before the ship sails.'},
+ {id:'velar-ng',sound:'ŋ',contrast:'n',title:'Velar NG /ŋ/',subtitle:'sing · long · morning',
+  steps:['Keep the tongue tip down behind your lower teeth.','Raise the back of the tongue to touch the soft palate (same spot as /k/ or /ɡ/).','Let the voiced sound resonate smoothly through your nose without adding a hard /ɡ/.'],
+  tip:'Do not let the tongue tip rise to the front ridge (that makes /n/).',
+  words:['sing','long','morning'],sentence:'Singing in the morning takes a long breath.'},
+ {id:'word-stress',sound:'ə',contrast:'ʌ',title:'Word Stress & Schwa /ə/',subtitle:'de-VEL-op · pho-TOG-ra-phy',
+  steps:['Lift pitch, hold the vowel longer, and speak slightly louder on the stressed syllable.','Relax your jaw completely on unstressed syllables into a quick, soft schwa /ə/.','Keep clear contrast between strong peaks and light valleys.'],
+  tip:'English stress combines pitch, length, and volume — not volume alone.',
+  words:['develop','photograph','comfortable'],sentence:'We can develop a comfortable plan today.'}
+];
+function pronDemoForSound21(sound){
+ if(!sound)return null;
+ return pronDemos21.find(d=>d.sound===sound||d.contrast===sound)||null;
+}
+function pronMouthPartCue21(sound,part){
+ const group=choices=>choices.split(' ').includes(sound);
+ const rounded=group('w u ʊ ɔ oʊ ɔɪ ʃ ʒ tʃ dʒ'),closed=group('b p m'),lip=group('v f');
+ const unvoiced=group('θ s f ʃ tʃ p t k h'),stop=group('p b t d k ɡ'),nasal=group('m n ŋ');
+ if(part==='lips')return closed?'Press both lips firmly together to block air before release.':lip?'Lightly touch upper front teeth onto the lower lip.':rounded?'Push lips forward into a soft rounded shape.':'Keep lips relaxed and slightly parted.';
+ if(part==='teeth')return group('θ ð')?'Place the tongue tip gently between the front teeth edges.':lip?'Rest upper front teeth lightly on the lower lip.':'Keep teeth slightly apart so air flows cleanly.';
+ if(part==='ridge')return group('t d n l')?'Touch the tongue tip firmly to the bumpy alveolar ridge behind the upper teeth.':group('s z')?'Bring the tongue close to the ridge, leaving a narrow air groove.':group('ʃ ʒ tʃ dʒ ɹ ɝ ɚ')?'Keep the tongue just behind the ridge without touching it.':'The ridge stays clear for this sound.';
+ if(part==='tongue')return zipaTips[sound]||'Shape the tongue steadily and keep the jaw relaxed.';
+ if(part==='voice')return unvoiced?'Vocal cords stay open and still — no throat vibration.':'Vocal cords vibrate — touch your throat to feel the buzz.';
+ if(part==='air')return stop?'Build brief air pressure behind the closure, then release cleanly.':nasal?'Air flows smoothly out through the nose while the mouth stays sealed.':'Release a steady, unbroken stream of air.';
+ return zipaTips[sound]||'Copy the mouth shape and listen carefully.';
+}
+function pronSoundRowHtml21(p,previous,wi,pi,playable,word,prevPhone,nextPhone){
  const key=wi+'-'+pi;
  const score=Number.isFinite(p.score)?Math.round(p.score):null;
  const bandCls=pronBandClass21(score);
@@ -286,6 +382,9 @@ function pronSoundRowHtml21(p,previous,wi,pi,playable,word){
   :p.kind==='insertion'?' <span class="psBvStatus is-sub">Extra</span>'+heardChip
   :p.kind==='substitution'?' <span class="psBvStatus is-sub">You said</span>'+heardChip
   :' <span class="psBvStatus is-ok">Clear</span>';
+ const diag=p.status==='practice'&&typeof zipaPhonemeDiagnostic==='function'
+  ?zipaPhonemeDiagnostic(p.expected,p.heard,p.kind,word,prevPhone,nextPhone):null;
+ const diagHtml=diag?'<div class="psDiagNote"><span class="psDiagTag">'+esc(diag.category.replace(/_/g,' '))+'</span><span>'+esc(diag.title)+'</span></div>':'';
  const cards=[];
  if(p.status==='practice'){
   if(p.kind==='substitution'){
@@ -306,7 +405,7 @@ function pronSoundRowHtml21(p,previous,wi,pi,playable,word){
   (score==null?'':' <span class="psBvPct'+bandCls+'">'+score+'%</span>')+
   statusHtml+
   (delta?' <span class="psBvDelta">'+delta+'</span>':'')+
-  '</div>'+
+  '</div>'+diagHtml+
   (cards.length?'<div class="psBvCards">'+cards.join('')+'</div>':'')+
   '</div>';
 }
@@ -326,17 +425,25 @@ function pronWordSheet21(r,w,index){
  const prevWord=last?.word===w.word&&last.status!=='uncertain'?last:null;
  const usable=w.status!=='uncertain'&&w.phones?.length;
  const wordBand=pronBandClass21(w.score);
- const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
- const syllables=guide?.length
+ const scoredSylls=Array.isArray(w.syllables)&&w.syllables.length?w.syllables:null;
+ const guide=!scoredSylls&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+ const syllables=scoredSylls
+  ?'<div class="psBvSyllables is-interactive" aria-label="Syllables — tap a syllable to practise it">'+scoredSylls.map((s,si)=>{
+    const sBand=Number.isFinite(s.score)?pronBandClass21(s.score):wordBand;
+    const sPct=Number.isFinite(s.score)?'<small class="psBvSyllPct">'+Math.round(s.score)+'%</small>':'';
+    return '<button class="psBvSyllBtn'+(s.strong?' is-strong':'')+sBand+'" type="button" data-a="pronSyllSheet21" data-v="'+index+'-'+si+'" aria-label="Practise syllable '+esc(s.hint)+(Number.isFinite(s.score)?' '+Math.round(s.score)+' percent':'')+'"><span>'+esc(s.hint)+'</span>'+sPct+'</button>';
+   }).join('<span class="psBvSyllSep" aria-hidden="true"></span>')+'</div>'
+  :guide?.length
   ?'<div class="psBvSyllables'+wordBand+'" aria-label="Syllables">'+guide.map(p=>'<span class="psBvSyll'+(p.strong?' is-strong':'')+'">'+esc(p.hint)+'</span>').join('<span class="psBvSyllSep" aria-hidden="true"></span>')+'</div>'
   :'<div class="psBvSyllables'+wordBand+'"><span class="psBvSyll is-strong">'+esc(w.word)+'</span></div>';
+ const syllHint=scoredSylls&&scoredSylls.length>1?'<small class="psSyllTapHint">Tap any syllable to replay or record it separately</small>':'';
  const phoneStrip=usable?'<div class="psBvPhoneStrip" aria-label="Sounds">'+w.phones.filter(p=>p.expected).map(p=>
   '<span class="psBvPhoneTok'+pronBandClass21(p.score)+'">'+esc(pronSoundLabel21(p.expected))+'</span>').join('<span class="psBvPhoneDot" aria-hidden="true">·</span>')+'</div>':'';
  const stress=usable&&w.stressHint?'<button class="psBvStressPill" type="button" data-a="pronStress21" data-v="'+index+'"><span class="psBvStressStar" aria-hidden="true">'+ic('bolt',15)+'</span><span>'+esc(w.stressHint.message)+'</span>'+ic('right',15)+'</button>':'';
  // An insertion must not shift the comparison with the previous target sound.
  const oldPhones=prevWord?.phones.filter(p=>p.expected)||[];
  let ordinal=0;
- const rows=usable?w.phones.map((p,i)=>pronSoundRowHtml21(p,p.expected?oldPhones[ordinal++]:null,index,i,playable,w.word)).join(''):'';
+ const rows=usable?w.phones.map((p,i)=>pronSoundRowHtml21(p,p.expected?oldPhones[ordinal++]:null,index,i,playable,w.word,w.phones[i-1]?.expected||'',w.phones[i+1]?.expected||'')).join(''):'';
  const saved=!!r.star20;
  const topBar='<div class="psBvTop">'+
   '<div class="psBvTopLeft">'+
@@ -354,12 +461,41 @@ function pronWordSheet21(r,w,index){
   '</div>';
  sheet(w.word,'<div class="psBvSheet">'+topBar+
   '<div class="psBvScroll">'+
-  '<div class="psBvHero">'+syllables+phoneStrip+stress+playback+'</div>'+
+  '<div class="psBvHero">'+syllables+syllHint+phoneStrip+stress+playback+'</div>'+
   (rows?'<div class="psBvSounds">'+rows+'</div>':'<p class="psBvEmpty">'+esc(w.reason||'No reliable sound comparison for this word.')+'</p>')+
   '<small class="psBvFootNote">Offline ZIPA estimates. Short clips may include neighbouring sounds.</small>'+
   '</div>'+
   '<div class="psBvFoot"><button class="psBvCloseBtn" type="button" data-a="dismiss">Close</button></div>'+
   '</div>');
+}
+function pronSyllableSheet21(r,wi,si){
+ const w=pronAligned21(r)?.words?.[wi];
+ const s=w?.syllables?.[si];
+ if(!w||!s)return;
+ const playable=r.guided21===true||canPlay(r);
+ const key=wi+'-'+si;
+ const phoneChips=(s.phones||[]).filter(p=>p.expected||p.heard).map(p=>
+  '<span class="psSyllPhonePill'+pronBandClass21(p.score)+'"><b>'+esc(pronSoundLabel21(p.expected||p.heard))+'</b> <small>/'+esc(p.expected||p.heard)+'/'+(Number.isFinite(p.score)?' '+Math.round(p.score)+'%':'')+'</small></span>'
+ ).join('');
+ const metrics=[
+  Number.isFinite(s.duration)&&s.duration>0?Math.round(s.duration)+' ms':'',
+  Number.isFinite(s.pitchHz)&&s.pitchHz>0?Math.round(s.pitchHz)+' Hz':'',
+  Number.isFinite(s.energy)?Math.round(s.energy)+' dB':''
+ ].filter(Boolean);
+ sheet('Syllable · '+s.hint,
+  '<div class="psSheetWord psSyllSheet">'+
+  (Number.isFinite(s.score)?'<div class="psSyllSheetGauge">'+pronBvGaugeHtml21(s.score)+'</div>':'')+
+  '<p class="psSyllSheetTitle"><b>'+esc(s.hint)+'</b> in “'+esc(w.word)+'” · <span class="psSyllRole">'+(s.strong?'Stressed syllable':'Unstressed syllable')+'</span></p>'+
+  (phoneChips?'<div class="psSyllPhoneRow">'+phoneChips+'</div>':'')+
+  (metrics.length?'<p class="psSyllMetrics">'+esc(metrics.join(' · '))+'</p>':'')+
+  '<div class="psBvPlayback">'+
+   '<button class="psBvPlayPill" type="button" data-a="pronHearSyll21" data-v="'+key+'">'+ic('sound',18)+'<span>Coach</span></button>'+
+   '<button class="psBvPlayPill" type="button" data-a="pronSliceSyll21" data-v="'+key+'"'+(playable&&s.clip?'':' disabled')+'>'+ic('play',18)+'<span>Your slice</span></button>'+
+  '</div>'+
+  (!r.guided21?'<div class="psSyllRecWrap">'+btn('pronRecordSyll21','Record “'+s.hint.toLowerCase()+'”','btn','mic',key)+'</div>':'')+
+  '<small>Aligned audio slice for this syllable. Record it alone to lock in the mouth shape, then say the full word.</small>'+
+  '</div>',
+  btn('pronWord21','Back to '+w.word,'btn alt','back',wi)+btn('dismiss','Close','link'));
 }
 function pronSoundPick21(r,wi,pi){
  const w=pronAligned21(r)?.words?.[wi];
@@ -368,16 +504,21 @@ function pronSoundPick21(r,wi,pi){
 }
 function pronExplainSheet21(r,wi,pi){
  const pick=pronSoundPick21(r,wi,pi); if(!pick)return;
- const {w,p}=pick, tip=zipaTips[p.expected]||p.tip||'Listen to the model and copy the mouth movement.';
+ const {w,p}=pick;
+ const prevP=w.phones[pi-1]?.expected||'',nextP=w.phones[pi+1]?.expected||'';
+ const diag=typeof zipaPhonemeDiagnostic==='function'
+  ?zipaPhonemeDiagnostic(p.expected,p.heard,p.kind,w.word,prevP,nextP):null;
+ const tip=diag?.cue||zipaTips[p.expected]||p.tip||'Listen to the model and copy the mouth movement.';
  const expLabel=pronSoundLabel21(p.expected), heardLabel=pronSoundLabel21(p.heard);
- const reason=p.kind==='substitution'?'ZIPA heard '+heardLabel+' (/'+p.heard+'/) where the target is '+expLabel+' (/'+p.expected+'/).':
+ const reason=diag?.detail||(p.kind==='substitution'?'ZIPA heard '+heardLabel+' (/'+p.heard+'/) where the target is '+expLabel+' (/'+p.expected+'/).':
   p.kind==='omission'?'The '+expLabel+' (/'+p.expected+'/) sound was not detected in this take.':
-  p.kind==='insertion'?'An extra '+heardLabel+' (/'+p.heard+'/) sound was detected.':'This sound matched the target well.';
+  p.kind==='insertion'?'An extra '+heardLabel+' (/'+p.heard+'/) sound was detected.':'This sound matched the target well.');
  sheet('Explain my mistake',
   '<div class="psSheetWord">'+
+  (diag?'<div class="psDiagBanner"><span class="psDiagTag">'+esc(diag.category.replace(/_/g,' '))+'</span><b>'+esc(diag.title)+'</b></div>':'')+
   '<p><b>'+esc(w.word)+' · '+esc(pronSoundLabel21(p.expected||p.heard))+' (/'+esc(p.expected||p.heard)+'/)</b> '+esc(reason)+'</p>'+
   (Number.isFinite(p.score)?'<p class="psSheetEstimate">Practice estimate for this sound: <b class="psSoundScore'+pronBandClass21(p.score)+'">'+Math.round(p.score)+'%</b></p>':'')+
-  box('<b>Try this</b><p>'+esc(tip)+'</p>')+
+  box('<b>How to fix it</b><p>'+esc(tip)+'</p>')+
   '<div class="psToolRow">'+
   (p.expected?btn('pronWatch21','Mouth guide','soft','book',wi+'-'+pi):'')+
   (p.expected&&p.heard?btn('pronCompare21','Compare sounds','soft','sound',wi+'-'+pi):'')+
@@ -408,46 +549,97 @@ function pronCompareSheet21(r,wi,pi){
   '</div>',
   btn('pronWord21','Back to sounds','btn alt','back',wi)+btn('dismiss','Close','link'));
 }
-// Side view, lips at left. This is a reference position, never a camera diagnosis.
-function pronMouthDiagram21(sound){
- const group=choices=>choices.split(' ').includes(sound);
+// Side view, lips at left. Interactive anatomical diagram (reference position, never a camera diagnosis).
+function pronMouthDiagram21(sound,opts={}){
+ const activeSound=opts.compare&&opts.heard?opts.heard:sound;
+ const part=opts.part||pronMouthState21.part||'tongue';
+ const mode=opts.mode||pronMouthState21.mode||'start';
+ const released=mode==='release';
+ const key=opts.key||'';
+ const group=choices=>choices.split(' ').includes(activeSound);
  const rounded=group('w u ʊ ɔ oʊ ɔɪ ʃ ʒ tʃ dʒ'),closed=group('b p m'),lip=group('v f');
  const unvoiced=group('θ s f ʃ tʃ p t k h'),stop=group('p b t d k ɡ');
- const opening=closed?0:lip?4:group('ɑ æ aɪ aʊ')?29:rounded?10:16;
+ const baseOpen=closed?0:lip?4:group('ɑ æ aɪ aʊ')?29:rounded?10:16;
+ const opening=released?Math.min(30,baseOpen+(closed?12:stop?8:4)):baseOpen;
  const front=rounded?19:29;
- const tip=group('θ ð')?'29 58':group('t d n l')?'64 34':group('s z')?'57 42':
+ const tip=released&&stop?(group('t d')?'66 48':group('k ɡ')?'62 72':'60 64'):
+  group('θ ð')?'29 58':group('t d n l')?'64 34':group('s z')?'57 42':
   group('ɹ ɝ ɚ')?'85 43':group('ʃ ʒ tʃ dʒ')?'78 38':'60 71';
- const arch=group('k ɡ ŋ')?'145 19 151 32':group('j i ɪ eɪ')?'90 18 118 47':
+ const arch=released&&group('k ɡ')?'140 34 151 48':
+  group('k ɡ ŋ')?'145 19 151 32':group('j i ɪ eɪ')?'90 18 118 47':
   group('u w ʊ')?'132 23 151 45':group('æ ɑ aɪ aʊ')?'110 85 151 77':'109 46 151 65';
- const air=stop
+ const air=stop&&!released
   ?'<circle cx="'+(closed?32:group('k ɡ')?136:62)+'" cy="'+(closed?53:group('k ɡ')?36:40)+'" r="7" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="3 2"/>'
-  :'<path d="M98 46 Q62 48 16 54 M22 49 L14 54 L23 58" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3"/>';
+  :'<path d="M98 46 Q62 48 16 54 M22 49 L14 54 L23 58" fill="none" stroke="var(--primary)" stroke-width="'+(released?'2.8':'2')+'" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="'+(released?'none':'4 3')+'"/>';
  const voiceWave=unvoiced?'':'<path d="M174 84 q4 4 0 8 q4 4 0 8 M181 84 q4 4 0 8 q4 4 0 8" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round"/>';
- return '<div class="psMouthWrap"><svg class="psArticulation" viewBox="0 0 210 126" role="img" aria-label="Approximate starting position for /'+esc(sound)+'/ with lips to the left">'+
+ const hotspots=[
+  ['lips',26,48,'Lips'],['teeth',52,44,'Teeth'],['ridge',66,30,'Ridge'],
+  ['tongue',112,72,'Tongue'],['voice',178,92,'Voice'],['air',88,48,'Airflow']
+ ];
+ const dots=key?hotspots.map(([id,cx,cy,lbl])=>
+  '<circle class="psMouthDot'+(part===id?' is-active':'')+'" cx="'+cx+'" cy="'+cy+'" r="'+(part===id?7:5)+'" data-a="pronMouthPart21" data-v="'+esc(id+'|'+key)+'" role="button" tabindex="0" aria-label="'+lbl+'"/>'
+ ).join(''):'';
+ const controls=key?'<div class="psMouthControls">'+
+  '<div class="psMouthPills" role="tablist" aria-label="Articulation step">'+
+   '<button class="psMouthPill'+(mode==='start'?' is-on':'')+'" type="button" data-a="pronMouthMode21" data-v="'+esc('start|'+key)+'">Start</button>'+
+   '<button class="psMouthPill'+(mode==='release'?' is-on':'')+'" type="button" data-a="pronMouthMode21" data-v="'+esc('release|'+key)+'">Release</button>'+
+  '</div>'+
+  (opts.heard&&opts.heard!==sound?'<button class="psMouthPill'+(opts.compare?' is-on':'')+'" type="button" data-a="pronMouthSwap21" data-v="'+esc(key)+'">'+(opts.compare?'Showing You /'+esc(opts.heard)+'/':'Compare /'+esc(opts.heard)+'/')+'</button>':'')+
+ '</div>'+
+ '<div class="psMouthPartTabs">'+hotspots.map(([id,,,lbl])=>
+  '<button class="psMouthTab'+(part===id?' is-on':'')+'" type="button" data-a="pronMouthPart21" data-v="'+esc(id+'|'+key)+'">'+lbl+'</button>'
+ ).join('')+'</div>'+
+ '<p class="psMouthCueBox"><b>'+esc(hotspots.find(h=>h[0]===part)?.[3]||'Tongue')+' (/'+esc(activeSound)+'/):</b> '+esc(pronMouthPartCue21(activeSound,part))+'</p>':'';
+ return '<div class="psMouthWrap"><svg class="psArticulation" viewBox="0 0 210 126" role="img" aria-label="Interactive articulatory diagram for /'+esc(activeSound)+'/ with lips to the left">'+
   '<path d="M42 45 Q62 17 112 23 Q162 24 179 47 L183 101 M41 '+(51+opening)+' Q88 106 160 102" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>'+
   '<path d="M48 40 L46 54 H55 L60 35 Z M49 '+(59+opening)+' l8 1 3 11 -11 -4Z" fill="#f8fafc" stroke="#8792a5"/>'+
   '<path d="M'+tip+' Q'+arch+' Q170 72 170 101 L134 100 Q81 96 '+tip+'Z" fill="#d95b79"/>'+
   '<path d="M44 42 Q'+front+' 46 '+front+' 52 L43 52 M'+(lip?48:front)+' '+(52+opening)+' L43 '+(52+opening)+'" fill="none" stroke="#bd4864" stroke-width="7" stroke-linecap="round"/>'+
-  air+voiceWave+
+  air+voiceWave+dots+
   '<text x="8" y="34" font-size="9" fill="currentColor" opacity=".7">Lips</text>'+
   '<text x="48" y="28" font-size="9" fill="currentColor" opacity=".7">Teeth</text>'+
   '<text x="98" y="92" font-size="9" fill="#ffffff" font-weight="600">Tongue</text>'+
   '</svg><div class="psMouthMeta"><span class="psVoiceBadge '+(unvoiced?'is-unvoiced':'is-voiced')+'">'+(unvoiced?'Unvoiced · air only':'Voiced · throat vibrates')+'</span>'+
-  '<span class="psAirBadge">'+(stop?'Stop &amp; release':'Steady airflow')+'</span></div></div>';
+  '<span class="psAirBadge">'+(stop?(released?'Released burst':'Stop &amp; hold'):'Steady airflow')+'</span></div>'+controls+'</div>';
 }
 function pronWatchSheet21(r,wi,pi){
  const pick=pronSoundPick21(r,wi,pi); if(!pick)return;
- const {w,p}=pick, tip=zipaTips[p.expected]||zipaTips[p.heard]||'Watch the mouth shape and listen for the target sound.';
+ const {w,p}=pick, target=p.expected||p.heard, tip=zipaTips[p.expected]||zipaTips[p.heard]||'Watch the mouth shape and listen for the target sound.';
  const guide=typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+ const demo=pronDemoForSound21(target);
  sheet('Mouth guide',
-  '<div class="psSheetWord">'+pronMouthDiagram21(p.expected||p.heard)+
-  '<p><b>/'+esc(p.expected||p.heard||'')+'/</b> in “'+esc(w.word)+'”</p>'+
+  '<div class="psSheetWord">'+pronMouthDiagram21(target,{key:'w:'+wi+'-'+pi,heard:p.heard,part:pronMouthState21.part,mode:pronMouthState21.mode,compare:pronMouthState21.compare})+
+  '<p><b>/'+esc(target||'')+'/</b> in “'+esc(w.word)+'”</p>'+
   box('<b>Mouth cue</b><p>'+esc(tip)+'</p>')+
   (guide?.length?'<div class="psSheetSyllables">'+guide.map(s=>'<span class="psSyllPart'+(s.strong?' is-strong':'')+'">'+esc(s.hint)+'</span>').join('')+'</div>':'')+
-  '<div class="tools playback">'+btn('pronSaySlow21','Hear slow','soft','sound',w.word)+btn('pronSay21','Hear normal','soft','sound',w.word)+'</div>'+
-  '<small>Side view · approximate starting position. Lips face left. Listen, then try it in a mirror.</small>'+
+  '<div class="tools playback">'+btn('pronSaySlow21','Hear slow','soft','sound',w.word)+btn('pronSay21','Hear normal','soft','sound',w.word)+
+  (demo?btn('pronDemo21','Full step-by-step demo','soft','book',demo.id):'')+'</div>'+
+  '<small>Side view · tap Lips, Teeth, Ridge, Tongue, Voice or Airflow to inspect each articulator.</small>'+
   '</div>',
   btn('pronWord21','Back to sounds','btn alt','back',wi)+btn('dismiss','Close','link'));
+}
+function pronDemosHub21(){
+ sheet('Sound demonstrations',
+  '<p class="psScaleLead">Original step-by-step articulation guides with interactive mouth diagrams and slow Coach audio.</p>'+
+  list(pronDemos21.map(d=>line(d.title,d.subtitle,'book','pronDemo21',d.id)).join('')),
+  btn('dismiss','Close','link'));
+}
+function pronDemoSheet21(demoId){
+ const d=pronDemos21.find(x=>x.id===demoId)||pronDemos21[0];
+ if(!d)return;
+ const stepsHtml='<ol class="psDemoSteps">'+d.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>';
+ const wordBtns='<div class="psDemoWords">'+d.words.map(word=>
+  '<div class="psDemoWordRow"><b>'+esc(word)+'</b><div class="tools playback">'+
+  btn('pronSaySlow21','0.7×','soft','sound',word)+btn('pronSay21','1.0×','soft','sound',word)+'</div></div>'
+ ).join('')+'</div>';
+ sheet(d.title,
+  '<div class="psSheetWord psDemoSheet">'+
+  pronMouthDiagram21(d.sound,{key:'d:'+d.id,heard:d.contrast,part:pronMouthState21.part,mode:pronMouthState21.mode,compare:pronMouthState21.compare})+
+  '<div class="psDemoCard"><b>3-step physical guide</b>'+stepsHtml+'<small>'+esc(d.tip)+'</small></div>'+
+  wordBtns+
+  box('<b>Practice sentence</b><p>“'+esc(d.sentence)+'”</p><div class="tools playback">'+btn('pronSaySlow21','Hear slow','soft','sound',d.words[0])+btn('pronDemoPractice21','Practise this sound','btn','mic',d.id)+'</div>')+
+  '</div>',
+  btn('pronDemosHub21','All demonstrations','btn alt','back')+btn('dismiss','Close','link'));
 }
 function pronScaleSheet21(){
  if(typeof state!=='undefined'&&state?.prefs&&!state.prefs.seenPronScale21)state.prefs.seenPronScale21=true;
@@ -472,6 +664,24 @@ function pronStressSheet21(r,w,index){
  const fmtSylls=(activeIdx)=>guide?.length
   ?guide.map((p,i)=>i===activeIdx?'<strong>'+esc(p.hint)+'</strong>':'<span>'+esc(p.hint)+'</span>').join('<span class="psStressDot">·</span>')
   :'<strong>'+esc(w.word)+'</strong>';
+ const metrics=w.stressMetrics||w.stressHint?.breakdown||[];
+ const maxDur=Math.max(120,...metrics.map(m=>m.durationMs||0));
+ const maxPitch=Math.max(1,...metrics.map(m=>m.pitchHz||0));
+ const minDb=Math.min(-45,...metrics.map(m=>m.intensityDb??-45));
+ const maxDb=Math.max(minDb+10,...metrics.map(m=>m.intensityDb??-20));
+ const barsHtml=metrics.length?'<div class="psStressAcoustic"><small class="psStressFactorLabel">Measured via '+esc(w.stressHint?.factors||(metrics.some(m=>m.pitchHz>0)?'Pitch, duration & intensity':'Duration & intensity'))+'</small>'+
+  metrics.map(m=>{
+   const durPct=Math.max(12,Math.min(100,Math.round(100*(m.durationMs||30)/maxDur)));
+   const intPct=Math.max(12,Math.min(100,Math.round(100*((m.intensityDb??minDb)-minDb)/(maxDb-minDb))));
+   const pitchPct=m.pitchHz>0?Math.max(12,Math.min(100,Math.round(100*m.pitchHz/maxPitch))):0;
+   return '<div class="psStressMetricRow'+(m.strong?' is-target':'')+'">'+
+    '<div class="psStressMetricHead"><b>'+esc(m.hint)+'</b>'+(m.strong?'<span class="psStressTargetTag">Target</span>':'')+'</div>'+
+    '<div class="psStressBars">'+
+     (pitchPct?'<div class="psStressBarLine"><span>Pitch</span><i style="width:'+pitchPct+'%"></i><em>'+m.pitchHz+' Hz</em></div>':'')+
+     '<div class="psStressBarLine"><span>Length</span><i style="width:'+durPct+'%"></i><em>'+m.durationMs+' ms</em></div>'+
+     '<div class="psStressBarLine"><span>Volume</span><i style="width:'+intPct+'%"></i><em>'+m.intensityDb+' dB</em></div>'+
+    '</div></div>';
+  }).join('')+'</div>':'';
  sheet('Word Stress',
   '<div class="psStressSheet">'+
   '<div class="psStressHead"><span class="psStressBolt" aria-hidden="true">'+ic('bolt',18)+'</span><b>Word Stress</b></div>'+
@@ -483,7 +693,7 @@ function pronStressSheet21(r,w,index){
    '<div class="psStressRow is-coach"><span class="psStressMark is-good" aria-hidden="true">'+ic('tick',14)+'</span>'+
    '<div class="psStressText"><small>Correct</small><div class="psStressWord">'+fmtSylls(targetIdx)+'</div></div>'+
    '<button class="psStressPlay" type="button" data-a="pronHear21" data-v="'+index+'" aria-label="Hear Coach">'+ic('sound',18)+'</button></div>'+
-  '</div>'+
+  '</div>'+barsHtml+
   '<button class="psBvCloseBtn" type="button" data-a="pronWord21" data-v="'+index+'">See all sounds</button>'+
   '</div>');
 }
@@ -516,6 +726,50 @@ function pronAction(a,id,el,guided=null){
  const usable=result&&!result.flagged;
  const v=el?.dataset.v??id;
  if(a==='pronScale21'){pronScaleSheet21();return true}
+ if(a==='pronDemosHub21'){pronDemosHub21();return true}
+ if(a==='pronDemo21'){pronDemoSheet21(String(v||''));return true}
+ if(a==='pronDemoPractice21'){
+  const d=pronDemos21.find(x=>x.id===String(v||''));
+  if(d){
+   const targets=[...d.words,d.sentence].map((prompt,i)=>({id:'demo-'+d.id+'-'+i,prompt}));
+   startPronSet({skill:'free',targets});
+  }
+  return true;
+ }
+ if(a==='pronWeakPractice21'){startWeakSoundSession21();return true}
+ if(a==='pronMouthPart21'||a==='pronMouthMode21'||a==='pronMouthSwap21'){
+  const raw=String(v||'');
+  let key=raw;
+  if(a==='pronMouthPart21'){const parts=raw.split('|');pronMouthState21.part=parts[0]||'tongue';key=parts[1]||'';}
+  else if(a==='pronMouthMode21'){const parts=raw.split('|');pronMouthState21.mode=parts[0]==='release'?'release':'start';key=parts[1]||'';}
+  else if(a==='pronMouthSwap21'){pronMouthState21.compare=!pronMouthState21.compare;}
+  if(key.startsWith('d:'))pronDemoSheet21(key.slice(2));
+  else if(key.startsWith('w:')&&usable){const [wi,pi]=key.slice(2).split('-').map(Number);pronWatchSheet21(result,wi,pi);}
+  return true;
+ }
+ if(a==='pronSyllSheet21'||a==='pronHearSyll21'||a==='pronSliceSyll21'||a==='pronRecordSyll21'){
+  if(!usable)return true;
+  const [wi,si]=String(v).split('-').map(Number);
+  const w=pronAligned21(result)?.words?.[wi];
+  const s=w?.syllables?.[si];
+  if(!w||!s)return true;
+  if(a==='pronSyllSheet21'){pronSyllableSheet21(result,wi,si);return true}
+  if(a==='pronHearSyll21'){clearSound();send('speak',{text:s.hint.toLowerCase(),rate:.7,offline31:true});return true}
+  if(a==='pronSliceSyll21'){
+   if((guided||canPlay(result))&&s.clip)send('play',{id:result.id,speed:.75,from21:s.clip[0],to21:s.clip[1]});
+   return true;
+  }
+  if(a==='pronRecordSyll21'&&!guided){
+   const prompt=s.hint.toLowerCase();
+   if(pronQueue?.take===item&&pronQueue.lesson===lesson){
+    const parent=pronQueue;
+    startPronSet({skill:'free',targets:[{id:'syll-retry-'+wi+'-'+si,prompt}]});
+    pronQueue.returnQueue=parent;
+   }else startLine39(prompt,'Syllable practice · '+w.word);
+   return true;
+  }
+  return true;
+ }
  if(a==='pronHearPhone21'){
   const sample=pronPhoneSample21[v]||pronSoundLabel21(v);
   if(sample){clearSound();send('speak',{text:sample,rate:.75,offline31:true});}
@@ -607,11 +861,12 @@ function cleanZipa39(z){
  if(Number.isInteger(z.snrDb)&&z.snrDb>=-20&&z.snrDb<=120)clean.snrDb=z.snrDb;
  if(Array.isArray(z.clips)&&z.clips.length<=90&&z.clips.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isInteger)&&pair[0]>=0&&pair[1]<=60000&&pair[1]>pair[0]&&pair[1]-pair[0]<=1600))clean.clips=z.clips;
  if(Array.isArray(z.units)&&z.units.length<=180&&z.units.every((u,i)=>
-  Array.isArray(u)&&u.length>=3&&u.length<=5&&typeof u[0]==='string'&&u[0].length===1&&
+  Array.isArray(u)&&u.length>=3&&u.length<=6&&typeof u[0]==='string'&&u[0].length===1&&
   Number.isInteger(u[1])&&u[1]>=0&&u[1]<60000&&(!i||u[1]>=z.units[i-1][1])&&
   Number.isFinite(u[2])&&u[2]>=-90&&u[2]<=0&&
   (u.length<4||Number.isFinite(u[3])&&u[3]>=0&&u[3]<=1)&&
-  (u.length<5||Number.isFinite(u[4])&&u[4]>=0&&u[4]<=10000))&&
+  (u.length<5||Number.isFinite(u[4])&&u[4]>=0&&u[4]<=10000)&&
+  (u.length<6||Number.isFinite(u[5])&&u[5]>=0&&u[5]<=1000))&&
   z.units.map(u=>u[0]).join('')===clean.ipa.replace(/\s/g,''))clean.units=z.units;
  return clean;
 }
@@ -1063,8 +1318,175 @@ function pronCoach21(){
    :'Ready when you are. Start today\u2019s plan or take the short sound check.',
   days:pronHubDays21(),historyCount:takes,challengeWords,assessmentSummary});
 }
+function pronWeakSoundPlan21(takes=pronCheckedTakes21()){
+ const recs=pronRecommendations21(takes).slice(0,4);
+ const seen=new Set(),targets=[];
+ const pushTarget=(prompt,sound,cue)=>{
+  if(!prompt)return;
+  const key=prompt.trim().toLowerCase();
+  if(!key||seen.has(key))return;
+  seen.add(key);
+  targets.push({id:'weak-'+targets.length,prompt:prompt.trim(),sound:sound||'',cue:cue||'Focus on this weak sound slowly, then at natural pace.'});
+ };
+ for(const sample of recs){
+  const label=pronSoundLabel21(sample.sound)+' (/'+sample.sound+'/)';
+  const cue='Target '+label+' — '+(zipaTips[sample.sound]||'listen to Coach and match the mouth position.');
+  const demo=pronDemoForSound21(sample.sound);
+  if(sample.word)pushTarget(sample.word,sample.sound,cue);
+  if(target21(sample.pair)){
+   const pDef=phonePair21(sample.pair);
+   pushTarget(pDef[sample.pair%2],sample.sound,cue);
+  }
+  if(demo){
+   for(const w of demo.words.slice(0,2))pushTarget(w,sample.sound,cue);
+   if(targets.length<8)pushTarget(demo.sentence,sample.sound,cue);
+  }else if(pronPhoneSample21[sample.sound]){
+   pushTarget(pronPhoneSample21[sample.sound],sample.sound,cue);
+  }
+  if(targets.length>=8)break;
+ }
+ const sounds=recs.map(r=>({sound:r.sound,label:pronSoundLabel21(r.sound),count:r.count,word:r.word}));
+ return {
+  sounds,
+  targets:targets.slice(0,8),
+  summary:sounds.length?'Targets '+sounds.map(s=>'/'+s.sound+'/').join(', ')+' from your recent audio checks.':'Record a few takes first so Cadence can detect your weak sounds.'
+ };
+}
+function startWeakSoundSession21(){
+ const plan=pronWeakSoundPlan21();
+ if(!plan.targets.length){
+  toast('Record a few takes first so Cadence can build your weak-sound plan.');
+  return false;
+ }
+ startPronSet({skill:'free',targets:plan.targets});
+ toast('Practising '+plan.sounds.map(s=>'/'+s.sound+'/').join(', '));
+ return true;
+}
+function pronProsodyMetrics21(r,aligned){
+ const words=(aligned?.words||[]).filter(w=>w.status!=='uncertain');
+ const text=(r?.text||'').trim();
+ // 1. Intonation (from r.pitch39 + punctuation)
+ const rawPitch=Array.isArray(r?.pitch39)?r.pitch39:null;
+ const voiced=rawPitch?rawPitch.filter(n=>Number.isFinite(n)&&n>=60&&n<=600):[];
+ let intonation=null;
+ if(voiced.length>=6){
+  const sorted=voiced.slice().sort((a,b)=>a-b);
+  const p10=sorted[Math.floor(sorted.length*0.1)]||sorted[0];
+  const p90=sorted[Math.min(sorted.length-1,Math.floor(sorted.length*0.9))];
+  const rangeSemi=Math.round(12*Math.log2(p90/Math.max(1,p10))*10)/10;
+  const med=arr=>arr.slice().sort((a,b)=>a-b)[Math.floor(arr.length/2)];
+  const tailShift=voiced.length>=8?Math.round(12*Math.log2(med(voiced.slice(-3))/Math.max(1,med(voiced.slice(-7,-3))))*10)/10:0;
+  const contour=Math.abs(tailShift)<1.3?'Level':tailShift>0?'Rising':'Falling';
+  const expectsRise=/\?$/.test(text)&&/^(are|is|am|was|were|do|does|did|can|could|will|would|should|have|has|had|may)\b/i.test(text);
+  const expectsFall=/[.!]$/.test(text);
+  const rating=rangeSemi<2.5?'Flat':rangeSemi<=9.5?'Natural':'Expressive';
+  let cue='Good natural pitch movement across the phrase.';
+  if(rangeSemi<2.5)cue='Pitch sounded fairly flat — lift your pitch slightly on the key content words.';
+  else if(expectsRise&&contour!=='Rising')cue='Yes/no questions usually rise slightly on the last stressed syllable.';
+  else if(expectsFall&&contour==='Rising')cue='Statements usually fall gently on the final word for a confident finish.';
+  intonation={ready:true,rangeSemi,tailShift,contour,rating,cue};
+ }else{
+  intonation={ready:false,rangeSemi:null,contour:'Not measured',rating:'Pending',
+   cue:'Tap Analyze intonation to measure your pitch curve and ending contour.'};
+ }
+ // 2. Fluency (from word timestamps, voice duration, and pauses)
+ const timedWords=words.filter(w=>Array.isArray(w.clip)&&w.clip.length===2);
+ const gaps=[];
+ for(let i=1;i<timedWords.length;i++){
+  const prevEnd=timedWords[i-1].clip[1]-150;
+  const curStart=timedWords[i].clip[0]+100;
+  const gap=Math.max(0,curStart-prevEnd);
+  if(gap>=350)gaps.push(gap);
+ }
+ const speechSec=Number.isFinite(r?.voice)&&r.voice>0.4?r.voice
+  :timedWords.length>=2?Math.max(0.5,(timedWords[timedWords.length-1].clip[1]-timedWords[0].clip[0])/1000)
+  :Math.max(0.5,Number(r?.seconds)||1);
+ const wordCount=words.length||text.split(/\s+/).filter(Boolean).length;
+ const wpm=wordCount>0?Math.round(wordCount/(speechSec/60)):0;
+ const longPauses=Math.max(gaps.length,Number.isInteger(r?.pauses)?r.pauses:0);
+ const longestPauseMs=gaps.length?Math.round(Math.max(...gaps)):0;
+ let fluencyRating='Steady',fluencyCue='Smooth pacing between words.';
+ if(longPauses>=2||longestPauseMs>=750){
+  fluencyRating='Choppy';
+  fluencyCue='Link words inside each thought group instead of pausing mid-phrase.';
+ }else if(wpm>0&&wpm<85){
+  fluencyRating='Slow';
+  fluencyCue='Try connecting short phrases together to build a natural rhythm (110–150 WPM).';
+ }else if(wpm>185){
+  fluencyRating='Fast';
+  fluencyCue='Slow down slightly so final consonants and stressed vowels stay crisp.';
+ }else if(longPauses===0&&wpm>=105&&wpm<=165){
+  fluencyRating='Smooth';
+  fluencyCue='Natural conversational pace with clean phrasing.';
+ }
+ const fluency={wpm,wordCount,longPauses,longestPauseMs,speechSec:Math.round(speechSec*10)/10,rating:fluencyRating,cue:fluencyCue};
+ return {intonation,fluency};
+}
+function pronProsodyCards21(r,aligned){
+ if(!aligned?.words||aligned.words.length<2)return '';
+ const {intonation,fluency}=pronProsodyMetrics21(r,aligned);
+ const intoBadge=intonation.ready?intonation.rating+' · '+intonation.contour+' ('+intonation.rangeSemi+' st)':'Tap to measure';
+ const intoAction=!intonation.ready&&canPlay(r)?'<button class="psProsodyBtn" type="button" data-a="pitch39">Analyze intonation</button>':'';
+ const fluBadge=(fluency.wpm?fluency.wpm+' WPM · ':'')+fluency.rating+(fluency.longPauses?' · '+fluency.longPauses+' pause'+(fluency.longPauses===1?'':'s'):'');
+ return '<div class="psProsodyGrid" aria-label="Intonation and fluency feedback">'+
+  '<div class="psProsodyCard"><div class="psProsodyHead"><b>Intonation</b><span class="psProsodyTag">'+esc(intoBadge)+'</span></div><p>'+esc(intonation.cue)+'</p>'+intoAction+'</div>'+
+  '<div class="psProsodyCard"><div class="psProsodyHead"><b>Fluency</b><span class="psProsodyTag">'+esc(fluency.rating)+'</span></div><small class="psProsodyMeta">'+esc(fluBadge)+'</small><p>'+esc(fluency.cue)+'</p></div>'+
+ '</div>';
+}
+function pronHistoryCharts21(attempts){
+ const scored=[];
+ for(const row of (attempts||[]).slice().sort((a,b)=>a.time-b.time)){
+  const s=pronScore21(pronTake21(row));
+  if(Number.isFinite(s))scored.push({time:row.time,score:Math.round(s)});
+ }
+ const recent=scored.slice(-20);
+ let trendHtml='';
+ if(recent.length>=2){
+  const W=300,H=110,padL=28,padR=10,padT=12,padB=20;
+  const xOf=i=>padL+(W-padL-padR)*(i/(recent.length-1));
+  const yOf=s=>padT+(H-padT-padB)*(1-Math.max(0,Math.min(100,s))/100);
+  const pts=recent.map((p,i)=>xOf(i).toFixed(1)+','+yOf(p.score).toFixed(1));
+  const area='M '+pts[0]+' L '+pts.slice(1).join(' L ')+' L '+xOf(recent.length-1).toFixed(1)+','+(H-padB)+' L '+padL+','+(H-padB)+' Z';
+  const first=recent[0].score,last=recent[recent.length-1].score,delta=last-first;
+  const guides=[90,80,60].map(v=>'<line x1="'+padL+'" y1="'+yOf(v).toFixed(1)+'" x2="'+(W-padR)+'" y2="'+yOf(v).toFixed(1)+'" stroke="var(--border)" stroke-dasharray="3 3"/><text x="2" y="'+(yOf(v)+3).toFixed(1)+'" font-size="8" fill="var(--muted)">'+v+'</text>').join('');
+  const dots=recent.map((p,i)=>'<circle cx="'+xOf(i).toFixed(1)+'" cy="'+yOf(p.score).toFixed(1)+'" r="3" fill="var(--primary)"/>').join('');
+  trendHtml='<div class="psHistChartCard"><div class="psHistChartHead"><b>Score trend (last '+recent.length+' takes)</b>'+
+   '<span class="psHistDelta '+(delta>=0?'is-up':'is-down')+'">'+first+'% → '+last+'% ('+(delta>=0?'+':'')+delta+'%)</span></div>'+
+   '<svg class="psHistSvg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Pronunciation score trend from '+first+' percent to '+last+' percent">'+
+   guides+'<path d="'+area+'" fill="var(--primary)" opacity=".12"/>'+
+   '<polyline points="'+pts.join(' ')+'" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+dots+
+   '</svg></div>';
+ }
+ // Per-phoneme accuracy bars from recent aligned takes
+ const phStats=new Map();
+ for(const row of (attempts||[]).slice(0,20)){
+  const t=pronTake21(row);
+  if(target21(t.phone21))continue;
+  for(const w of pronAligned21(t)?.words||[]){
+   for(const p of w.phones||[]){
+    if(!p.expected||!Number.isFinite(p.score))continue;
+    const cur=phStats.get(p.expected)||{sound:p.expected,sum:0,n:0};
+    cur.sum+=p.score;cur.n++;
+    phStats.set(p.expected,cur);
+   }
+  }
+ }
+ const phRows=[...phStats.values()].filter(x=>x.n>=2).map(x=>({sound:x.sound,avg:Math.round(x.sum/x.n),n:x.n}))
+  .sort((a,b)=>a.avg-b.avg).slice(0,6);
+ const phHtml=phRows.length?'<div class="psHistChartCard"><div class="psHistChartHead"><b>Sound accuracy breakdown</b><small>Lowest average first</small></div>'+
+  '<div class="psHistBars">'+phRows.map(x=>
+   '<div class="psHistBarRow"><span class="psHistPhone">/'+esc(x.sound)+'/ <small>'+esc(pronSoundLabel21(x.sound))+'</small></span>'+
+   '<div class="psHistBarTrack"><i class="psHistBarFill'+pronBandClass21(x.avg)+'" style="width:'+Math.max(8,x.avg)+'%"></i></div>'+
+   '<b class="psHistBarVal">'+x.avg+'%</b></div>'
+  ).join('')+'</div></div>':'';
+ return trendHtml+phHtml;
+}
 function pronSkills(){
- sheet('All skills',list(line('Sound pairs','Compare similar words','ear','lab21')+
+ const weakPlan=pronWeakSoundPlan21();
+ sheet('All skills',list(
+  (weakPlan.sounds.length?line('Weak-sound practice',weakPlan.summary,'bolt','pronWeakPractice21'):'')+
+  line('Sound demonstrations','10 step-by-step mouth & audio guides','book','pronDemosHub21')+
+  line('Sound pairs','Compare similar words','ear','lab21')+
   line('Tongue twisters','Practise clear speech','sound','twisterHub21'))+
   practiceBank39(),btn('dismiss','Close','link'));
 }
@@ -1151,12 +1573,18 @@ function pronStage(r,phase,feedback=''){
    }
   }
  }
+ if(review&&!pair&&!r.flagged&&aligned?.words?.length>=2)extra=pronProsodyCards21(r,aligned)+extra;
  if(tips.length>1&&!pair)extra='<div class="grFocus">'+tips.map(t=>btn('pronWord21',esc(t.word)+' · /'+esc(t.expected)+'/','soft','',t.index)).join('')+'</div>'+extra;
  const marked=words?.length?'<div class="pronWords21'+(words.length===1?' singleWord21':'')+'">'+words.map((w,i)=>{
   const band=Number.isFinite(w.score)&&typeof zipaBand==='function'?zipaBand(w.score):null;
-  const guide=words.length===1&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
-  const syllStrip=words.length===1?(!pair&&guide?.length
-   ?'<span class="psSyllStrip21">'+guide.map(s=>'<span class="psSyllChip'+(s.strong?' is-strong':'')+(band?' band-'+band.id:'')+'">'+esc(s.hint)+'</span>').join('<span class="psSyllBar" aria-hidden="true"></span>')+'</span>'
+  const scoredSylls=words.length===1&&Array.isArray(w.syllables)&&w.syllables.length?w.syllables:null;
+  const guide=words.length===1&&!scoredSylls&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+  const syllStrip=words.length===1?(!pair&&(scoredSylls||guide?.length)
+   ?'<span class="psSyllStrip21">'+(scoredSylls||guide).map(s=>{
+    const sBand=Number.isFinite(s.score)?pronBandClass21(s.score):(band?' band-'+band.id:'');
+    const sPct=Number.isFinite(s.score)?' <em class="psSyllPct">'+Math.round(s.score)+'%</em>':'';
+    return '<span class="psSyllChip'+(s.strong?' is-strong':'')+sBand+'">'+esc(s.hint)+sPct+'</span>';
+   }).join('<span class="psSyllBar" aria-hidden="true"></span>')+'</span>'
    :'<span class="soundStrip21">'+w.phones.filter(p=>p.expected).map(p=>'<span class="'+p.status+pronBandClass21(p.score)+'">'+esc(pair?p.expected:pronSoundLabel21(p.expected))+'</span>').join('')+'</span>'):'';
   return '<button class="pronWord21 '+w.status+(band?' band-'+band.id:'')+'" data-a="pronWord21" data-v="'+i+'" aria-haspopup="dialog"><b>'+esc(w.word)+'</b>'+syllStrip+
    '<small>'+(pronWordStatus21[w.status]||'Unclear')+'</small></button>';
@@ -1268,9 +1696,11 @@ function pronHostAction(a,v){
   const recent=entries.slice(0,12).map(r=>!r.id&&names[r.lesson]?
    line(names[r.lesson],fmt(r.time)+' · Guided','sound','shadow39'):
    line(target21(r.phone21)?phoneLabel21(r.phone21):r.heading||r.title20||'Pronunciation',fmt(r.time),'mic','history',r.id)).join('');
-  const focus=pronRecommendations21().slice(0,2);
+  const focus=pronRecommendations21().slice(0,3);
+  const charts=pronHistoryCharts21(attempts);
+  const weakBtn=focus.length?'<div class="psWeakCtaWrap">'+btn('pronWeakPractice21','Practise my weak sounds ('+focus.map(s=>'/'+s.sound+'/').join(', ')+')','btn','bolt')+'</div>':'';
   const saved=attempts.filter(r=>r.star20).map(r=>line(esc(pronTake21(r).text||r.heading||'Practice take'),fmt(r.time),'book','history',r.id)).join('');
-  sheet('Pronunciation progress','<div class="gr grHistory">'+ShadowReview.activity(entries)+'</div>'+(saved?section('Bookmarked takes')+list(saved):'')+
+  sheet('Pronunciation progress','<div class="gr grHistory">'+ShadowReview.activity(entries)+'</div>'+charts+weakBtn+(saved?section('Bookmarked takes')+list(saved):'')+
    (focus.length?section('Sounds to revisit')+list(focus.map(sample=>pronRecommendationRow21(sample)).join('')):'')+
    (recent?section('Recent attempts')+list(recent):'<p>Record a take to start your history.</p>'),btn('dismiss','Close','link'));return true;
  }

@@ -918,6 +918,38 @@ main[data-page=progress]:has(.nbMasthead) .segControl button[aria-pressed=true] 
 .psVoiceBadge.is-voiced { background:#ecfdf3; border-color:#16a34a; color:#14532d }
 :root[data-theme=dark] .psVoiceBadge.is-voiced { background:#132a1c; border-color:#4ade80; color:#bbf7d0 }
 :root[data-theme=focus] .psVoiceBadge.is-voiced { background:#e6f4ea; border-color:#2f6f5e; color:#1b4332 }
+
+/* 25. Outside-card padding & margin cleanup for Mistakes and History only */
+main[data-page=progress] details.nbDayGroup,
+main[data-page=progress] details.histGroup,
+main[data-page=progress] .histTools details {
+ padding:0;
+ margin:0;
+}
+main[data-page=progress] details.histGroup + details.histGroup {
+ margin-top:8px;
+}
+main[data-page=progress] .histTools {
+ margin-top:8px;
+ gap:8px;
+}
+main[data-page=progress] details.nbDayGroup > summary.nbDayHead,
+main[data-page=progress] details.histGroup > summary.histDay {
+ padding:8px 12px;
+ min-height:40px;
+}
+main[data-page=progress] .histTools .fold > summary {
+ padding:10px 12px;
+ min-height:44px;
+}
+.speakTopTitle {
+ min-width:0;
+}
+.speakTopTitle span {
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
 .ipaSr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0 }
 .pronHost .psPracticeBody .psCueStrip { min-height:68px; display:flex; align-items:center }
 .pronHost .psPracticeBody .psCueStrip > * { width:100% }
@@ -1079,3 +1111,94 @@ main[data-page=progress]:has(.nbMasthead) .segControl button[aria-pressed=true] 
 .psStressDot { margin:0 2px; opacity:.5 }
 .psStressPlay { flex:0 0 48px; width:48px; height:48px; border-radius:50%; border:1px solid var(--border); background:var(--bg); color:var(--ink); display:grid; place-items:center; cursor:pointer }
 .psStressPlay:disabled { opacity:.45; cursor:default }
+
+/* ===== Phase 12 Pronunciation Coaching Roadmap (P0/P1/P2) ===== */
+.psBvSyllables.is-interactive { flex-wrap:wrap; justify-content:center; gap:6px }
+.psBvSyllBtn { display:inline-flex; flex-direction:column; align-items:center; gap:2px; min-width:54px; min-height:52px; padding:6px 12px; border-radius:12px; border:1.5px solid var(--border); background:var(--surface); color:var(--ink); font-size:24px; font-weight:800; line-height:1.1; cursor:pointer }
+.psBvSyllBtn.is-strong { border-bottom-width:4px }
+.psBvSyllBtn.band-excellent { color:#16a34a; border-color:#16a34a }
+.psBvSyllBtn.band-good { color:#2f6f5e; border-color:#2f6f5e }
+.psBvSyllBtn.band-fair { color:#d97706; border-color:#d97706 }
+.psBvSyllBtn.band-weak { color:#dc2626; border-color:#dc2626 }
+:root[data-theme=dark] .psBvSyllBtn.band-excellent { color:#4ade80; border-color:#4ade80 }
+:root[data-theme=dark] .psBvSyllBtn.band-good { color:#5eead4; border-color:#5eead4 }
+:root[data-theme=dark] .psBvSyllBtn.band-fair { color:#fbbf24; border-color:#fbbf24 }
+:root[data-theme=dark] .psBvSyllBtn.band-weak { color:#f87171; border-color:#f87171 }
+.psBvSyllPct { font-size:11px; font-weight:700; opacity:.88 }
+.psSyllTapHint { font-size:var(--t12); color:var(--muted); text-align:center }
+.psSyllPct { font-style:normal; font-size:11px; font-weight:700; margin-left:4px; opacity:.85 }
+
+.psSyllSheet { display:grid; gap:12px; text-align:center }
+.psSyllSheetGauge { display:flex; justify-content:center }
+.psSyllSheetTitle { margin:0; font-size:var(--t15,15px) }
+.psSyllRole { color:var(--muted); font-weight:600 }
+.psSyllPhoneRow { display:flex; flex-wrap:wrap; justify-content:center; gap:6px }
+.psSyllPhonePill { display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:99px; border:1px solid var(--border); background:var(--surface); font-size:var(--t12) }
+.psSyllPhonePill.band-excellent { border-color:#16a34a; color:#16a34a }
+.psSyllPhonePill.band-good { border-color:#2f6f5e; color:#2f6f5e }
+.psSyllPhonePill.band-fair { border-color:#d97706; color:#d97706 }
+.psSyllPhonePill.band-weak { border-color:#dc2626; color:#dc2626 }
+.psSyllMetrics { margin:0; font-size:var(--t12); color:var(--muted) }
+.psSyllRecWrap { display:grid; margin-top:4px }
+
+.psDiagNote { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-left:44px; font-size:var(--t12); color:var(--muted) }
+.psDiagBanner { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; background:var(--surface); border:1px solid var(--border); margin-bottom:8px }
+.psDiagTag { display:inline-block; padding:2px 8px; border-radius:99px; background:var(--primary); color:#ffffff; font-size:11px; font-weight:700; text-transform:capitalize }
+
+.psStressAcoustic { display:grid; gap:10px; padding:12px 14px; border-radius:14px; border:1px solid var(--border); background:var(--surface); text-align:left }
+.psStressFactorLabel { font-size:var(--t12); color:var(--muted); font-weight:600 }
+.psStressMetricRow { display:grid; gap:6px; padding-top:8px; border-top:1px solid var(--border) }
+.psStressMetricRow:first-of-type { padding-top:0; border-top:0 }
+.psStressMetricHead { display:flex; align-items:center; justify-content:space-between; font-size:var(--t14) }
+.psStressTargetTag { padding:2px 7px; border-radius:99px; background:rgba(22,163,74,.14); color:#16a34a; font-size:11px; font-weight:700 }
+:root[data-theme=dark] .psStressTargetTag { color:#4ade80 }
+.psStressBars { display:grid; gap:4px }
+.psStressBarLine { display:grid; grid-template-columns:46px 1fr 54px; align-items:center; gap:8px; font-size:11px; color:var(--muted) }
+.psStressBarLine i { display:block; height:7px; border-radius:99px; background:var(--primary); min-width:8px }
+.psStressBarLine em { font-style:normal; text-align:right; color:var(--ink); font-weight:600 }
+
+.psMouthDot { fill:var(--surface); stroke:var(--primary); stroke-width:2; cursor:pointer }
+.psMouthDot.is-active { fill:var(--primary); stroke:#ffffff; stroke-width:2.5 }
+.psMouthControls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:8px }
+.psMouthPills { display:inline-flex; gap:4px; padding:3px; border-radius:99px; border:1px solid var(--border); background:var(--bg) }
+.psMouthPill { min-height:32px; padding:0 12px; border-radius:99px; border:0; background:transparent; color:var(--ink); font-size:var(--t12); font-weight:700; cursor:pointer }
+.psMouthPill.is-on { background:var(--primary); color:#ffffff }
+.psMouthPartTabs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+.psMouthTab { min-height:32px; padding:0 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font-size:var(--t12); font-weight:600; cursor:pointer }
+.psMouthTab.is-on { border-color:var(--primary); color:var(--primary); font-weight:700 }
+.psMouthCueBox { margin:8px 0 0; padding:10px 12px; border-radius:10px; background:var(--surface); border:1px solid var(--border); font-size:var(--t13); line-height:1.45; text-align:left }
+
+.psProsodyGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin:8px 0 }
+.psProsodyCard { display:grid; gap:6px; padding:12px; border-radius:14px; border:1px solid var(--border); background:var(--surface); text-align:left }
+.psProsodyHead { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:var(--t14) }
+.psProsodyTag { padding:2px 8px; border-radius:99px; background:var(--bg); border:1px solid var(--border); font-size:11px; font-weight:700; color:var(--primary) }
+.psProsodyMeta { font-size:11px; color:var(--muted); font-weight:600 }
+.psProsodyCard p { margin:0; font-size:var(--t12); color:var(--muted); line-height:1.4 }
+.psProsodyBtn { justify-self:start; min-height:34px; padding:0 12px; border-radius:99px; border:1px solid var(--primary); background:transparent; color:var(--primary); font-size:var(--t12); font-weight:700; cursor:pointer }
+
+.psHistChartCard { display:grid; gap:10px; padding:14px; margin:12px 0; border-radius:14px; border:1px solid var(--border); background:var(--surface) }
+.psHistChartHead { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:var(--t14) }
+.psHistDelta { font-size:var(--t12); font-weight:700 }
+.psHistDelta.is-up { color:#16a34a }
+.psHistDelta.is-down { color:#dc2626 }
+:root[data-theme=dark] .psHistDelta.is-up { color:#4ade80 }
+:root[data-theme=dark] .psHistDelta.is-down { color:#f87171 }
+.psHistSvg { width:100%; height:auto; display:block }
+.psHistBars { display:grid; gap:8px }
+.psHistBarRow { display:grid; grid-template-columns:76px 1fr 40px; align-items:center; gap:8px; font-size:var(--t12) }
+.psHistPhone { font-weight:700; color:var(--ink) }
+.psHistPhone small { color:var(--muted); font-weight:600 }
+.psHistBarTrack { height:8px; border-radius:99px; background:var(--bg); border:1px solid var(--border); overflow:hidden }
+.psHistBarFill { display:block; height:100%; border-radius:99px; background:var(--primary) }
+.psHistBarFill.band-excellent { background:#16a34a }
+.psHistBarFill.band-good { background:#2f6f5e }
+.psHistBarFill.band-fair { background:#d97706 }
+.psHistBarFill.band-weak { background:#dc2626 }
+.psHistBarVal { text-align:right; font-size:var(--t12) }
+.psWeakCtaWrap { margin:10px 0 }
+
+.psDemoSheet { display:grid; gap:12px }
+.psDemoCard { padding:12px 14px; border-radius:12px; border:1px solid var(--border); background:var(--surface); text-align:left }
+.psDemoSteps { margin:8px 0; padding-left:20px; display:grid; gap:6px; font-size:var(--t13); line-height:1.45 }
+.psDemoWords { display:grid; gap:8px }
+.psDemoWordRow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface) }

@@ -104,13 +104,14 @@ function syllableGuide21(word) {
     starts.push(cut);
   }
   return nuclei.map((v,i)=>{
-    const part=phones.slice(starts[i],starts[i+1]);
+    const s0=starts[i],s1=i+1<starts.length?starts[i+1]:phones.length;
+    const part=phones.slice(s0,s1);
     const strong=nuclei.length>1&&entry.stress===i+1;
     let hint=part.map(p=>syllableSounds21[p]||p).join('');
-    if(phones[v]==='ɪ'&&v<starts[i]+part.length-1)hint=hint.replace('ih','i');
+    if(phones[v]==='ɪ'&&v<s0+part.length-1)hint=hint.replace('ih','i');
     if(phones[v]==='ɔ'&&phones[v+1]==='ɹ'&&part.includes('ɹ'))hint=hint.replace('awr','or');
-    if(phones[v]==='aɪ'&&v>starts[i])hint=hint.replace('eye','y');
-    return {hint:strong?hint.toUpperCase():hint,strong,ipa:part.join(''),tip:zipaTips[phones[v]]||''};
+    if(phones[v]==='aɪ'&&v>s0)hint=hint.replace('eye','y');
+    return {index:i,hint:strong?hint.toUpperCase():hint,strong,ipa:part.join(''),phones:part,startPhone:s0,endPhone:s1,tip:zipaTips[phones[v]]||''};
   });
 }
 
@@ -384,6 +385,267 @@ function zipaPairContrastCheck(words, targetIpa, contrastIpa, otherWord, baseSco
     message: heardOther && otherWord
       ? "Sounded closer to “" + otherWord + "” — focus on /" + target + "/."
       : "Target sound /" + target + "/ was unclear — try slowing down."
+  };
+}
+
+// P0-1: Independent syllable scoring using aligned audio phones & clips.
+function zipaScoreSyllables(words) {
+  const rows = Array.isArray(words) ? words : [];
+  for (const w of rows) {
+    if (!w || w.status === "uncertain" || !Array.isArray(w.phones) || !w.phones.length) {
+      if (w) w.syllables = [];
+      continue;
+    }
+    const guide = syllableGuide21(w.word);
+    if (!guide || !guide.length) {
+      w.syllables = [];
+      continue;
+    }
+    const totalExpected = w.phones.filter(p => p.expected).length;
+    const guideTotal = guide[guide.length - 1].endPhone || 1;
+    const buckets = guide.map(g => ({
+      index: g.index,
+      hint: g.hint,
+      strong: g.strong,
+      ipa: g.ipa,
+      tip: g.tip,
+      phones: []
+    }));
+    let expIdx = 0;
+    let lastBucket = 0;
+    for (const p of w.phones) {
+      if (p.expected) {
+        const mappedPos = totalExpected === guideTotal
+          ? expIdx
+          : Math.min(guideTotal - 1, Math.floor((expIdx / Math.max(1, totalExpected)) * guideTotal));
+        let bIdx = guide.findIndex(g => mappedPos >= g.startPhone && mappedPos < g.endPhone);
+        if (bIdx < 0) bIdx = guide.length - 1;
+        buckets[bIdx].phones.push(p);
+        lastBucket = bIdx;
+        expIdx++;
+      } else {
+        buckets[lastBucket].phones.push(p);
+      }
+    }
+    w.syllables = buckets.map(b => {
+      let sTotal = 0, sWeight = 0, complete = true, hasErr = false, minPh = 100;
+      for (const p of b.phones) {
+        if (p.score == null) { if (p.heard) complete = false; continue; }
+        const weight = !p.expected ? 0.6 : zipaVowelPhone(p.expected) ? 1.25 : 1;
+        sTotal += p.score * weight;
+        sWeight += weight;
+        if (p.expected && p.score < minPh) minPh = p.score;
+        if (p.status === "practice") hasErr = true;
+      }
+      let score = null;
+      if (complete && sWeight > 0) {
+        score = Math.round(sTotal / sWeight);
+        if (hasErr && minPh < 55) score = Math.min(score, 74);
+        score = Math.max(0, Math.min(100, score));
+      }
+      const timed = b.phones.filter(p => p.heard && Number.isFinite(p.peak) && Number.isFinite(p.endPeak));
+      const clip = timed.length
+        ? [Math.max(0, timed[0].peak - 80), Math.min(60000, timed[timed.length - 1].endPeak + 120)]
+        : null;
+      const vowel = timed.find(p => zipaVowelPhone(p.expected)) || timed[0] || null;
+      return {
+        index: b.index,
+        hint: b.hint,
+        strong: b.strong,
+        ipa: b.ipa,
+        tip: b.tip,
+        score,
+        band: score != null ? zipaBand(score) : null,
+        clip,
+        energy: vowel && Number.isFinite(vowel.energy) ? vowel.energy : null,
+        duration: vowel && Number.isFinite(vowel.duration) ? vowel.duration : null,
+        pitchHz: vowel && Number.isFinite(vowel.pitchHz) && vowel.pitchHz > 0 ? vowel.pitchHz : null,
+        phones: b.phones
+      };
+    });
+  }
+  return rows;
+}
+
+// P0-3: Articulatory & phonetic-feature error diagnostics.
+const zipaFeatures = {
+  p:{type:"c",place:"bilabial",manner:"stop",voiced:false,pair:"b"},
+  b:{type:"c",place:"bilabial",manner:"stop",voiced:true,pair:"p"},
+  t:{type:"c",place:"alveolar",manner:"stop",voiced:false,pair:"d"},
+  d:{type:"c",place:"alveolar",manner:"stop",voiced:true,pair:"t"},
+  k:{type:"c",place:"velar",manner:"stop",voiced:false,pair:"ɡ"},
+  "ɡ":{type:"c",place:"velar",manner:"stop",voiced:true,pair:"k"},
+  f:{type:"c",place:"labiodental",manner:"fricative",voiced:false,pair:"v"},
+  v:{type:"c",place:"labiodental",manner:"fricative",voiced:true,pair:"f"},
+  "θ":{type:"c",place:"dental",manner:"fricative",voiced:false,pair:"ð"},
+  "ð":{type:"c",place:"dental",manner:"fricative",voiced:true,pair:"θ"},
+  s:{type:"c",place:"alveolar",manner:"fricative",voiced:false,pair:"z"},
+  z:{type:"c",place:"alveolar",manner:"fricative",voiced:true,pair:"s"},
+  "ʃ":{type:"c",place:"postalveolar",manner:"fricative",voiced:false,pair:"ʒ"},
+  "ʒ":{type:"c",place:"postalveolar",manner:"fricative",voiced:true,pair:"ʃ"},
+  "tʃ":{type:"c",place:"postalveolar",manner:"affricate",voiced:false,pair:"dʒ"},
+  "dʒ":{type:"c",place:"postalveolar",manner:"affricate",voiced:true,pair:"tʃ"},
+  h:{type:"c",place:"glottal",manner:"fricative",voiced:false},
+  m:{type:"c",place:"bilabial",manner:"nasal",voiced:true},
+  n:{type:"c",place:"alveolar",manner:"nasal",voiced:true},
+  "ŋ":{type:"c",place:"velar",manner:"nasal",voiced:true},
+  l:{type:"c",place:"alveolar",manner:"liquid",voiced:true},
+  "ɹ":{type:"c",place:"postalveolar",manner:"liquid",voiced:true},
+  w:{type:"c",place:"bilabial",manner:"glide",voiced:true},
+  j:{type:"c",place:"palatal",manner:"glide",voiced:true},
+  i:{type:"v",height:"high",back:"front",tense:true,round:false},
+  "ɪ":{type:"v",height:"high",back:"front",tense:false,round:false},
+  "eɪ":{type:"v",height:"mid",back:"front",tense:true,round:false},
+  "ɛ":{type:"v",height:"mid",back:"front",tense:false,round:false},
+  "æ":{type:"v",height:"low",back:"front",tense:false,round:false},
+  "ɑ":{type:"v",height:"low",back:"back",tense:true,round:false},
+  "ɔ":{type:"v",height:"mid",back:"back",tense:true,round:true},
+  "oʊ":{type:"v",height:"mid",back:"back",tense:true,round:true},
+  "ʊ":{type:"v",height:"high",back:"back",tense:false,round:true},
+  u:{type:"v",height:"high",back:"back",tense:true,round:true},
+  "ʌ":{type:"v",height:"mid",back:"central",tense:false,round:false},
+  "ə":{type:"v",height:"mid",back:"central",tense:false,round:false},
+  "ɝ":{type:"v",height:"mid",back:"central",tense:true,round:true},
+  "ɚ":{type:"v",height:"mid",back:"central",tense:false,round:true},
+  "aɪ":{type:"v",height:"low",back:"front",tense:true,round:false},
+  "aʊ":{type:"v",height:"low",back:"back",tense:true,round:true},
+  "ɔɪ":{type:"v",height:"mid",back:"back",tense:true,round:true}
+};
+function zipaPhonemeDiagnostic(expected, heard, kind, word, prevPhone, nextPhone) {
+  const ef = zipaFeatures[expected] || null;
+  const hf = zipaFeatures[heard] || null;
+  const baseTip = zipaTips[expected] || "Listen to the coach and match the mouth shape.";
+  if (kind === "match") {
+    return { category: "Clear", title: "Target matched", detail: "This sound matched the target cleanly.", cue: baseTip };
+  }
+  if (kind === "omission") {
+    const isFinal = !nextPhone;
+    const isCluster = (prevPhone && zipaFeatures[prevPhone]?.type === "c") || (nextPhone && zipaFeatures[nextPhone]?.type === "c");
+    if (isFinal && ef?.type === "c") {
+      return {
+        category: "Final drop",
+        title: "Final consonant dropped",
+        detail: "The ending /" + expected + "/ in “" + word + "” was cut off before release.",
+        cue: "Hold the final consonant slightly longer so air or voicing finishes cleanly. " + baseTip
+      };
+    }
+    if (isCluster && ef?.type === "c") {
+      return {
+        category: "Cluster drop",
+        title: "Consonant cluster simplified",
+        detail: "/" + expected + "/ was skipped inside a consonant cluster in “" + word + "”.",
+        cue: "Slow the cluster down and articulate each consonant before speeding up. " + baseTip
+      };
+    }
+    return {
+      category: "Missed",
+      title: "Sound not detected",
+      detail: "/" + expected + "/ was not clearly heard in “" + word + "”.",
+      cue: baseTip
+    };
+  }
+  if (kind === "insertion") {
+    const isVowel = hf?.type === "v";
+    return {
+      category: isVowel ? "Extra vowel" : "Extra sound",
+      title: isVowel ? "Extra vowel inserted" : "Extra consonant heard",
+      detail: "An extra /" + heard + "/ appeared in “" + word + "”.",
+      cue: isVowel ? "Join adjacent consonants directly without adding a short ‘uh’ between them." : "Release the surrounding sounds cleanly without adding an extra /" + heard + "/."
+    };
+  }
+  // Substitution diagnostics
+  if (ef && hf && ef.type === "c" && hf.type === "c") {
+    if (ef.pair === heard) {
+      const isFinal = !nextPhone;
+      return {
+        category: "Voicing",
+        title: ef.voiced ? (isFinal ? "Final consonant devoiced" : "Missing throat vibration") : "Too much voicing",
+        detail: ef.voiced
+          ? "You produced unvoiced /" + heard + "/ instead of voiced /" + expected + "/."
+          : "Your vocal cords vibrated (/" + heard + "/) instead of keeping /" + expected + "/ airy and unvoiced.",
+        cue: ef.voiced
+          ? "Touch your throat: feel a buzz as you say /" + expected + "/."
+          : "Whisper /" + expected + "/ first with zero throat buzz, then say the full word."
+      };
+    }
+    if (ef.place === "dental" && hf.place !== "dental") {
+      return {
+        category: "Tongue place",
+        title: "Tongue tip too far back",
+        detail: "/" + heard + "/ uses the teeth ridge or lips instead of placing the tongue tip gently between the teeth for /" + expected + "/.",
+        cue: baseTip
+      };
+    }
+    if (ef.place === "labiodental" && hf.place === "bilabial") {
+      return {
+        category: "Lip contact",
+        title: "Both lips rounded instead of teeth-on-lip",
+        detail: "/" + heard + "/ rounds both lips, whereas /" + expected + "/ needs your top teeth lightly brushing your bottom lip.",
+        cue: baseTip
+      };
+    }
+    if ((expected === "ɹ" && heard === "l") || (expected === "l" && heard === "ɹ")) {
+      return {
+        category: "Tongue tip",
+        title: expected === "ɹ" ? "Tongue tip touched the ridge" : "Tongue tip stayed back",
+        detail: expected === "ɹ" ? "/l/ touches the roof behind your teeth; /ɹ/ curls back without touching." : "/ɹ/ floats back; /l/ needs a crisp touch on the ridge behind your upper teeth.",
+        cue: baseTip
+      };
+    }
+    if (ef.manner !== hf.manner) {
+      return {
+        category: "Airflow",
+        title: ef.manner === "fricative" ? "Air stopped instead of flowing" : "Air leaked instead of stopping",
+        detail: "/" + expected + "/ is a " + ef.manner + ", while /" + heard + "/ is a " + hf.manner + ".",
+        cue: baseTip
+      };
+    }
+    return {
+      category: "Tongue place",
+      title: "Shifted from " + ef.place + " to " + hf.place,
+      detail: "Heard /" + heard + "/ (" + hf.place + ") instead of /" + expected + "/ (" + ef.place + ").",
+      cue: baseTip
+    };
+  }
+  if (ef && hf && ef.type === "v" && hf.type === "v") {
+    if (ef.height === hf.height && ef.back === hf.back && ef.tense !== hf.tense) {
+      return {
+        category: "Vowel length",
+        title: ef.tense ? "Vowel too short / relaxed" : "Vowel too long / tense",
+        detail: ef.tense
+          ? "/" + expected + "/ needs a longer, tenser shape than /" + heard + "/."
+          : "/" + expected + "/ is shorter and more relaxed than /" + heard + "/.",
+        cue: baseTip
+      };
+    }
+    if (ef.height !== hf.height) {
+      return {
+        category: "Jaw height",
+        title: ef.height === "low" ? "Open your jaw wider" : ef.height === "high" ? "Raise your tongue higher" : "Adjust jaw opening",
+        detail: "/" + expected + "/ is a " + ef.height + " " + ef.back + " vowel, while /" + heard + "/ is " + hf.height + " " + hf.back + ".",
+        cue: baseTip
+      };
+    }
+    if (ef.round !== hf.round) {
+      return {
+        category: "Lip shape",
+        title: ef.round ? "Round your lips more" : "Unround your lips",
+        detail: "/" + expected + "/ requires " + (ef.round ? "rounded" : "spread/neutral") + " lips, unlike /" + heard + "/.",
+        cue: baseTip
+      };
+    }
+    return {
+      category: "Vowel quality",
+      title: "Vowel shifted (" + ef.back + " vs " + hf.back + ")",
+      detail: "Heard /" + heard + "/ instead of /" + expected + "/ in “" + word + "”.",
+      cue: baseTip
+    };
+  }
+  return {
+    category: "Sound contrast",
+    title: "Heard /" + heard + "/ instead of /" + expected + "/",
+    detail: "ZIPA detected /" + heard + "/ where “" + word + "” targets /" + expected + "/.",
+    cue: baseTip
   };
 }
 

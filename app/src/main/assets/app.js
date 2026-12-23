@@ -99,7 +99,7 @@ function resetTransientUI(scope='modal'){
   if(typeof stopScrub20==='function')stopScrub20(true);
  }
 }
-function hide(scope='modal'){if(typeof Esl31!=='undefined'&&!Esl31.leave())return;resetTransientUI(scope);$('layer').innerHTML='';document.body.classList.remove('modal');if(returnFocus||$('app').inert)setModalFocus(false)}
+function hide(scope='modal'){if(typeof Esl31!=='undefined'&&!Esl31.leave())return;clearBusyTimers();resetTransientUI(scope);$('layer').innerHTML='';document.body.classList.remove('modal');if(returnFocus||$('app').inert)setModalFocus(false)}
 function sheet(title,body,actions=''){
  if(!$('layer').innerHTML)returnFocus=document.activeElement;
  $('layer').innerHTML=`<div class="veil"><section class="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="row sheetHead"><h2>${esc(title)}</h2>${circle('dismiss','Close','close')}</div>${body}${actions}</section></div>`;
@@ -843,19 +843,28 @@ function skills(r,previous){
     return `<div class="skill"><div class="row"><b>${name}</b><span>${p?'Last '+p+' &nbsp;·&nbsp; ':''}<b>${a||'Not assessed'}</b></span></div><div class="segments">${C.levels.map((l,i)=>`<i class="${i<=C.levels.indexOf(a)?'filled':''}"></i>`).join('')}</div></div>`
  }).join('')+'<small>Estimates for this sample. Missing skills need more evidence.</small>');
 }
+let speakClips=[];
+function resetSpeakClips(){speakClips=[];}
+function speakIcon(text,label='Listen'){
+ const clean=String(text??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,1800);
+ if(!clean)return '';
+ const i=speakClips.length;
+ speakClips.push(clean);
+ return '<button type="button" class="speakMini" data-a="speakClip" data-v="'+i+'" aria-label="'+esc(label)+'">'+ic('sound',18)+'</button>';
+}
 function coachingFeedback(r,prev,detailsOnly=false){
  const a=r.ai,est=C.estimate(r);
  let feedback='';
  if(a){
-   if(!a.usable)feedback=box('<b>More speech needed</b><p>'+esc(a.focus)+'</p>');
+   if(!a.usable)feedback=box('<div class="speakRow"><b>More speech needed</b>'+speakIcon('More speech needed. '+a.focus,'Listen to feedback')+'</div><p>'+esc(a.focus)+'</p>');
    else{
     let sameGoal=state.level===est&&state.setup;
     const intro=detailsOnly?'':quickReview22(r);
     feedback=practicePlan(r);
     if(isFeedback(r)&&r.note)feedback+=soundSummary(r);
-    if(est&&r.mode==='placement')feedback+=box(`<b>Estimated starting point · ${est}</b><p>${esc(C.aims[C.levels.indexOf(est)])}</p>${sameGoal?pil('Current level'):btn('useLevel','Set my level to '+est,'btn alt')}`);
-    if(r.mode==='check')feedback+=box(`<b>Level check</b><p>${C.assess(r).passed?'This sample meets the next-level targets.':esc(C.assess(r).issues.join(' '))}</p>${btn('progress','See level progress','link')}`);
-    if(r.mode!=='live'&&a.follow)feedback+=box(`<b>Your coach asks</b><p>${esc(a.follow)}</p><div class="tools">${btn('read','Listen','soft','sound','follow')}${btn('reply','Reply','soft','mic')}</div>`);
+    if(est&&r.mode==='placement')feedback+=box(`<div class="speakRow"><b>Estimated starting point · ${est}</b>${speakIcon('Estimated starting point '+est+'. '+C.aims[C.levels.indexOf(est)],'Listen to estimated starting point')}</div><p>${esc(C.aims[C.levels.indexOf(est)])}</p>${sameGoal?pil('Current level'):btn('useLevel','Set my level to '+est,'btn alt')}`);
+    if(r.mode==='check')feedback+=box(`<div class="speakRow"><b>Level check</b>${speakIcon('Level check. '+(C.assess(r).passed?'This sample meets the next-level targets.':C.assess(r).issues.join(' ')),'Listen to level check')}</div><p>${C.assess(r).passed?'This sample meets the next-level targets.':esc(C.assess(r).issues.join(' '))}</p>${btn('progress','See level progress','link')}`);
+    if(r.mode!=='live'&&a.follow)feedback+=box(`<div class="speakRow"><b>Your coach asks</b>${speakIcon(a.follow,'Listen to coach question')}</div><p>${esc(a.follow)}</p><div class="tools">${btn('read','Listen','soft','sound','follow')}${btn('reply','Reply','soft','mic')}</div>`);
     feedback+=studyPanel(r,prev);
     feedback=detailsOnly?improve22(r)+feedback:intro+improve22(r,feedback,state.prefs.feedbackView!=='Detailed');
    }
@@ -882,6 +891,7 @@ function remainingPanel31(r){
  return more22('remaining32',left.questions.length+' more topic questions','<p>These questions had no matching answer in this transcript. Caption gaps can affect the count.</p>'+btn('deviceRemaining31',isDraft()||unsavedReport===item?'Save and continue on device':'Continue on device','btn alt','sound'));
 }
 function reportBody31(){
+ resetSpeakClips();
  const saved=previousAudio22();
  if(saved)return retryNotice22(saved);
  if(typed28(item))return typedReport28(item);
@@ -1193,15 +1203,28 @@ function showDayQuestion36(choice){
   last?(nextNav?btn('mistakeNext36',nextNav.kind==='word'?'Next word':'Next mistake','btn','arrow')+btn('dismiss','Done','btn alt','tick'):btn('dismiss','Done','btn','tick')):btn('nextDayQuestion36','Next question','btn','arrow'));
 }
 let mistakeSearchOpen=false,mistakeQuery='';
+const expandedMistakeDays=new Set();
+const MISTAKE_DAY_LIMIT=6;
 function filterMistakeCards(){
  const list=$('mistakeCards');
  if(!list)return;
  const query=mistakeQuery.trim().toLowerCase();
+ list.classList.toggle('is-searching',!!query);
  let visible=0;
  for(const card of list.querySelectorAll('.nbEntry')){
   card.hidden=!!query&&![...card.querySelectorAll('.nbBetter,.nbSaid,.nbNote')].some(line=>
    line.textContent.slice(line.querySelector('.dayVisuallyHidden')?.textContent.length||0).toLowerCase().includes(query));
   if(!card.hidden)visible++;
+ }
+ for(const grp of list.querySelectorAll('.nbDayGroup')){
+  if(query){
+   const hasVisible=!!grp.querySelector('.nbEntry:not([hidden])');
+   grp.hidden=!hasVisible;
+   if(hasVisible)grp.open=true;
+  }else{
+   grp.hidden=false;
+   grp.open=grp.dataset.defaultOpen==='1';
+  }
  }
  $('mistakeNoMatch').hidden=visible>0||!query;
 }
@@ -1255,19 +1278,53 @@ function yesterdayMistakes36(now){
   '" aria-label="'+label+' ('+counts[key]+')" aria-pressed="'+(progressMistakeTab===key)+'">'+label+(counts[key]?' · '+counts[key]:'')+'</button>').join('');
  const labels={grammar:'grammar corrections',vocabulary:'vocabulary suggestions',phrases:'phrase suggestions',pronunciation:'pronunciation notes'};
  const hasPractice=words.length||grammarItems.length;
- let rows;
- if(progressMistakeTab==='grammar')rows=grammarItems.map(({r,fix,index})=>grammarNotebookRow36(r,fix,index));
- else if(progressMistakeTab==='pronunciation')rows=pronItems.map(({r,note})=>
-  notebookItemRow36(note.target||'Pronunciation note',note.observation||note.practice,'sound','history',r.id,r.time,'pron'));
- else rows=(progressMistakeTab==='phrases'?phraseItems:vocabItems).map(w=>
-  notebookItemRow36(w.phrase,w.source?(w.meaning||w.example||''):(w.meaning||w.example||'Recall in context'),'book','dayWordDetail36',w.key,w.time,progressMistakeTab==='phrases'?'phrase':'vocab',w.source||''));
+ let items;
+ if(progressMistakeTab==='grammar')items=grammarItems.map(({r,fix,index})=>({html:grammarNotebookRow36(r,fix,index),time:r.time}));
+ else if(progressMistakeTab==='pronunciation')items=pronItems.map(({r,note})=>({
+  html:notebookItemRow36(note.target||'Pronunciation note',note.observation||note.practice,'sound','history',r.id,r.time,'pron'),time:r.time}));
+ else items=(progressMistakeTab==='phrases'?phraseItems:vocabItems).map(w=>({
+  html:notebookItemRow36(w.phrase,w.source?(w.meaning||w.example||''):(w.meaning||w.example||'Recall in context'),'book','dayWordDetail36',w.key,w.time,progressMistakeTab==='phrases'?'phrase':'vocab',w.source||''),time:w.time}));
+ const renderDayRows=(listItems,groupKey)=>{
+  const expanded=expandedMistakeDays.has(groupKey)||listItems.length<=MISTAKE_DAY_LIMIT;
+  const body=listItems.map((it,idx)=>idx>=MISTAKE_DAY_LIMIT?it.html.replace('class="nbEntry ','class="nbEntry is-capped '):it.html).join('');
+  const extra=listItems.length-MISTAKE_DAY_LIMIT;
+  return {expanded,html:body+(extra>0&&!expanded?'<button class="nbShowMore" data-a="expandMistakeDay" data-v="'+esc(groupKey)+'">Show '+extra+' more</button>':'')};
+ };
+ let listHtml='';
+ if(items.length){
+  if(isAll){
+   const byDay=[];
+   const byDayMap=new Map();
+   for(const it of items){
+    const t=Number.isFinite(it.time)?it.time:now;
+    const dNo=C.dayNo(t);
+    if(!byDayMap.has(dNo)){
+     const g={dNo,label:historyDayLabel(t,now),items:[]};
+     byDayMap.set(dNo,g);byDay.push(g);
+    }
+    byDayMap.get(dNo).items.push(it);
+   }
+   byDay.sort((a,b)=>b.dNo-a.dNo);
+   listHtml=byDay.map((g,idx)=>{
+    const groupKey=progressMistakeTab+':'+g.dNo;
+    const {expanded,html}=renderDayRows(g.items,groupKey);
+    const isOpen=idx===0;
+    return '<details class="nbDayGroup" data-default-open="'+(isOpen?'1':'0')+'"'+(isOpen?' open':'')+'>'+
+     '<summary class="nbDayHead"><span class="nbDayTitle"><span>'+esc(g.label)+'</span><span class="nbDayCount">'+g.items.length+'</span></span></summary>'+
+     '<div class="nbDayList'+(expanded?' is-expanded':'')+'" data-mistake-group="'+esc(groupKey)+'">'+html+'</div></details>';
+   }).join('');
+  }else{
+   const groupKey=progressMistakeTab+':day:'+day;
+   const {expanded,html}=renderDayRows(items,groupKey);
+   listHtml='<div class="nbDayList is-single'+(expanded?' is-expanded':'')+'" data-mistake-group="'+esc(groupKey)+'">'+html+'</div>';
+  }
+ }
  const emptyCopy=isAll?'No '+labels[progressMistakeTab]+' saved yet.':'No '+labels[progressMistakeTab]+' for this day.';
  return '<div class="nbMistakes">'+
-  '<div class="mistakeActions"><select id="mistakeDay36" aria-label="Review date scope">'+dates+'</select>'+
-  (hasPractice?btn('practiceDay36','Practice now','nbPracticeLink','book'):'')+'</div>'+
-  (hasPractice?btn('allLive36','Practise all with Gemini Live','btn nbLiveCta','mic'):'')+
+  '<div class="mistakeActions"><select id="mistakeDay36" aria-label="Review date scope">'+dates+'</select></div>'+
+  (hasPractice?'<div class="mistakeCtaRow">'+btn('practiceDay36','Practice now','btn alt nbQuizCta','book')+btn('allLive36','Live drill','btn nbLiveCta','mic')+'</div>':'')+
   '<div class="yesterdayMistakeTabs" role="group" aria-label="Mistake categories">'+tabs+'</div>'+
-  (rows.length?'<div id="mistakeCards" class="list mistakeList nbList">'+rows.join('')+'</div><p id="mistakeNoMatch" role="status" hidden>No matches in this category.</p>':'<div class="emptyState nbEmpty"><b>'+emptyCopy+'</b>'+(isAll?'<small>Complete a speaking review to build your mistake notebook.</small>'+btn('go','Start practice','btn alt','mic','practice'):'')+'</div>')+
+  (items.length?'<div id="mistakeCards" class="list mistakeList nbList">'+listHtml+'</div><p id="mistakeNoMatch" role="status" hidden>No matches in this category.</p>':'<div class="emptyState nbEmpty"><b>'+emptyCopy+'</b>'+(isAll?'<small>Complete a speaking review to build your mistake notebook.</small>'+btn('go','Start practice','btn alt','mic','practice'):'')+'</div>')+
   '</div>';
 }
 const selectedHistoryIds=new Set();
@@ -1414,19 +1471,22 @@ function progress(){
  const learnerProfile=profile();
  learnerProfile.route=curriculum(learnerProfile);
  if(progressTab==='history'){
+  historySearch='';
   const {q,visible,more}=historyPage();
-  const emptyLabel=q?'No sessions match “'+esc(historySearch.trim())+'”.':{all:'No sessions yet.',speaking:'No speaking sessions yet.',shadow:'No shadowing takes yet.',pairs:'No sound pair takes yet.'}[historyFilter];
+  const emptyLabel={all:'No sessions yet.',speaking:'No speaking sessions yet.',shadow:'No shadowing takes yet.',pairs:'No sound pair takes yet.'}[historyFilter];
   const filterBar='<div class="histFilters" role="group" aria-label="Filter history">'+
    [['speaking','Speaking'],['shadow','Shadowing'],['pairs','Sound pairs'],['all','All']].map(([k,label])=>
     `<button class="histChip ${historyFilter===k?'selected':''}" data-a="histFilter" data-v="${k}" aria-pressed="${historyFilter===k}">${label}</button>`
    ).join('')+'</div>';
-  const searchBox='<div class="searchPill histSearchPill">'+ic('search',18)+'<input type="search" id="histSearch" aria-label="Search session history by topic or title" placeholder="Search topic or title" value="'+esc(historySearch)+'"></div>';
+  const todayJournal=dayRows20(today).length;
+  const journalStrip=(historyFilter==='speaking'||historyFilter==='all')?
+   '<button class="histJournalBar" data-a="day20"><span class="histJournalIcon">'+ic('sound',16)+'</span><span class="histJournalText"><b>Speaking journal</b><small>'+(todayJournal?todayJournal+' today · Listen &amp; daily report':'Recordings, transcripts &amp; daily reports')+'</small></span>'+ic('right',16)+'</button>':'';
   return top+'<div class="panes progressPanes"><div class="pane">'+
    '<div id="sessionHistory">'+section('Session history',visible.length?'<div class="histActions"><span class="histSelectionStatus" role="status"></span>'+
     '<button class="histAction histTrash" data-a="histDelete" aria-label="Delete selected sessions" hidden>'+ic('trash')+'</button>'+
-    btn('histSelect','Select','histAction')+'</div>':'')+searchBox+filterBar+
+    btn('histSelect','Select','histAction')+'</div>':'')+filterBar+journalStrip+
    '<div id="histListWrap">'+(visible.length?historyGroups(visible,now,historyFilter==='all'&&!q)+more:'<p class="histEmpty">'+emptyLabel+'</p>')+'</div></div></div><div class="pane histTools">'+
-   accessDay20()+group(fold('historyTools','Exams and reports','',line('Practice exams','Take a mock or review results','flag','exams')+
+   group(fold('historyTools','Exams and reports','',line('Practice exams','Take a mock or review results','flag','exams')+
     feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile),'flag'))+'</div></div>';
  }
  const validTime=r=>Number.isFinite(r?.time)&&r.time>0&&r.time<=now;
@@ -1521,6 +1581,7 @@ function piperCard(){
  const activeVoice=voices.find(v=>v.id===s.active);
  const installed=voices.filter(v=>v.installed);
  const subtitle=s.ready&&activeVoice?(activeVoice.name+' ('+activeVoice.accent+(activeVoice.gender?' '+activeVoice.gender:'')+') · Active'):
+  s.installing?'Installing bundled Lessac voice…':
   s.engineBundled?(installed.length?installed.length+' installed · Android voice active':'Engine ready · Import a voice pack'):
   (installed.length?installed.length+' pack installed · Add sherpa-onnx AAR':'Android system voice · Optional neural pack');
  const mb=b=>b>0?(Math.round(b/104857.6)/10)+' MB':'';
@@ -1538,13 +1599,14 @@ function piperCard(){
    'Natural offline Piper voices run completely on-device for pronunciation examples and shadowing.':
    'Bundle the sherpa-onnx Android AAR in app/libs/ to activate neural Piper voices. Until then, Android system voice is used automatically.')+'</p>'+
   '<div class="row">'+btn('piperImport','Import voice pack (.zip)','btn','plus')+(s.ready?btn('piperTest','Test voice','btn alt','sound'):'')+'</div>'+
+  (s.lastError?'<small class="problem">Last Piper error: '+esc(s.lastError)+'</small>':'')+
   (s.active?btn('piperSelect','Switch back to Android system voice','link','',''):'')+
   rows+
   '<small>Import any Piper voice .zip containing a .onnx model, tokens.txt, and espeak-ng-data/. Recommended female voices: Lessac (US), Amy (US), Jenny (UK).</small>','sound');
 }
 function settings(){
  const adv=!!state.prefs.advanced;
- const ver='<p class="center version">Cadence Live · Android · 30.29</p>';
+ const ver='<p class="center version">Cadence Live · Android · 30.32</p>';
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={
@@ -1673,8 +1735,9 @@ function clearSound(){send('silence');playing=''}
 function leaveReport(keepId=''){
  if(page!=='report')return;
  if(item?.keep&&item.audio&&state.log.includes(item))send('protect20',{id:item.id});
+ const pending=new Set(readPendingReviews());
  let changed=false;
- for(let r of state.log)if(r.audio&&!r.keep&&r.id!==keepId){send('delete',{id:r.id});r.audio=false;changed=true}
+ for(let r of state.log)if(r.audio&&!r.keep&&r.id!==keepId&&!pending.has(r.id)){send('delete',{id:r.id});r.audio=false;changed=true}
  if(changed)persist();
 }
 function go(p,keep='',restoreTab=false){
@@ -1714,8 +1777,41 @@ function begin(mode,opts={}){
  visibleHints=0;showText=false;lesson.usedHint=!!lesson.method10||guidedFix22(lesson);
  go('setup',lesson.parent);
 }
+let busySlowTimer=null,busyTimeoutTimer=null,busyDeadline=0,busyIsAudio=false;
+function clearBusyTimers(){
+ clearTimeout(busySlowTimer);clearTimeout(busyTimeoutTimer);
+ busySlowTimer=busyTimeoutTimer=null;busyDeadline=0;
+}
+function isAudioBusy(){
+ return requested==='audio20'||String(requested).startsWith('voice38:')||Boolean(requested&&!reviewProvider&&item?.id===requested);
+}
+function scheduleBusyTimers(resetCap=false){
+ clearTimeout(busySlowTimer);clearTimeout(busyTimeoutTimer);
+ busySlowTimer=busyTimeoutTimer=null;
+ const isAudio=busyIsAudio;
+ const slowMs=isAudio?45000:25000;
+ const stageMs=isAudio?240000:90000;
+ const capMs=isAudio?600000:180000;
+ const now=Date.now();
+ if(resetCap||!busyDeadline)busyDeadline=now+capMs;
+ const waitMs=Math.max(1000,Math.min(stageMs,busyDeadline-now));
+ busySlowTimer=setTimeout(()=>{
+  if(!busy)return;
+  const hint=$('busyHint');
+  if(hint)hint.textContent='Taking longer than usual. You can keep waiting or cancel and retry.';
+ },Math.min(slowMs,waitMs));
+ busyTimeoutTimer=setTimeout(()=>{
+  if(!busy)return;
+  stopCaption20();
+  send('cancel');
+  noteError(isAudio?'Audio review timed out. Your recording is still saved. Try again or use a shorter clip.':'The request timed out. Please try again.');
+ },waitMs);
+}
 function showBusy(s){
- busy=s;sheet('AI coach',`<div class="pending"><span class="spin"></span><b id="status">${esc(s)}</b></div><p>Keep this screen open while you wait.</p>`,btn('cancel','Cancel request','btn alt'));
+ clearBusyTimers();
+ busy=s;busyIsAudio=isAudioBusy();
+ sheet('AI coach',`<div class="pending"><span class="spin"></span><b id="status">${esc(s)}</b></div><p id="busyHint">Keep this screen open while you wait.</p>`,btn('cancel','Cancel request','btn alt'));
+ scheduleBusyTimers(true);
 }
 let googleAudioConsent=null;
 const validVoice38=a=>Array.isArray(a)&&a.length>0&&a.length<=9&&a.every(t=>typeof t==='string'&&t.trim()&&t.length<=3000);
@@ -1756,6 +1852,7 @@ function askGoogleAudio(only=false){
  if(!googleReady)return send('googleKey');
  const model=audioCoachModel();
  if(!model)return openModels('transcription',false);
+ if(typeof item.seconds==='number'&&item.seconds>0&&item.seconds<1)return toast('Make a longer recording (at least 1 second) before asking for audio feedback.');
  const shadow=item.mode==='shadow',parts=shadow?1:Math.ceil(item.seconds/210),calls=parts>1?parts+1:1;
  if(allowance8(false).left<calls)return toast('Not enough requests left in your Cadence limit.');
  const context=audioContext(item);
@@ -1786,6 +1883,7 @@ function requestGoogleAudio(){
  send('analyse',{id:item.id,provider:'google',model:q.model,context:q.context});
 }
 function noteError(s){
+ clearBusyTimers();
  discardPronTake=false;
  upgradeJob37=null;
  const failedId=requested;
@@ -2144,7 +2242,18 @@ window.nativeEvent=(name,v)=>{
    if(captionSocket20&&!captionSocket20.started)stopCaption20();
    playing='';if(preparing){clearInterval(timer);preparing=false;page='setup';render()}
    if(page==='report'||page==='journal20')render(false);break;
- case 'status':if((requested==='audio20'&&String(v).startsWith('Transcribing part '))||(String(requested).startsWith('voice38:')&&String(v).startsWith('Listening to another part')))trackUse('google');if(busy&&$('status'))$('status').textContent=v;break;
+ case 'status':{
+  const msg=String(v||'');
+  if((requested==='audio20'&&msg.startsWith('Transcribing part '))||(String(requested).startsWith('voice38:')&&msg.startsWith('Listening to another part'))||
+     (!reviewProvider&&requested===item?.id&&((msg.startsWith('Listening to part ')&&!msg.startsWith('Listening to part 1 of '))||msg==='Reviewing the whole talk')))trackUse('google');
+  if(busy){
+   if($('status'))$('status').textContent=v;
+   const hint=$('busyHint');
+   if(hint)hint.textContent='Keep this screen open while you wait.';
+   scheduleBusyTimers(false);
+  }
+  break;
+ }
  case 'result':
    if(busy&&requested==='voice38:'+item?.id){
     requested=busy='';hide();
@@ -2152,7 +2261,10 @@ window.nativeEvent=(name,v)=>{
     if(!change20(item,{voiceNotes38:v.voiceNotes38}))return toast('Could not save voice feedback.');
     render(false);if($('delivery38'))$('delivery38').open=true;break;
    }
-   if(reviewProvider||!requested||item?.id!==requested)return;
+   if(reviewProvider||!requested||item?.id!==requested){
+    if(busy)noteError('Could not match that review response to the open recording. Please try again.');
+    return;
+   }
    clearPendingReview(item.id);
    receiveAudio22(v);break;
  case 'packReady':transferring=false;hide();previewPack10(D.takeImport());break;
@@ -2307,11 +2419,21 @@ function act(a,v){
  case 'openCat':{const cat=v==='listen'?'pron':v;if(cat==='pron'){go('coach21');break}if(practiceCategories.some(([id])=>id===cat)){page='practice';practiceCat=cat;render(true)}break;}
  case 'pronQuickDaily':{const s=window.PronSession.initial({skill:'daily'});pronPanel={...window.PronSession.view(s),screen:'focus',cue:'Choose a sound to practise.'};page='coach21';render(true);break;}
  case 'pronQuickCheck':startPronSet({skill:'assessment'});break;
- case 'retryPendingReview':{const rec=state.log.find(r=>r.id===v&&r.audio&&!r.ai?.usable);if(rec){item=rec;page='report';render(true);act('ask');}else{clearPendingReview(v);render(false);}break;}
+ case 'retryPendingReview':{
+  const rec=state.log.find(r=>r.id===v&&r.audio&&!r.ai?.usable);
+  if(rec){
+   item=rec;page='report';render(true);
+   const liveAudio=rec.mode==='live'&&!rec.check&&!rec.mock&&rec.esl23?.kind!=='grammar';
+   if((rec.mode==='shadow'||rec.mode==='topic'||liveAudio)&&!target21(rec.phone21))askGoogleAudio();
+   else if(transcriptReady20(rec)&&state.reportProvider)reviewConsent(state.reportProvider);
+   else toast('Open the report below to retry this review.');
+  }else{clearPendingReview(v);render(false);}
+  break;
+ }
  case 'practiceHome':practiceCat='';render(true);break;
  case 'settings':case 'progress':go(a);break;
  case 'back':case 'abort':goBack();break;
- case 'dismiss':if($('layer').querySelector?.('#vReader,[data-a=play31],[data-a=studioPlay],[data-a=studioModel],[data-a=studioReference]'))clearSound();importData=null;hide('dismiss');break;
+ case 'dismiss':if(busy){act('cancel');break;}if($('layer').querySelector?.('#vReader,[data-a=play31],[data-a=studioPlay],[data-a=studioModel],[data-a=studioReference]'))clearSound();importData=null;hide('dismiss');break;
  case 'chooseLevel':hold=null;levelPicker();break;
  case 'level':if(!saveLevel(v))return;hide();if(hold){
    let h=hold;hold=null;
@@ -2332,6 +2454,7 @@ function act(a,v){
  case 'reveal':showText=!showText;lesson.usedHint=true;render(false);break;
  case 'hear':if(lesson.listening)lesson.listened=true;send('speak',{text:lesson.own?[lesson.prompt,lesson.text].filter(Boolean).join('. '):lesson.text||lesson.prompt,...(lesson.mode==='shadow'?{rate:pronRate21,offline31:true}:{})});break;
  case 'read':if(v==='follow'||C.rewriteKeys.includes(v))send('speak',{text:item.ai[v]});break;
+ case 'speakClip':{const text=speakClips[+v];if(text)send('speak',{text,rate:state.prefs.rate||.93});break;}
  case 'hearWord':send('speak',{text:[item.ai.phrases[+v],item.ai.examples?.[+v]].filter(Boolean).join('. ')});break;
  case 'correct':send('speak',{text:item.ai.corrections[+v].better});break;
  case 'dismissCorrection':dismissCorrection(+v);break;
@@ -2356,7 +2479,7 @@ function act(a,v){
   break}
  case 'sendGoogleAudio':askGoogleAudio();break;
  case 'analyseGoogle':requestGoogleAudio();break;
- case 'cancel':stopCaption20();send('cancel');busy=requested=reviewProvider='';hide('cancel');toast('Cancelled. Already sent data cannot be recalled.');break;
+ case 'cancel':clearBusyTimers();stopCaption20();send('cancel');busy=requested=reviewProvider='';hide('cancel');toast('Cancelled. Already sent data cannot be recalled.');break;
  case 'reply':answer();break;
  case 'drill':drill22(item);break;
  case 'useWords':begin('vocab',{override:{level:item.level,text:item.ai.phrases.join(' • ')}});break;
@@ -2509,6 +2632,13 @@ function actLiveAndMistakes(a,v){
   if(mistakeSearchOpen)input.focus();
   else{input.value=mistakeQuery='';filterMistakeCards()}
   return true}
+ case 'expandMistakeDay':
+  if(v){
+   expandedMistakeDays.add(v);
+   const box=$('mistakeCards')?.querySelector('[data-mistake-group="'+v+'"]');
+   if(box){box.classList.add('is-expanded');box.querySelector('.nbShowMore')?.remove();}
+  }
+  return true;
  case 'progressMistake36':
   if(progressMistakeTabs.some(([key])=>key===v)){progressMistakeTab=v;render(false);
    const selected=$('app').querySelector?.('.yesterdayMistakeTabs [aria-pressed=true]');
@@ -2589,6 +2719,7 @@ function actBackupAndData(a,v){
  }
 }
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&b===heldHistoryRow&&e.detail){heldHistoryRow=null;return}if(b&&!b.disabled){
+ if(b.dataset.a==='speakClip'){e.preventDefault();e.stopPropagation();}
  if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
 document.addEventListener('input',e=>{
  if(e.target.id==='mistakeSearch'){mistakeQuery=e.target.value;filterMistakeCards();return}

@@ -58,6 +58,9 @@ final class PiperTts {
 
     private static final String PREFS = "cadence_piper_tts";
     private static final String KEY_ACTIVE = "active_voice";
+    static final String BUNDLED_VOICE_ID = "en_US-lessac-medium";
+    static final String BUNDLED_ASSET = "piper/en_US-lessac-medium.zip";
+    private static final String KEY_BUNDLED_EXTRACTED = "bundled_extracted_" + BUNDLED_VOICE_ID;
     private static final long MAX_IMPORT_BYTES = 260L * 1024L * 1024L;
     private static final int MAX_IMPORT_ENTRIES = 6000;
     private static final String RELEASE_BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/";
@@ -81,16 +84,23 @@ final class PiperTts {
     private final boolean engineBundled;
     private final ExecutorService worker;
     private final AtomicInteger generation = new AtomicInteger();
+    private final Runnable onStateChanged;
 
     private final Object engineLock = new Object();
     private Object loadedEngine;
     private String loadedVoiceId = "";
     private volatile AudioTrack activeTrack;
     private volatile boolean released;
+    private volatile boolean installing;
     private volatile String lastError = "";
 
     PiperTts(Context context) {
+        this(context, null);
+    }
+
+    PiperTts(Context context, Runnable onStateChanged) {
         this.app = context.getApplicationContext();
+        this.onStateChanged = onStateChanged;
         this.voicesRoot = new File(app.getFilesDir(), "piper-voices");
         this.prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         this.engineBundled = detectEngine();
@@ -99,6 +109,57 @@ final class PiperTts {
             t.setDaemon(true);
             return t;
         });
+    }
+
+    private void notifyStateChanged() {
+        if (onStateChanged != null && !released) {
+            try { onStateChanged.run(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * One-time background extraction of the bundled Piper voice pack asset.
+     * Turns it on automatically on first install, while respecting later removal
+     * or switching back to Android system voice.
+     */
+    void ensureBundledVoiceAsync() {
+        if (released || !engineBundled || installing) return;
+        if (isVoiceInstalled(BUNDLED_VOICE_ID)) {
+            if (!prefs.getBoolean(KEY_BUNDLED_EXTRACTED, false)) {
+                prefs.edit().putBoolean(KEY_BUNDLED_EXTRACTED, true).apply();
+            }
+            if (!prefs.contains(KEY_ACTIVE)) {
+                prefs.edit().putString(KEY_ACTIVE, BUNDLED_VOICE_ID).apply();
+                notifyStateChanged();
+            }
+            return;
+        }
+        if (prefs.getBoolean(KEY_BUNDLED_EXTRACTED, false)) return;
+        installing = true;
+        Thread t = new Thread(() -> {
+            boolean changed = false;
+            try (InputStream in = app.getAssets().open(BUNDLED_ASSET)) {
+                if (released) return;
+                String id = importZip(in, BUNDLED_VOICE_ID + ".zip");
+                SharedPreferences.Editor ed = prefs.edit().putBoolean(KEY_BUNDLED_EXTRACTED, true);
+                if (!prefs.contains(KEY_ACTIVE) || BUNDLED_VOICE_ID.equals(prefs.getString(KEY_ACTIVE, ""))) {
+                    ed.putString(KEY_ACTIVE, id);
+                }
+                ed.apply();
+                changed = true;
+            } catch (java.io.FileNotFoundException ignored) {
+                // Bundled asset not packaged in this build; Android TTS stays active.
+            } catch (Throwable err) {
+                lastError = err.getClass().getSimpleName() + (err.getMessage() != null ? ": " + err.getMessage() : "");
+                android.util.Log.w("PiperTts", "Bundled Piper voice install failed: " + lastError, err);
+                changed = true;
+            } finally {
+                installing = false;
+                if (changed) notifyStateChanged();
+            }
+        }, "Cadence-PiperInstall");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static boolean detectEngine() {
@@ -480,7 +541,37 @@ final class PiperTts {
 
     private static Object newInstanceDefault(String className) throws Exception {
         Class<?> cls = Class.forName(className);
-        return cls.getDeclaredConstructor().newInstance();
+        try {
+            return cls.getDeclaredConstructor().newInstance();
+        } catch (NoSuchMethodException ignored) {
+            // Kotlin data classes emit a synthetic (..., int mask, DefaultConstructorMarker) constructor
+            // where setting every bit selects each field's Kotlin default value.
+            for (Constructor<?> c : cls.getConstructors()) {
+                Class<?>[] params = c.getParameterTypes();
+                if (params.length >= 2
+                        && params[params.length - 2] == int.class
+                        && "kotlin.jvm.internal.DefaultConstructorMarker".equals(params[params.length - 1].getName())) {
+                    int valueCount = params.length - 2;
+                    Object[] args = new Object[params.length];
+                    for (int i = 0; i < valueCount; i++) {
+                        Class<?> p = params[i];
+                        if (!p.isPrimitive()) args[i] = null;
+                        else if (p == boolean.class) args[i] = Boolean.FALSE;
+                        else if (p == float.class) args[i] = 0f;
+                        else if (p == double.class) args[i] = 0d;
+                        else if (p == long.class) args[i] = 0L;
+                        else if (p == int.class) args[i] = 0;
+                        else if (p == short.class) args[i] = (short) 0;
+                        else if (p == byte.class) args[i] = (byte) 0;
+                        else if (p == char.class) args[i] = '\0';
+                    }
+                    args[params.length - 2] = valueCount >= 31 ? -1 : (1 << valueCount) - 1;
+                    args[params.length - 1] = null;
+                    return c.newInstance(args);
+                }
+            }
+            throw new NoSuchMethodException(className + " has no default or Kotlin-default constructor");
+        }
     }
 
     private static void setProp(Object target, String setter, Class<?> argType, Object value) throws Exception {
@@ -568,6 +659,7 @@ final class PiperTts {
             }
             return new JSONObject()
                 .put("engineBundled", engineBundled)
+                .put("installing", installing)
                 .put("ready", isReadyToSpeak())
                 .put("active", active)
                 .put("lastError", lastError)
