@@ -15,7 +15,7 @@ const sandbox={document:{getElementById:k=>elements[k]??=dom(),body:dom(),addEve
  atob,crypto:require("node:crypto").webcrypto,WebSocket:Socket,TextDecoder,assert,sockets,expire:()=>timeout()};
 sandbox.window=sandbox;
 const ctx=vm.createContext(sandbox);
-for(const name of [path.join(__dirname,'device.js'),...['course','topics23','live','review','memory','training','models','murphy','grammar','feedback','partner','path','papers','exams','curriculum','coach6','papers7','papers8','tutor7','release8','brain10','bench10','platform10','material','dictation20','journal20','phonemes21','pron-session','pron-view','practice21','coach22','coaches28','learning31','exercises31','studio','progress31','esl31','companion31','day-language','day-plan','day-view','day-actions','day-flow','app'].map(x=>path.join(assets,x+'.js'))]){
+for(const name of [path.join(__dirname,'device.js'),...['course','topics23','live','review','memory','training','models','murphy','grammar','feedback','partner','path','papers','exams','curriculum','coach6','papers7','papers8','tutor7','release8','brain10','bench10','platform10','material','dictation20','journal20','phonemes21','pron-session','pron-view','practice21','coach22','coaches28','learning31','exercises31','studio','progress31','esl31','companion31','day-language','day-plan','day-view','day-actions','day-flow','live-ui','mistakes-ui','history-ui','actions-ext','app'].map(x=>path.join(assets,x+'.js'))]){
  vm.runInContext(fs.readFileSync(name,'utf8'),ctx,{filename:name});
 }
 vm.runInContext('('+function(){

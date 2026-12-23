@@ -229,7 +229,7 @@ const DayFlow=(()=>{
  function show(){
   const d=drill,c=d.cards[d.index],last=d.index===d.cards.length-1;
   const task=c.languageId?c.due?'Recall it without looking.':'Say it aloud. What does it mean?':c.phrase?'Recall the expression.':d.key==='review'?'Respond or correct this aloud.':'Say the complete sentence aloud.';
-  const body=eyebrow((c.kind?c.kind+' · ':'')+(d.index+1)+' of '+d.cards.length)+'<p>'+task+'</p><h3>'+esc(c.cue)+'</h3>'+
+  const body=eyebrow((c.kind?esc(c.kind)+' · ':'')+(d.index+1)+' of '+d.cards.length)+'<p>'+task+'</p><h3>'+esc(c.cue)+'</h3>'+
    (d.revealed?'<p class="quote">'+esc(c.answer)+'</p>'+(c.why?'<p>'+esc(c.why)+'</p>':''):'')+
    (d.offerLive&&!d.index&&!d.revealed?btn('dayLivePreview','Preview Live practice','link','mic'):'')+
    (c.unit?btn('dayUnit','Murphy · Unit '+c.unit,'link','book',c.unit):'');

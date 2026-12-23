@@ -493,9 +493,10 @@ function transcriptPanel(r){
  return '<details id="dialogue" class="dialogue"><summary>Conversation transcript</summary><small>'+
   (r.ai?deviceEsl31(r)?'Answers may include edits.':'Live captions can contain mistakes.':'Tap a caption to correct it before sending.')+'</small>'+
   r.turns.map((t,i)=>{
-   const contents='<b>'+(t.who==='input'?'You':deviceEsl31(r)?'Question':'Gemini')+'</b><span>'+esc(t.text)+'</span>';
-   return r.ai?'<div class="speech '+t.who+'">'+contents+'</div>':
-    '<button class="speech '+t.who+'" data-a="editTurn" data-v="'+i+'">'+contents+'<small>Edit</small></button>';
+   const role=t.who==='input'?'input':'output';
+   const contents='<b>'+(role==='input'?'You':deviceEsl31(r)?'Question':'Gemini')+'</b><span>'+esc(t.text)+'</span>';
+   return r.ai?'<div class="speech '+role+'">'+contents+'</div>':
+    '<button class="speech '+role+'" data-a="editTurn" data-v="'+i+'">'+contents+'<small>Edit</small></button>';
   }).join('')+'</details>';
 }
 function practicePlan(r){
@@ -673,7 +674,7 @@ function liveReport(r){
  const gOnly=r.esl23?.kind==='grammar';
  const audioEligible=!gOnly&&!r.check&&!r.mock&&canPlay(r);
  if(a){
-  analysis=section(gOnly?'Grammar feedback':'Language feedback')+'<small class="modelId">'+providerName(r.provider)+' · '+esc(r.reportModel||'Model not recorded')+(r.audioReview23?' · Audio + Q&amp;A review':' · Based on captions')+'</small>'+(r.reportedModel?'<small class="modelId">Provider returned · '+esc(r.reportedModel)+'</small>':'')+
+  analysis=section(gOnly?'Grammar feedback':'Language feedback')+'<small class="modelId">'+esc(providerName(r.provider))+' · '+esc(r.reportModel||'Model not recorded')+(r.audioReview23?' · Audio + Q&amp;A review':' · Based on captions')+'</small>'+(r.reportedModel?'<small class="modelId">Provider returned · '+esc(r.reportedModel)+'</small>':'')+
    coachingFeedback(r,state.log.find(t=>t.mode==='live'&&t.time<r.time&&t.ai?.usable))+
    (!a.usable&&!r.flagged&&(speech20(r)||audioEligible&&googleReady)?more22('reviewAgain','Re-evaluate session','<p>Compare a second opinion against your saved report. Your saved report and grades stay unchanged unless you confirm Replace report.</p>'+(audioEligible&&googleReady?btn('sendGoogleAudio','Check all 6 skills with audio + Q&amp;A','btn alt','sound'):'')+reportControls()):'');
  }else{

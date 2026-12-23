@@ -156,7 +156,18 @@ public final class MainActivity extends CadenceHost {
         PiperTts piper;
     MediaPlayer player;
     volatile Take take;
-    volatile Coach coach;
+    private final AudioCuePlayer cues=new AudioCuePlayer();
+    private final CoachDispatcher coachDispatcher=new CoachDispatcher(new CoachDispatcher.Host(){
+        @Override public boolean isDead(){return dead;}
+        @Override public boolean submitWorker(Runnable task){return MainActivity.this.submitWorker(task);}
+        @Override public void runOnUi(Runnable task){runOnUiThread(task);}
+        @Override public void send(String event,Object data){MainActivity.this.send(event,data);}
+        @Override public void warn(String message){MainActivity.this.warn(message);}
+        @Override public String secretFor(Coach.Service service){return MainActivity.this.secretFor(service);}
+        @Override public File audioFile(String id){return audio(id);}
+        @Override public SecretKey masterKey()throws Exception{return master();}
+        @Override public byte[] samplePcm()throws Exception{return MainActivity.this.samplePcm();}
+    });
     volatile String googleToken="",nvidiaToken="",opencodeToken="";
     private String themePref="system";
     LiveSession live;
@@ -189,10 +200,13 @@ public final class MainActivity extends CadenceHost {
                 Toast.makeText(this,"Share up to 24,000 characters at a time.",Toast.LENGTH_LONG).show();
                 return false;
             }
-            if(!sharedFeedback.compareAndSet("",value.toString())){
+            String clean=value.toString().replaceAll("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]","");
+            if(clean.trim().isEmpty())return false;
+            if(!sharedFeedback.compareAndSet("",clean)){
                 Toast.makeText(this,"Previous shared text is still waiting to be imported.",Toast.LENGTH_LONG).show();
                 return false;
             }
+            setIntent(new Intent(Intent.ACTION_MAIN));
             return true;
         }catch(RuntimeException invalid){return false;}
     }
@@ -475,7 +489,7 @@ public final class MainActivity extends CadenceHost {
         }
     }
     File audio(String id){
-        if(!id.matches("[0-9a-f]{32}"))throw new IllegalArgumentException();
+        if(id==null||!id.matches("[0-9a-f]{32}"))throw new IllegalArgumentException();
         return new File(voiceDirectory(),id+".wav");
     }
     void keepAwake(boolean b){
@@ -1058,137 +1072,18 @@ public final class MainActivity extends CadenceHost {
         if(service==Coach.Service.OPENCODE)return opencodeToken;
         return service==Coach.Service.GOOGLE?googleToken:nvidiaToken;
     }
-    private static Coach.Service serviceFor(String provider){
-        if("google".equals(provider))return Coach.Service.GOOGLE;
-        if("nvidia".equals(provider))return Coach.Service.NVIDIA;
-        if("opencode".equals(provider))return Coach.Service.OPENCODE;
-        return null;
-    }
-    private static String providerKey(Coach.Service service){
-        if(service==Coach.Service.OPENCODE)return "opencode";
-        return service==Coach.Service.GOOGLE?"google":"nvidia";
-    }
-    private static String errorMessage(Exception e){
-        return e instanceof Coach.Issue?e.getMessage():e instanceof JSONException?
-            "Could not read the reply. Please try again.":"Network error. Check your connection and try again.";
-    }
     private byte[] samplePcm()throws IOException{
         try(InputStream in=getAssets().open("caption-sample.pcm")){
             return Archive.read(in,46000);
         }
     }
     void ask(JSONObject job,boolean test,Coach.Service service){
-        ask(job,test,false,service);
+        coachDispatcher.ask(job,test,false,service);
     }
     void ask(JSONObject job,boolean test,boolean audioAnalyse,Coach.Service service){
-        if(coach!=null){warn("Finish the current request first.");return;}
-        boolean review=!audioAnalyse;
-        java.util.List<Coach.Service> services=new java.util.ArrayList<>();
-        java.util.List<String> models=new java.util.ArrayList<>();
-        services.add(service);
-        models.add(job.optString("model"));
-        if(review&&!test&&!job.optBoolean("upgrade37")&&job.has("fallbacks")){
-            JSONArray fb=job.optJSONArray("fallbacks");
-            if(fb!=null){
-                for(int i=0;i<fb.length()&&services.size()<9;i++){
-                    JSONObject row=fb.optJSONObject(i);
-                    if(row==null)continue;
-                    Coach.Service fs=serviceFor(row.optString("provider"));
-                    String fm=row.optString("model","");
-                    String fkey=fs==null?"":secretFor(fs);
-                    if(fs!=null&&fkey!=null&&!fkey.isEmpty()){
-                        services.add(fs);
-                        models.add(fm);
-                    }
-                }
-            }
-        }
-        Coach initial=new Coach(services.get(0),secretFor(services.get(0)),models.get(0),text->runOnUiThread(()->{
-            if(coach==null||dead)return;
-            send("status",text);
-        }));
-        synchronized(this){coach=initial;}
-        boolean started=submitWorker(()->{
-            Coach c=initial;
-            Exception lastError=null;
-            for(int i=0;i<services.size();i++){
-                Coach.Service s=services.get(i);
-                String m=models.get(i);
-                if(i>0){
-                    final Coach prev=c;
-                    final Coach next=new Coach(s,secretFor(s),m,text->runOnUiThread(()->{
-                        if(coach==null||dead)return;
-                        send("status",text);
-                    }));
-                    synchronized(this){
-                        if(dead||prev.stopped||coach!=prev)return;
-                        coach=next;
-                        c=next;
-                    }
-                    runOnUiThread(()->{
-                        if(!dead&&coach==next)send("status","Primary failed. Trying "+s.label);
-                    });
-                }
-                final Coach current=c;
-                try{
-                    JSONObject result=new JSONObject();
-                    boolean sample=test&&s==Coach.Service.GOOGLE&&job.optBoolean("captionSample");
-                    boolean list=test&&job.optBoolean("catalog"),probe=sample||test&&job.has("prompt");
-                    if(list)result=current.models();
-                    else if(sample)result=current.probeTranscription(samplePcm());
-                    else if(probe)result=current.probe(job.getString("prompt"));
-                    else if(test)current.test();
-                    else if(audioAnalyse){
-                        result=current.analyse(audio(job.getString("id")),job,master());
-                        result.put("_provider",providerKey(s));
-                        result.put("_model",m==null||m.isEmpty()?s.model:m);
-                    }
-                    else if(job.optBoolean("captionJob")){
-                        if(s!=Coach.Service.GOOGLE)throw new Coach.Issue("Choose a Gemini audio model.");
-                        result=current.transcribe(audio(job.getString("id")),master());
-                        result.put("id",job.getString("id"));
-                    }
-                    else{
-                        final String attempted=providerKey(s);
-                        runOnUiThread(()->send("providerAttempt",attempted));
-                        result=current.review(job);
-                        result.put("_provider",providerKey(s));
-                        result.put("_model",m==null||m.isEmpty()?s.model:m);
-                    }
-                    current.check();
-                    JSONObject response=result;
-                    runOnUiThread(()->{
-                        synchronized(MainActivity.this){
-                            if(dead||coach!=current||current.stopped)return;
-                            coach=null;
-                        }
-                        if(list)send("modelList",response);
-                        else if(probe)send("modelAnswer",response);
-                        else if(test)send("testOK",s.label);
-                        else send(audioAnalyse?"result":job.optBoolean("captionJob")?"transcript20":"liveReport",response);
-                    });
-                    return;
-                }catch(Exception e){
-                    if(e instanceof java.util.concurrent.CancellationException||current.stopped||dead||coach!=current)return;
-                    lastError=e;
-                }
-            }
-            final Coach failed=c;
-            final String msg=services.size()>1?"All "+services.size()+" models failed. Last error: "+errorMessage(lastError):errorMessage(lastError);
-            runOnUiThread(()->{
-                synchronized(MainActivity.this){
-                    if(dead||coach!=failed||failed.stopped)return;
-                    coach=null;
-                }
-                warn(msg);
-            });
-        });
-        if(!started){
-            synchronized(this){if(coach==initial)coach=null;}
-            warn("Could not start the request. Please try again.");
-        }
+        coachDispatcher.ask(job,test,audioAnalyse,service);
     }
-    void cancel(){Coach c;synchronized(this){c=coach;coach=null;}if(c!=null)c.cancel();}
+    void cancel(){coachDispatcher.cancel();}
     private void backupPassword(byte[] encrypted,boolean recurring){
         backupPassword(encrypted,recurring,null,false);
     }
@@ -1411,58 +1306,16 @@ public final class MainActivity extends CadenceHost {
     private android.util.AtomicFile draftFile(){
         return new android.util.AtomicFile(new File(learner.getNoBackupFilesDir(),"live.resume"));
     }
-    private static short[] tone(int start,int end,int n){
-        short[] pcm=new short[n];
-        for(int i=0;i<n;i++){
-            int hz=i<n/2?start:end;
-            double envelope=Math.sin(Math.PI*i*(start==end?1:2)/n);
-            pcm[i]=(short)(1450*envelope*envelope*Math.sin(2*Math.PI*hz*i/16000));
-        }
-        return pcm;
-    }
-    private static final short[] CONNECTED=tone(440,660,2080),ENDED=tone(660,440,2080),
-        CORRECT=tone(740,740,1120),STEP=tone(523,659,2080),DONE=tone(523,784,3200);
-    private final Handler cueReleases=new Handler(Looper.getMainLooper());
-    private final Set<android.media.AudioTrack> cueTracks=new HashSet<>();
-    private void releaseCue(android.media.AudioTrack track){
-        if(cueTracks.remove(track))try{track.release();}catch(RuntimeException ignored){}
-    }
-    // Local earcons only. Never request audio focus or override system haptic settings.
     private void cue(String event,boolean sound,boolean touch){
         if(dead||!foreground||web==null)return;
-        if(touch)web.performHapticFeedback("tap".equals(event)?
-            HapticFeedbackConstants.VIRTUAL_KEY:HapticFeedbackConstants.CONTEXT_CLICK);
-        if(!sound)return;
-        short[] pcm;
-        switch(event){
-            case "connected":pcm=CONNECTED;break;
-            case "ended":pcm=ENDED;break;
-            case "correct":pcm=CORRECT;break;
-            case "step":pcm=STEP;break;
-            case "done":pcm=DONE;break;
-            default:return;
-        }
-        try{
-            int n=pcm.length;
-            android.media.AudioTrack track=new android.media.AudioTrack.Builder()
-                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(16000)
-                    .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
-                    .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
-                .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(n*2).build();
-            cueTracks.add(track);
-            cueReleases.postDelayed(()->releaseCue(track),500);
-            if(track.write(pcm,0,n)==n)track.play();
-        }catch(RuntimeException ignored){
-            // Feedback is optional on devices without a usable audio route.
-        }
+        cues.play(web,event,sound,touch);
     }
 
     public final class Bridge {
         @JavascriptInterface public boolean takePracticeRequest(){return practiceRequested.getAndSet(false);}
         @JavascriptInterface public boolean eslAvailable31(){return EslInput.available(MainActivity.this);}
         @JavascriptInterface public void feel(String event,boolean sound,boolean touch){
+            if(!BridgeGuard.isAllowedCueEvent(event))return;
             runOnUiThread(()->cue(event,sound,touch));
         }
         @JavascriptInterface public void checkpoint(String value){
@@ -1503,10 +1356,14 @@ public final class MainActivity extends CadenceHost {
             String result=imported;imported=null;return result;
         }
         @JavascriptInterface public String session(String id){
+            if(!BridgeGuard.isSafeId(id))return null;
             try{return store.session(id);}catch(Exception e){return null;}
         }
         @JavascriptInterface public String lastStorageError(){return store.lastError();}
-        @JavascriptInterface public boolean stage(String rows,boolean first){return store.stage(rows,first);}
+        @JavascriptInterface public boolean stage(String rows,boolean first){
+            if(rows==null||rows.length()>BridgeGuard.MAX_STAGE_CHARS)return false;
+            return store.stage(rows,first);
+        }
         @JavascriptInterface public String diagnostics(){
             try{
                 return new JSONObject().put("mic",checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -1515,14 +1372,13 @@ public final class MainActivity extends CadenceHost {
             }catch(Exception e){return "{}";}
         }
         @JavascriptInterface public String autoStatus(){return automatic.status();}
-        @JavascriptInterface public int profile31(){return 0;}
         @JavascriptInterface public int reminder31(){return PracticeReminder.minute(MainActivity.this);}
         @JavascriptInterface public long bytes31(String id){
-            if(!id.matches("[0-9a-f]{32}"))return 0;
+            if(!BridgeGuard.isVoiceId(id))return 0;
             return audio(id).length();
         }
         @JavascriptInterface public void useVoiceFolder(String folder){
-            if(folder.isEmpty()||folder.matches("voices-[a-f0-9]{32}"))voiceSet=folder;
+            if(folder!=null&&(folder.isEmpty()||folder.matches("voices-[a-f0-9]{32}")))voiceSet=folder;
         }
         @JavascriptInterface public String stagedAudio(){
             AudioBackup.Pending p=stagedVoices;
@@ -1531,6 +1387,7 @@ public final class MainActivity extends CadenceHost {
             catch(JSONException invalid){return "";}
         }
         @JavascriptInterface public boolean commit(String meta,String changes,String removed,int count,String action){
+            if(meta==null||changes==null||removed==null||count<0||!BridgeGuard.isAllowedCommitAction(action))return false;
             boolean replacing="replace".equals(action);
             String next="";
             if(replacing){
@@ -1560,29 +1417,8 @@ public final class MainActivity extends CadenceHost {
         @JavascriptInterface public String writingInstruction(){return Coach.WRITING_INSTRUCTION;}
         @JavascriptInterface public String vocabInstruction(){return Coach.VOCAB_INSTRUCTION;}
         @JavascriptInterface public String weeklyInstruction(){return Coach.WEEKLY_INSTRUCTION;}
-        @JavascriptInterface public String shadowInstruction(){return Coach.SHADOW_INSTRUCTION;}
         @JavascriptInterface public String takeFeedback(){return sharedFeedback.getAndSet("");}
-        // Android 12 system tones follow wallpaper changes and the system colour picker.
-        // Only public palette values are read. The wallpaper itself stays with Android.
-        private String tone(int resource){
-            return String.format(Locale.ROOT,"#%06x",getColor(resource)&0xffffff);
-        }
-        @JavascriptInterface public String materialPalette(){
-            if(Build.VERSION.SDK_INT<31)return "";
-            try{
-                boolean night=nightMode();
-                return new JSONObject()
-                    .put("primary",tone(night?android.R.color.system_accent1_200:android.R.color.system_accent1_700))
-                    .put("on-primary",tone(night?android.R.color.system_accent1_900:android.R.color.system_accent1_0))
-                    .put("teal",tone(night?android.R.color.system_accent1_100:android.R.color.system_accent1_800))
-                    .put("pale",tone(night?android.R.color.system_accent1_800:android.R.color.system_accent1_100))
-                    .put("dark",tone(android.R.color.system_accent1_900))
-                    .put("lime",tone(android.R.color.system_accent1_100))
-                    .put("secondary",tone(night?android.R.color.system_accent3_800:android.R.color.system_accent3_100))
-                    .put("on-secondary",tone(night?android.R.color.system_accent3_100:android.R.color.system_accent3_900))
-                    .toString();
-            }catch(Exception unavailable){return "";}
-        }
+        @JavascriptInterface public String materialPalette(){return MaterialPaletteHelper.paletteJson(MainActivity.this,nightMode());}
         @JavascriptInterface public boolean isNight(){return nightMode();}
         @JavascriptInterface public String shadowLessons(){
             try(BufferedReader in=new BufferedReader(new InputStreamReader(getAssets().open("shadowing/lessons.json"),"UTF-8"))){
@@ -1599,16 +1435,19 @@ public final class MainActivity extends CadenceHost {
         @JavascriptInterface public boolean offlineEnglish(){return CaptionStream.supported(MainActivity.this);}
         @JavascriptInterface public String dailyPrompt(){return Coach.DAY_INSTRUCTION;}
         @JavascriptInterface public int tapeSeconds20(String id){
+            if(!BridgeGuard.isVoiceId(id))return 0;
             try(VoiceArchive source=new VoiceArchive(audio(id),master())){
                 return Math.max(0,(int)((source.length()-44)/(Take.RATE*2)));
             }catch(Exception e){return 0;}
         }
-        @JavascriptInterface public boolean exists(String id){return audio(id).isFile();}
+        @JavascriptInterface public boolean exists(String id){return BridgeGuard.isVoiceId(id)&&audio(id).isFile();}
         @JavascriptInterface public void command(String action,String payload){
+            if(!BridgeGuard.isAllowedCommand(action)||!BridgeGuard.isAllowedPayload(payload))return;
+            final String safePayload=payload==null?"{}":payload;
             runOnUiThread(()->{
                 if(dead)return;
                 try{
-                    JSONObject x=new JSONObject(payload);String id=x.optString("id");
+                    JSONObject x=new JSONObject(safePayload);String id=x.optString("id","");
                     if(handleLiveCommand(action,x)||handleAudioAndMediaCommand(action,x,id)||handleCoachCommand(action,x)||handleBackupAndDataCommand(action,x,id))return;
                     switch(action){
                         case "copyFeedbackPrompt":{
@@ -1620,8 +1459,7 @@ public final class MainActivity extends CadenceHost {
                             break;
                         }
                         case "link":external(x.optString("page"));break;
-                        case "reminder31":reminder(x.getInt("minute"));break;
-                        case "profile31":break;
+                        case "reminder31":reminder(BridgeGuard.clampMinute(x.getInt("minute")));break;
                         case "setTheme":{
                             String next=x.optString("theme","system");
                             if(!"light".equals(next)&&!"dark".equals(next))next="system";
@@ -1643,7 +1481,12 @@ public final class MainActivity extends CadenceHost {
     }
     private boolean handleLiveCommand(String action,JSONObject x)throws Exception{
         switch(action){
-            case "liveStart":if(live==null&&pendingLive==0)liveTapeId=x.optString("voiceId","");beginLive(x.getInt("id"),x.optBoolean("test"));return true;
+            case "liveStart":{
+                String vid=x.optString("voiceId","");
+                if(live==null&&pendingLive==0)liveTapeId=BridgeGuard.isVoiceId(vid)?vid:"";
+                beginLive(x.getInt("id"),x.optBoolean("test"));
+                return true;
+            }
             case "liveReconnectToken":
                 if(live!=null&&live.id==x.getInt("id")&&!live.test&&foreground&&!googleToken.isEmpty())live.refreshToken(googleToken);
                 return true;
@@ -1679,7 +1522,7 @@ public final class MainActivity extends CadenceHost {
             case "record":
                 if(take!=null||live!=null){warn("Finish the active session before recording.");return true;}
                 stream20=x.optInt("stream20");wantCaptions=x.optBoolean("captions");
-                record(x.getInt("seconds"),x.optString("captureVad"),x.optBoolean("autoFinish",true));return true;
+                record(BridgeGuard.clampSeconds(x.getInt("seconds")),x.optString("captureVad"),x.optBoolean("autoFinish",true));return true;
             case "pause":if(take!=null){take.pause();keepAwake(false);}return true;
             case "resume":if(take!=null&&foreground){take.resume();keepAwake(true);}return true;
             case "stop":finishTake();return true;
@@ -1715,6 +1558,7 @@ public final class MainActivity extends CadenceHost {
             case "piperSelect":{
                 silence();
                 String vid=x.optString("id","");
+                if(!vid.isEmpty()&&!BridgeGuard.isSafeId(vid))return true;
                 if(piper!=null&&piper.setActiveVoice(vid)){
                     send("piperStatus",true);
                     send("message",vid.isEmpty()?"Switched to Android system voice.":"Offline neural voice active: "+vid+".");
@@ -1732,6 +1576,7 @@ public final class MainActivity extends CadenceHost {
             case "piperDelete":{
                 silence();
                 String vid=x.optString("id","");
+                if(!BridgeGuard.isSafeId(vid))return true;
                 if(piper!=null&&piper.deleteVoice(vid)){
                     send("piperStatus",true);
                     send("message","Removed offline voice: "+vid+".");
@@ -1755,7 +1600,11 @@ public final class MainActivity extends CadenceHost {
             case "delete":silence();VoiceArchive.delete(audio(id));return true;
             case "prune":{
                 HashSet<String> names=new HashSet<>();JSONArray list=x.getJSONArray("ids");
-                for(int i=0;i<list.length();i++)names.add(list.getString(i)+".wav");
+                int max=Math.min(list.length(),BridgeGuard.MAX_PRUNE_IDS);
+                for(int i=0;i<max;i++){
+                    String item=list.optString(i,"");
+                    if(BridgeGuard.isVoiceId(item))names.add(item+".wav");
+                }
                 cleanVoices();
                 File[] files=voiceDirectory().listFiles();
                 if(files!=null&&take==null&&live==null)for(File f:files){
@@ -1808,8 +1657,9 @@ public final class MainActivity extends CadenceHost {
                     .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),75);}
                 catch(Exception e){finishTransfer("No document picker available.");}
                 return true;
-            case "retention":automatic.retention(x.getInt("days"));automatic.changed(true);refreshBackup.run();return true;
+            case "retention":automatic.retention(BridgeGuard.clampRetention(x.getInt("days")));automatic.changed(true);refreshBackup.run();return true;
             case "localRestore":
+                if(!BridgeGuard.isSafeId(id)){finishTransfer("Unable to open restore point.");return true;}
                 submitWorker(()->{
                     try{
                         byte[] bytes=automatic.restore(id);
@@ -1822,9 +1672,10 @@ public final class MainActivity extends CadenceHost {
             case "discardBundle21":forgetStagedVoices();return true;
             case "bundle21":{
                 JSONArray refs=x.getJSONArray("ids");ArrayList<String> ids=new ArrayList<>();
+                if(refs.length()>BridgeGuard.MAX_BUNDLE_IDS){finishTransfer("Too many recordings selected for one bundle.");return true;}
                 for(int i=0;i<refs.length();i++){
-                    String ref=refs.getString(i);
-                    if(!audio(ref).isFile()){finishTransfer("A recording is missing. Check your journal.");return true;}
+                    String ref=refs.optString(i,"");
+                    if(!BridgeGuard.isVoiceId(ref)||!audio(ref).isFile()){finishTransfer("A recording is missing. Check your journal.");return true;}
                     ids.add(ref);
                 }
                 if(ids.isEmpty()){finishTransfer("Keep a recording first.");return true;}
@@ -1870,8 +1721,7 @@ public final class MainActivity extends CadenceHost {
         if(unregisterBack!=null){unregisterBack.run();unregisterBack=null;}
         // Let ongoing backup writes finish and clear their passphrases.
         workers.shutdown();
-        cueReleases.removeCallbacksAndMessages(null);
-        for(android.media.AudioTrack track:new ArrayList<>(cueTracks))releaseCue(track);
+        cues.releaseAll();
         Take activeTake=take;take=null;
         if(activeTake!=null&&!finishingTake)new Thread(()->{
             activeTake.finish();activeTake.file.delete();

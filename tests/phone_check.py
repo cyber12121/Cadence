@@ -5,6 +5,7 @@ provider requests or data resets. UI snapshots stay in memory.
 """
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -110,18 +111,17 @@ def tap(phone, nodes, label):
 def run():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--installed-current", action="store_true", help="Check installed Gradle version and navigation only, without installing")
+    mode.add_argument("--installed-current", action="store_true", help="Check installed version.json version and navigation only, without installing")
     mode.add_argument("--install", action="store_true", help="Install the pinned release first")
     mode.add_argument("--check-file", action="store_true", help="Verify local file only")
     args = parser.parse_args()
     if args.installed_current:
-        settings = (ROOT / "app/build.gradle").read_text(encoding="utf8")
-        expected = (int(re.search(r"versionCode\s+(\d+)", settings)[1]),
-                    re.search(r"versionName\s+'([^']+)'", settings)[1])
+        meta = json.loads((ROOT / "version.json").read_text(encoding="utf8"))
+        expected = (int(meta["versionCode"]), str(meta["versionName"]))
         phone = connect()
         if version(phone) != expected:
-            raise RuntimeError("Installed version differs from Gradle. No installation attempted.")
-        print("Version matches Gradle", expected, "Source correspondence unverified.", flush=True)
+            raise RuntimeError("Installed version differs from version.json. No installation attempted.")
+        print("Version matches version.json", expected, "Source correspondence unverified.", flush=True)
         launch = phone("shell", "am", "start", "-W", "-n", PACKAGE + "/app.cadence.coach.MainActivity")
         if "Status: ok" not in launch:
             raise RuntimeError("Launch was not confirmed.")

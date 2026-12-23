@@ -1,12 +1,12 @@
 """Build an Android 8+ personal APK without remote dependencies (Python 3.9+, JDK 17+, SDK 36).
 
 By default, builds the current version without modifying tracked files. Pass --bump to increment
-versionCode and versionName in app/build.gradle and app/src/main/assets/app.js before building.
+versionCode and versionName in version.json and app/src/main/assets/app.js before building.
 """
 from pathlib import Path
-import argparse,re,subprocess,os,zipfile,hashlib,secrets,tempfile,shutil
+import argparse,json,re,subprocess,os,zipfile,hashlib,secrets,tempfile,shutil
 parser=argparse.ArgumentParser(description='Build signed Cadence Live Android APK.')
-parser.add_argument('--bump',action='store_true',help='Increment versionCode and versionName in app/build.gradle and app.js before building')
+parser.add_argument('--bump',action='store_true',help='Increment versionCode and versionName in version.json and app.js before building')
 args=parser.parse_args()
 root=Path(__file__).resolve().parent
 os.chdir(root)
@@ -39,15 +39,15 @@ if not keyfile.exists():
     run(jdk/('keytool'+exe),'-genkeypair','-keystore',keyfile,'-storepass:file',password,'-alias','cadence','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=Cadence Personal Android')
 
 aapt=tools/('aapt2'+exe)
-settings_path=root/'app/build.gradle'
+settings_path=root/'version.json'
 app_js_path=src/'assets/app.js'
 orig_settings_bytes=settings_path.read_bytes()
 orig_app_js_bytes=app_js_path.read_bytes()
-orig_settings=orig_settings_bytes.decode('utf8')
+orig_meta=json.loads(orig_settings_bytes.decode('utf8'))
 orig_app_js=orig_app_js_bytes.decode('utf8')
-package=re.search(r"applicationId '([^']+)'",orig_settings)[1]
-old_version_name=re.search(r"versionName '([^']+)'",orig_settings)[1]
-old_version_code=re.search(r"versionCode (\d+)",orig_settings)[1]
+package=orig_meta['applicationId']
+old_version_name=str(orig_meta['versionName'])
+old_version_code=str(int(orig_meta['versionCode']))
 old_ver_marker='Cadence Live · Android · '+old_version_name
 if package!='app.cadence.coach.live' or old_ver_marker not in orig_app_js:
     raise ValueError('Check the Live package and the version displayed in Settings')
@@ -61,8 +61,8 @@ bumped=False
 if args.bump:
     version_name=bump_version_name(old_version_name)
     version_code=str(int(old_version_code)+1)
-    new_settings=re.sub(r"(versionCode )\d+",rf"\g<1>{version_code}",orig_settings,count=1)
-    new_settings=re.sub(r"(versionName ')[^']+(')",rf"\g<1>{version_name}\g<2>",new_settings,count=1)
+    new_meta={**orig_meta,'versionCode':int(version_code),'versionName':version_name}
+    new_settings=json.dumps(new_meta,indent=2)+'\n'
     new_app_js=orig_app_js.replace(old_ver_marker,'Cadence Live · Android · '+version_name,1)
     settings_path.write_bytes(new_settings.encode('utf8'))
     try:

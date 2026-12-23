@@ -25,7 +25,7 @@ assert.equal(pick([{...retry,usedHint:true}]),'first');
 assert.equal(pick([{...retry,incomplete:true}]),'first');
 assert.equal(pick([retry]),'other');
 
-const gradle=read('app/build.gradle','utf8');
-const version=gradle.match(/versionName '([^']+)'/)[1];
-assert.ok(gradle.includes("applicationId 'app.cadence.coach.live'"));
+const versionMeta=JSON.parse(read('version.json','utf8'));
+const version=versionMeta.versionName;
+assert.equal(versionMeta.applicationId,'app.cadence.coach.live');
 assert.ok(read('app/src/main/assets/app.js','utf8').includes('Cadence Live \u00b7 Android \u00b7 '+version));

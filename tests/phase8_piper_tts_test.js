@@ -8,7 +8,6 @@ const piperJava = fs.readFileSync(path.join(root, 'app/src/main/java/app/cadence
 const mainJava = fs.readFileSync(path.join(root, 'app/src/main/java/app/cadence/coach/MainActivity.java'), 'utf8');
 const appJs = fs.readFileSync(path.join(root, 'app/src/main/assets/app.js'), 'utf8');
 const buildPy = fs.readFileSync(path.join(root, 'build_apk.py'), 'utf8');
-const buildGradle = fs.readFileSync(path.join(root, 'app/build.gradle'), 'utf8');
 
 let passed = 0;
 function test(name, fn) {
@@ -52,11 +51,9 @@ test('app.js renders Offline neural voice (Piper) card and wires actions/events'
   }
 });
 
-test('build_apk.py and app/build.gradle auto-package sherpa-onnx AAR and deduplicate libonnxruntime.so', () => {
+test('build_apk.py auto-packages sherpa-onnx AAR and deduplicates libonnxruntime.so', () => {
   assert(buildPy.includes("libs_dir.glob('*.aar')"), 'build_apk.py should discover all *.aar files');
   assert(buildPy.includes('seen_so=set()'), 'build_apk.py should deduplicate native .so entries');
-  assert(buildGradle.includes("fileTree(dir: 'libs', include: ['*.aar', '*.jar'])"), 'build.gradle should use fileTree for AARs');
-  assert(buildGradle.includes("pickFirsts += ['**/libonnxruntime.so']"), 'build.gradle should configure pickFirsts for libonnxruntime.so');
 });
 
 test('Bundled Lessac voice asset exists and review speaker icons wire to Piper TTS', () => {
@@ -64,7 +61,6 @@ test('Bundled Lessac voice asset exists and review speaker icons wire to Piper T
   assert(fs.existsSync(bundledZip), 'Missing bundled Piper voice zip asset');
   assert(piperJava.includes('void ensureBundledVoiceAsync()'), 'Missing ensureBundledVoiceAsync()');
   assert(buildPy.includes("'-0','zip'"), 'build_apk.py should store .zip assets uncompressed');
-  assert(buildGradle.includes("'zip'"), 'build.gradle should include zip in noCompress');
   assert(appJs.includes('function speakIcon('), 'Missing speakIcon helper');
   assert(appJs.includes("case 'speakClip':"), 'Missing speakClip action');
   const polishCss = fs.readFileSync(path.join(root, 'app/src/main/assets/polish.css'), 'utf8');

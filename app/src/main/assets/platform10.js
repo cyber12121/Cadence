@@ -164,7 +164,7 @@ function packMenu10(i){
  const p=state.studio.packs[i];if(!p)return;
  const tasks=p.items.map((q,k)=>q.options?'':line(q.level+' · '+q.type,q.prompt,q.type==='scene'?'chat':'mic','task10',i+'-'+k)).join('');
  const n=p.items.filter(q=>q.options).length;
- sheet(esc(p.title),(n?dataLine('Keyed questions',n)+dataLine('Target',state.studio.target+'%')+
+ sheet(p.title,(n?dataLine('Keyed questions',n)+dataLine('Target',state.studio.target+'%')+
  '<small>New questions come first, followed by earlier mistakes. A repeat is marked as practice.</small>'+
  btn('quiz10','Start practice test','btn','flag',i):'')+tasks+
  (p.tests.length?section('Recent attempts')+p.tests.slice(0,5).map((t,j)=>line(fmt(t.time),packResult10(p,t).score+'% · Review answers','book','past10',i+'-'+j)).join(''):'')+

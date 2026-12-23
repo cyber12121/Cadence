@@ -51,7 +51,7 @@ for(const [name,expected] of Object.entries(cases)){
   vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
  }
  if(name==='settings'){
-  const version=fs.readFileSync(path.join(__dirname,'../app/build.gradle'),'utf8').match(/versionName\s+['"]([^'"]+)/)[1];
+  const version=JSON.parse(fs.readFileSync(path.join(__dirname,'../version.json'),'utf8')).versionName;
   assert.ok(elements.app.innerHTML.includes('Cadence Live \u00b7 Android \u00b7 '+version));
  }
  const output=elements.app.innerHTML+(elements.liveChatLog?.innerHTML||'')+(elements.layer?.innerHTML||'')+(elements.reader?.innerHTML||'');
