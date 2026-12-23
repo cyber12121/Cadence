@@ -15,6 +15,7 @@ final class Take {
     static final int RATE=16000, BLOCK=800;
     final File file;
     final int limit;
+    private volatile String failureMessage="";
     private volatile boolean end,paused,failed,expired;
     private volatile int frames,voice,longGaps,peak;
     private Thread worker;
@@ -50,13 +51,16 @@ final class Take {
         int[] sources={MediaRecorder.AudioSource.VOICE_RECOGNITION,MediaRecorder.AudioSource.MIC};
         Exception lastError=null;
         for(int source:sources){
+            AudioRecord candidate=null;
             try{
-                AudioRecord candidate=new AudioRecord(source,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,buffer);
-                if(candidate.getState()!=AudioRecord.STATE_INITIALIZED){candidate.release();continue;}
+                candidate=new AudioRecord(source,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,buffer);
+                if(candidate.getState()!=AudioRecord.STATE_INITIALIZED){continue;}
                 candidate.startRecording();
                 if(candidate.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING){created=candidate;break;}
-                candidate.release();
             }catch(Exception e){lastError=e;}
+            finally{
+                if(candidate!=null&&candidate!=created)try{candidate.release();}catch(RuntimeException ignored){}
+            }
         }
         if(created==null)throw lastError!=null?lastError:new IOException("Microphone busy.");
         synchronized(micLock){mic=created;}
@@ -79,17 +83,31 @@ final class Take {
                     vadMode=autoFinish?"auto":"manual";
                 }catch(IOException|OrtException|RuntimeException|LinkageError unavailable){vadMode="manual";}
             }
+            int filled=0,emptyBlocks=0,readGeneration=resumeCount;
+            long lastRead=SystemClock.elapsedRealtime();
             while(!end && frames<limit){
                 if(paused){SystemClock.sleep(35);continue;}
+                if(readGeneration!=resumeCount){
+                    readGeneration=resumeCount;filled=emptyBlocks=0;lastRead=SystemClock.elapsedRealtime();
+                }
                 AudioRecord active;
                 synchronized(micLock){active=mic;}
                 if(active==null||paused||end)continue;
                 int size;
-                try{size=active.read(samples,0,BLOCK,AudioRecord.READ_BLOCKING);}
+                try{size=active.read(samples,filled,BLOCK-filled,AudioRecord.READ_NON_BLOCKING);}
                 catch(Exception e){if(paused||end)continue;throw e;}
                 if(paused||end)continue;
-                if(size<0)throw new IOException();
-                if(size!=BLOCK)continue;
+                if(size<0){failureMessage="Microphone disconnected. Reconnect it and retry.";throw new IOException();}
+                if(size==0){
+                    if(SystemClock.elapsedRealtime()-lastRead>3000){
+                        failureMessage="No microphone data. Close other recording apps and retry.";throw new IOException();
+                    }
+                    SystemClock.sleep(10);continue;
+                }
+                lastRead=SystemClock.elapsedRealtime();
+                filled+=size;
+                if(filled<BLOCK)continue;
+                size=BLOCK;filled=0;
                 double energy=0;
                 int clipped=0;
                 for(int i=0;i<size;i++){
@@ -97,6 +115,12 @@ final class Take {
                     if(quality!=null&&(v>=32760||v<=-32760))clipped++;
                     pcm[i*2]=(byte)v;pcm[i*2+1]=(byte)(v>>8);
                 }
+                if(energy==0){
+                    if(++emptyBlocks>=60&&emptyBlocks==frames+1){
+                        failureMessage="Microphone is silent. Check Android microphone privacy and close other audio apps.";
+                        throw new IOException();
+                    }
+                }else emptyBlocks=0;
                 System.arraycopy(pcm,0,writeBuf,writePos,pcm.length);writePos+=pcm.length;
                 if(writePos>=writeBuf.length){out.write(writeBuf,0,writePos);writePos=0;}
                 frames++;
@@ -165,7 +189,11 @@ final class Take {
         if(paused&&!end&&!expired){
             synchronized(micLock){
                 if(mic==null||expired){failed=true;end=true;return;}
-                try{mic.startRecording();resumeCount++;paused=false;}catch(Exception e){failed=true;end=true;}
+                try{
+                    mic.startRecording();
+                    if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
+                    resumeCount++;paused=false;
+                }catch(Exception e){failureMessage="Microphone could not resume. Close other audio apps and retry.";failed=true;end=true;}
             }
         }
     }
@@ -174,11 +202,16 @@ final class Take {
         synchronized(micLock){
             if(mic!=null&&!expired)try{mic.stop();}catch(Exception ignored){}
         }
-        if(worker!=null)try{worker.join(1200);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        boolean interrupted=false;
+        while(worker!=null&&worker.isAlive()){
+            try{worker.join();}catch(InterruptedException e){interrupted=true;}
+        }
+        if(interrupted)Thread.currentThread().interrupt();
     }
     JSONObject stats(){
         JSONObject v=new JSONObject();
         try{
+            if(!failureMessage.isEmpty())v.put("retryMessage",failureMessage);
             v.put("seconds",frames/20.0).put("voice",voice/20.0).put("pauses",longGaps).put("amp",peak)
                 .put("paused",paused).put("done",expired).put("failed",failed).put("id",file.getName().replace(".wav",""));
             if(quality!=null){

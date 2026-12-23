@@ -2480,3 +2480,5 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
  .pronHost .psPracticeBody .psGauge {width:100px;height:60px}
  .pronHost .psPracticeBody .psGaugeValue {font-size:1rem}
 }
+
+.pronMeter{display:flex;align-items:center;justify-content:center;gap:12px;font-variant-numeric:tabular-nums}.pronMeter #waveform{display:flex;align-items:center;gap:3px;height:30px;width:auto}.pronMeter #waveform i{width:3px;height:24px;background:currentColor;border-radius:3px;transform:scaleY(.08)}.psMicRow [data-a="pause"]{min-width:60px;min-height:44px;font-size:13px}

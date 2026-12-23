@@ -410,20 +410,20 @@ final class PiperTts {
                 if (released || generation.get() != myGen) return false;
                 int len = Math.min(chunk, pcm.length - offset);
                 int written = track.write(pcm, offset, len, AudioTrack.WRITE_BLOCKING);
-                if (written < 0) { lastError = "AudioTrack write error " + written; return false; }
+                if (written <= 0) { lastError = "AudioTrack write error " + written; return false; }
                 offset += written;
             }
             if (released || generation.get() != myGen) return false;
             // Let MODE_STREAM finish draining all queued frames before releasing.
-            track.stop();
             long totalFrames = pcm.length / 2L;
-            long deadline = System.currentTimeMillis() + (totalFrames * 1000L / Math.max(8000, sampleRate)) + 1500L;
-            while (!released && generation.get() == myGen && System.currentTimeMillis() < deadline) {
+            long deadline = android.os.SystemClock.elapsedRealtime() + (totalFrames * 1000L / Math.max(8000, sampleRate)) + 1500L;
+            while (!released && generation.get() == myGen && android.os.SystemClock.elapsedRealtime() < deadline) {
                 long played = track.getPlaybackHeadPosition() & 0xffffffffL;
-                if (played >= totalFrames) break;
+                if (played >= totalFrames) return true;
                 try { Thread.sleep(25); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
             }
-            return !released && generation.get() == myGen;
+            if (!released && generation.get() == myGen) lastError = "Audio output stalled";
+            return false;
         } catch (Exception err) {
             lastError = "AudioTrack playback error: " + err.getMessage();
             return false;

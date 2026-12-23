@@ -95,11 +95,13 @@ public final class MainActivity extends CadenceHost {
                     if(finalToken.startsWith("exam-"))send("paperError",finalToken);
                     return;
                 }
+                final AudioFocusRequest piperFocus=playbackFocus;
                 final int[] genHolder=new int[1];
                 genHolder[0]=piper.speak(text,rate,finalToken,wantPitch,(id,ok,pcm,hz)->{
                     runOnUiThread(()->{
+                        if(playbackFocus!=piperFocus)return;
                         abandonPlaybackFocus();
-                        if(!ok&&!dead&&piper!=null&&!piper.wasCancelled(genHolder[0])){
+                        if(!ok&&!dead&&foreground&&take==null&&live==null&&piper!=null&&!piper.wasCancelled(genHolder[0])){
                             speakWithAndroidTts(text,reader,rate,offline31,finalToken);
                             return;
                         }
@@ -137,8 +139,15 @@ public final class MainActivity extends CadenceHost {
             if(voice==null||tts.setVoice(voice)!=TextToSpeech.SUCCESS){
                 if(offline31||tts.setLanguage(Locale.US)<0){if(token.startsWith("exam-"))send("paperError",token);warn("Install an English voice in Android speech settings.");return;}
             }
+            if(!requestPlaybackFocus()){
+                if(token.startsWith("exam-"))send("paperError",token);
+                warn("Audio is in use by another app.");return;
+            }
+            if("lesson".equals(token))token="lesson-"+UUID.randomUUID();
+            ttsFocusId=token;
             tts.setSpeechRate(rate);
             if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,token)==TextToSpeech.ERROR){
+                abandonPlaybackFocus();
                 if(token.startsWith("exam-"))send("paperError",token);
                 warn("Unable to play this example. Check your Android speech settings.");
             }
@@ -263,6 +272,7 @@ public final class MainActivity extends CadenceHost {
                         public void onError(String id){finish(id,false);}
                         public void onStop(String id,boolean interrupted){finish(id,false);}
                         private synchronized void finish(String id,boolean ok){
+                            runOnUiThread(()->{if(id!=null&&id.equals(ttsFocusId))abandonPlaybackFocus();});
                             if(id!=null&&id.equals(active)){
                                 final int hz=rate;
                                 final byte[] bytes=reference!=null&&ok?reference.toByteArray():null;
@@ -484,13 +494,27 @@ public final class MainActivity extends CadenceHost {
                 java.util.List<int[]> clips=new java.util.ArrayList<>();
                 java.util.List<Object[]> units=new java.util.ArrayList<>();
                 int snrDb=ZipaReader.estimateSnrDb(samples);
+                ZipaReader.QualityCheck qc=ZipaReader.checkQuality(samples);
+                if(qc.issues.contains("too_quiet")||qc.speechS<0.3){
+                    send("shadowIpa21",new JSONObject().put("id",id).put("issue","Too quiet or mostly silence. Speak closer to the microphone and try again.").put("snrDb",snrDb));
+                    return;
+                }
+                if(qc.issues.contains("clipped")&&qc.clippedShare>0.02){
+                    send("shadowIpa21",new JSONObject().put("id",id).put("issue","Audio clipped. Hold the phone slightly further away and try again.").put("snrDb",snrDb));
+                    return;
+                }
+                if(qc.issues.contains("too_noisy")&&qc.snrDb<6.0){
+                    send("shadowIpa21",new JSONObject().put("id",id).put("issue","Too much background noise. Move to a quieter spot and try again.").put("snrDb",snrDb));
+                    return;
+                }
                 ZipaFeatures.Decoded result=ZipaReader.readSentence(getAssets(),samples,clips,units);
                 if(result.ipa.isEmpty()){
                     send("shadowIpa21",new JSONObject().put("id",id).put("issue","No clear speech sounds detected. Try again in a quiet room."));
                 }else{
                     send("shadowIpa21",new JSONObject().put("id",id).put("ipa",result.ipa)
                         .put("clips",new org.json.JSONArray(clips)).put("units",new org.json.JSONArray(units))
-                        .put("truncated",avail>maxBytes||result.truncated).put("snrDb",snrDb));
+                        .put("truncated",avail>maxBytes||result.truncated).put("snrDb",snrDb)
+                        .put("qualityIssues",new org.json.JSONArray(qc.issues)));
                 }
             }catch(Exception|LinkageError e){
                 String msg=e instanceof IOException?e.getMessage():"Offline ZIPA analysis is unavailable on this device.";
@@ -542,6 +566,7 @@ public final class MainActivity extends CadenceHost {
         catch(Exception ex){warn("Open an audio file with the Android document picker.");}
     }
     private AudioFocusRequest playbackFocus;
+    private String ttsFocusId;
     private static AudioAttributes speechAttributes(){
         return new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -559,7 +584,7 @@ public final class MainActivity extends CadenceHost {
             .setOnAudioFocusChangeListener(change->{
                 if(change==AudioManager.AUDIOFOCUS_LOSS||change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT){
                     runOnUiThread(()->{
-                        if(!dead&&live==null&&player!=null)silence();
+                        if(!dead&&live==null&&playbackFocus!=null)silence();
                     });
                 }
             }).build();
@@ -568,6 +593,7 @@ public final class MainActivity extends CadenceHost {
         return true;
     }
     private void abandonPlaybackFocus(){
+        ttsFocusId=null;
         AudioFocusRequest prior=playbackFocus;
         playbackFocus=null;
         if(prior!=null){
@@ -645,14 +671,19 @@ public final class MainActivity extends CadenceHost {
     private void finishTake(){
         if(take==null||finishingTake)return;
         finishingTake=true;
-        Take t=take;t.finish();keepAwake(false);
+        Take t=take;keepAwake(false);
         CaptionStream stream=captions;
         Runnable done=()->{
             take=null;captions=null;stream20=0;finishingTake=false;
             if(dead){t.file.delete();return;}
             send("stopped",stream==null?t.stats():stream.attach(t.stats()));
         };
-        if(stream==null)done.run();else stream.finish(done);
+        new Thread(()->{
+            t.finish();
+            runOnUiThread(()->{
+                if(dead||stream==null)done.run();else stream.finish(done);
+            });
+        },"cadence-finalize").start();
     }
     private void askMicrophone(int requestCode,String why,Runnable onCancel){
         if(shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)){
@@ -710,7 +741,11 @@ public final class MainActivity extends CadenceHost {
             }
             t.start();take=t;captions=stream;keepAwake(true);send("started",t.stats());
             if(stream!=null)stream.start();
-        }catch(Exception e){warn("Cannot start. Check microphone access, other audio apps and free space.");}
+        }catch(SecurityException e){warn("Android blocked microphone access. Check microphone permissions.");}
+        catch(Exception e){
+            android.util.Log.w("CadenceAudio","Capture start failed",e);
+            warn("Microphone unavailable. Close other recording apps or disconnect the headset and retry.");
+        }
     }
     private void reminder(int minute){
         if(minute>=0&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -791,7 +826,7 @@ public final class MainActivity extends CadenceHost {
             savedAudioMode=manager.getMode();
             manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
             audioModeChanged=true;
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException e){android.util.Log.w("CadenceAudio","Communication mode unavailable",e);}
         if(Build.VERSION.SDK_INT>=31){
             try{
                 android.media.AudioDeviceInfo preferred=null;
@@ -812,15 +847,20 @@ public final class MainActivity extends CadenceHost {
                     }
                 }
                 android.media.AudioDeviceInfo target=preferred!=null?preferred:builtinSpeaker;
-                if(target!=null&&manager.setCommunicationDevice(target))commDeviceSet=true;
-            }catch(RuntimeException ignored){}
+                if(target!=null)commDeviceSet=manager.setCommunicationDevice(target);
+                if(!commDeviceSet)android.util.Log.w("CadenceAudio","Communication route rejected");
+            }catch(RuntimeException e){android.util.Log.w("CadenceAudio","Cannot select output",e);}
         }
         if(!commDeviceSet&&!hasExternalAudioOutput(manager)){
             try{
                 savedSpeakerphone=manager.isSpeakerphoneOn();
                 manager.setSpeakerphoneOn(true);
                 speakerphoneChanged=true;
-            }catch(RuntimeException ignored){}
+                if(!manager.isSpeakerphoneOn())send("message","Speaker unavailable. Check Android audio output.");
+            }catch(RuntimeException e){
+                android.util.Log.w("CadenceAudio","Speaker unavailable",e);
+                send("message","Could not switch to loudspeaker. Check your audio output.");
+            }
         }
         BroadcastReceiver receiver=new BroadcastReceiver(){
             @Override public void onReceive(Context context,Intent intent){
@@ -1827,7 +1867,9 @@ public final class MainActivity extends CadenceHost {
         cueReleases.removeCallbacksAndMessages(null);
         for(android.media.AudioTrack track:new ArrayList<>(cueTracks))releaseCue(track);
         Take activeTake=take;take=null;
-        if(activeTake!=null){activeTake.finish();activeTake.file.delete();}
+        if(activeTake!=null&&!finishingTake)new Thread(()->{
+            activeTake.finish();activeTake.file.delete();
+        },"cadence-discard").start();
         if(captions!=null)captions.complete(true);
         ZipaReader.release();
         if(piper!=null)piper.release();

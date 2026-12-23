@@ -645,11 +645,11 @@
       '</div>';
 
     var sentence = prompt.text || 'Read this sentence aloud when you are ready.';
-    var assessState = recording ? 'Listening\u2026 speak naturally.'
+    var assessState = recording && model.paused ? 'Recording paused.' : recording ? 'Listening\u2026 speak naturally.'
       : checking ? 'Checking your sounds\u2026'
       : review ? 'Here is your recording. Replay, redo, or accept to continue.'
       : 'Listen first, then read the sentence clearly.';
-    var assessCoach = '<div class="psCoachBubble' + (recording ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
+    var assessCoach = '<div class="psCoachBubble' + (recording && !model.paused ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
       '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 18) + '</span>' +
       '<span class="psCoachBubbleText">' + esc(assessState) + '</span></div>';
     var stage = '<div class="psBody psAssessmentBody">' +
@@ -660,7 +660,7 @@
       (prompt.ipa ? '<p class="psIpa">' + esc(prompt.ipa) + '</p>' : '') +
       '</div>' +
       assessCoach +
-      renderPhaseStatus(phase, model.error || model.errorMessage, 'assessment') + (hostControls || '') +
+      (recording && model.paused ? '' : renderPhaseStatus(phase, model.error || model.errorMessage, 'assessment')) + (hostControls || '') +
       '</div>';
 
     var dock;
@@ -671,9 +671,9 @@
         icon('trash', 20) + '<span>Discard</span></button>' +
         '<button ' + btnAttr('pronStop', itemId, 'class="psMicBtn is-recording" aria-label="Stop recording"' + (canStop ? '' : ' disabled')) + '>' +
         icon('stop', 28) + '</button>' +
-        '<span class="psDockSpacer" aria-hidden="true"></span>' +
+        '<button type="button" class="psSideBtn" data-a="pause">'+(model.paused?'Resume':'Pause')+'</button>' +
         '</div>' +
-        '<p class="psDockHint">Tap stop when you finish</p>' +
+        '<p class="psDockHint"><span id="vadHint">'+(model.paused?'Paused':'Tap Stop when you finish')+'</span></p>' +
         '</div>';
     } else if (review) {
       dock = '<div class="psDock" role="group" aria-label="Review recording controls">' +
@@ -991,12 +991,12 @@
     }
 
     var coachState = '';
-    if (phase === 'recording') coachState = 'Listening\u2026 speak naturally.';
+    if (phase === 'recording') coachState = model.paused?'Recording paused.': 'Listening\u2026 speak naturally.';
     else if (checking) coachState = 'Checking your sounds\u2026';
     else if (phase === 'error') coachState = 'That take did not come through. Try again.';
     else if (review) coachState = str(model.coachMessage || model.cue) || 'Compare your take with Coach, then try again.';
     else coachState = cueText;
-    var coachBubble = hostControls ? '<div class="psCoachBubble' + (recording ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
+    var coachBubble = hostControls ? '<div class="psCoachBubble' + (recording && !model.paused ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
       '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 18) + '</span>' +
       '<span class="psCoachBubbleText">' + esc(coachState) + '</span></div>' : '';
     var reviewCards = '';
@@ -1030,16 +1030,16 @@
       '</div>';
 
     if (recording) {
-      playbackRow = '<div class="psListenPill" role="status"><span class="psListenDot" aria-hidden="true"></span><strong>Listening\u2026</strong><small id="vadHint">Listening for your voice</small></div>';
+      playbackRow = '<div class="psListenPill" role="status"><span class="psListenDot" aria-hidden="true"></span><strong>'+(model.paused?'Paused':'Listening\u2026')+'</strong><small id="vadHint">'+(model.paused?'Tap Resume to continue':'Listening for your voice')+'</small></div>';
     }
     var actionRow;
     if (recording) {
       actionRow = '<div class="psMicRow">' +
         '<button ' + btnAttr('pronDiscard', itemId, 'class="psSideBtn psDiscardIcon" aria-label="Discard recording"' + (canDiscard ? '' : ' disabled')) + '>' +
         icon('trash', 22) + '</button>' +
-        '<button ' + btnAttr('pronStop', itemId, 'class="psMicBtn is-recording" aria-label="Stop recording"' + (hostControls ? ' data-double-stop' : '') + (canStop ? '' : ' disabled')) + '>' +
-        (hostControls ? icon('mic', 30) : icon('stop', 28)) + '</button>' +
-        '<span class="psDockSpacer" aria-hidden="true"></span>' +
+        '<button ' + btnAttr('pronStop', itemId, 'class="psMicBtn is-recording" aria-label="Stop recording"' + (canStop ? '' : ' disabled')) + '>' +
+        icon('stop', 28) + '</button>' +
+        '<button type="button" class="psSideBtn" data-a="pause">'+(model.paused?'Resume':'Pause')+'</button>' +
         '</div>';
     } else {
       actionRow = '<div class="psMicRow">' +

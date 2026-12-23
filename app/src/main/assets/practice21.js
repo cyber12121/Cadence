@@ -1074,7 +1074,7 @@ function pronStage(r,phase,feedback=''){
  const queued=pronQueue&&pronQueue.lesson===lesson&&(!review||pronQueue.take===r);
  const q=queued?window.PronSession.view(pronQueue.state):null;
  const m=pair&&r.match21?cleanMatch21(r.match21):null;
- const model={screen:q?.skill==='assessment'?'assessment':'practice',
+ const model={paused:active&&paused,screen:q?.skill==='assessment'?'assessment':'practice',
   speed:pronRate21,bookmarked:!!r.star20,hasPrevious:!!q&&q.progress.completed>0,
   skill:q?.skill||(pair?'pairs':r.video21?'video':Number.isInteger(r.twisterIdx21)?'twisters':'shadowing'),
   itemId:q?.itemId||'take',prompt:text,phase,progress:q?.progress,canReplay:playable,
@@ -1086,7 +1086,7 @@ function pronStage(r,phase,feedback=''){
  }
  let extra='',zipaScore=null;
  if(active){
-  extra=recordCaption20()||'<span hidden></span>';
+  extra='<div class="pronMeter"><span id="time">'+clock(Math.max(0,r.seconds-(met?.seconds||0)))+'</span><div id="waveform" aria-hidden="true">'+'<i></i>'.repeat(24)+'</div></div>'+recordCaption20();
  }else if(!review){
   extra=(r.localClip?clipControls8(r):'')||'<span hidden></span>';
  }else{

@@ -578,21 +578,15 @@ function liveScreen(){
   const closing=call.closing;
   return '<div class="speakStage"><div class="speakTop">'+circle('hangup','End call now','close')+
    '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(stageTitle)+'</span></div>'+
+   (call.lesson?.eslTopic&&!closing?'<span class="pill" id="eslCountPill">0/'+call.lesson.eslTopic.questions.length+'</span>':'')+
    '<span class="pill" id="callTime">00:00</span>'+circle('liveGear','Speaking options','settings')+'</div>'+
-   '<div class="speakCanvas" aria-label="Live captions">'+
    '<div class="speakStatusRow"><small id="callState" role="status"></small><small id="micState"></small></div>'+
    '<small id="paceHint" hidden></small><span id="liveIcon" hidden></span>'+
    (closing?'':'<div id="liveMeter" hidden></div>')+
-   (call.lesson?.eslTopic&&!closing?'<div class="card"><b id="eslCountLive31"></b><p id="eslPromptLive31"></p></div>':'')+
    (liveTask.mock&&!closing?mockCard():'')+
    (!liveTask.mock&&!closing&&liveTask.seconds?'<small id="liveAim" class="liveAim"></small>':'')+
-   '<div class="speakBubble is-coach"><p class="speakBubbleText" id="theirWords"></p>'+
-   (!closing&&!liveTask.check?'<div class="speakBubbleTools" role="group" aria-label="Ask your partner for help">'+
-    '<button type="button" class="speakIconBtn" data-a="clarify" data-v="slower" aria-label="Repeat slowly" title="Repeat slowly">'+ic('sound',19)+'</button>'+
-    '<button type="button" class="speakIconBtn" data-a="clarify" data-v="'+(call.lesson?.eslTopic?'next':liveTask.role==='sound'?'model':'rephrase')+'" aria-label="'+(call.lesson?.eslTopic?'Next question':liveTask.role==='sound'?'Model again':'Rephrase')+'" title="'+(call.lesson?.eslTopic?'Next question':liveTask.role==='sound'?'Model again':'Rephrase')+'">'+ic(call.lesson?.eslTopic?'arrow':'refresh',19)+'</button>'+
-    ((liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!call.showText?'<button type="button" class="speakIconBtn" data-a="revealText" aria-label="Reveal partner captions" title="Reveal partner captions">'+ic('book',19)+'</button>':'')+
-    '</div>':'')+'</div>'+
-   '<div class="speakBubble is-user"><p class="speakBubbleText" id="myWords"></p></div></div>'+
+   '<div class="speakCanvas" id="liveChatCanvas" aria-label="Live captions">'+
+   '<div class="speakChatLog" id="liveChatLog"></div></div>'+
    '<div class="speakDock">'+(closing?btn('hangup','Skip to review','btn alt','arrow'):
     '<div class="speakDockRow"><span aria-hidden="true"></span>'+
     (call.lesson.manualTurn28?
@@ -624,11 +618,10 @@ function liveScreen(){
 function updateCall(connected=false){
  if(!call?.active)return;
  if(connected)render();
- if(call.lesson?.eslTopic&&!call.closing&&$('eslCountLive31')&&(connected||call.lastCount31!==call.chars)){
+ if(call.lesson?.eslTopic&&!call.closing&&$('eslCountPill')&&(connected||call.lastCount31!==call.chars)){
   call.lastCount31=call.chars;
   const t=call.lesson.eslTopic,p=eslProgress31(t,call.turns);
-  $('eslCountLive31').textContent=p.answered.size+' of '+t.questions.length+' answers matched to captions';
-  $('eslPromptLive31').textContent=t.questions[p.current]|| (p.remaining.length?'Next in list · '+p.remaining[0]:'All questions matched. Finish when ready.');
+  $('eslCountPill').textContent=p.answered.size+'/'+t.questions.length;
  }
  if(call.lesson?.mock&&!call.closing){
   const remaining=mockTimes[call.part||0]-Math.floor((Date.now()-(call.partSince||call.since))/1000);
@@ -671,10 +664,52 @@ function updateCall(connected=false){
   mute.setAttribute?.('aria-label',call.muted?'Unmute microphone':'Mute microphone');
   mute.innerHTML=ic('mic',30);
  }
- for(const [id,value] of [['theirWords',(liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!call.showText&&!call.closing?'Listen for the main idea.':call.captions.output||'Waiting for Gemini…'],['myWords',call.captions.input||'Your words will appear here.']]){
-  const el=$(id);
-  if(el.textContent!==value){el.textContent=value;el.scrollTop=el.scrollHeight}
+ renderLiveChat();
+}
+function renderLiveChat(){
+ const log=$('liveChatLog');
+ if(!log||!call?.active)return;
+ const hidePartner=(liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!call.showText&&!call.closing;
+ const waiting=!call.captions.output||call.pendingTurn||call.speaking||call.manualSpeaking||Date.now()<call.helpAfter;
+ const turns=Array.isArray(call.turns)?call.turns.filter(t=>t&&(t.who==='output'||t.who==='input')&&typeof t.text==='string'&&t.text.trim()):[];
+ const stateLabel=call.manualSpeaking&&!call.reconnecting&&!call.closing?'Your turn · Take your time':turnState(call);
+ const showCoachDots=!call.closing&&!call.reconnecting&&stateLabel==='Partner thinking…';
+ const showUserDots=!call.closing&&!call.reconnecting&&stateLabel==='You’re speaking'&&(!turns.length||turns[turns.length-1].who!=='input');
+ const key=turns.length+':'+call.chars+':'+(hidePartner?1:0)+':'+(call.closing?1:0)+':'+(waiting?1:0)+':'+(call.reconnecting?1:0)+':'+(showCoachDots?1:0)+':'+(showUserDots?1:0);
+ if(call._chatKey===key&&log.children?.length)return;
+ const canvas=$('liveChatCanvas');
+ const nearBottom=!canvas||canvas.scrollHeight-canvas.scrollTop-canvas.clientHeight<96;
+ const prevLen=call._chatLen||0;
+ call._chatKey=key;call._chatLen=turns.length;
+ const tools=!call.closing&&!liveTask.check?'<div class="speakBubbleTools" role="group" aria-label="Ask your partner for help">'+
+  '<button type="button" class="speakIconBtn" data-a="clarify" data-v="slower" aria-label="Repeat slowly" title="Repeat slowly"'+(waiting||call.reconnecting?' disabled':'')+'>'+ic('sound',19)+'</button>'+
+  '<button type="button" class="speakIconBtn" data-a="clarify" data-v="'+(call.lesson?.eslTopic?'next':liveTask.role==='sound'?'model':'rephrase')+'" aria-label="'+(call.lesson?.eslTopic?'Next question':liveTask.role==='sound'?'Model again':'Rephrase')+'" title="'+(call.lesson?.eslTopic?'Next question':liveTask.role==='sound'?'Model again':'Rephrase')+'"'+(waiting||call.reconnecting?' disabled':'')+'>'+ic(call.lesson?.eslTopic?'arrow':'refresh',19)+'</button>'+
+  ((liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!call.showText?'<button type="button" class="speakIconBtn" data-a="showListening" aria-label="Reveal partner captions" title="Reveal partner captions">'+ic('book',19)+'</button>':'')+
+  '</div>':'';
+ let lastCoach=-1,lastUser=-1;
+ for(let i=0;i<turns.length;i++){if(turns[i].who==='output')lastCoach=i;else if(turns[i].who==='input')lastUser=i;}
+ const rows=[];
+ if(!turns.length){
+  rows.push('<div class="speakBubble is-coach"><p class="speakBubbleText" id="theirWords">'+esc(hidePartner?'Listen for the main idea.':call.captions.output||'Waiting for Gemini…')+'</p>'+tools+'</div>');
+  if(call.lesson?.own?.first)rows.push('<div class="speakBubble is-user"><p class="speakBubbleText" id="myWords">Your words will appear here.</p></div>');
+ }else{
+  for(let i=0;i<turns.length;i++){
+   const t=turns[i],isCoach=t.who==='output';
+   const text=isCoach&&hidePartner?'Listen for the main idea.':t.text.trim();
+   const idAttr=i===lastCoach?' id="theirWords"':i===lastUser?' id="myWords"':'';
+   rows.push('<div class="speakBubble '+(isCoach?'is-coach':'is-user')+'"><p class="speakBubbleText"'+idAttr+'>'+esc(text)+'</p>'+(i===lastCoach?tools:'')+'</div>');
+  }
+  if(lastCoach<0)rows.unshift('<div class="speakBubble is-coach"><p class="speakBubbleText" id="theirWords">'+esc(hidePartner?'Listen for the main idea.':'Waiting for Gemini…')+'</p>'+tools+'</div>');
  }
+ if(showCoachDots)rows.push('<div class="speakBubble is-coach" aria-label="Gemini thinking"><span class="speakDots" aria-hidden="true"><i></i><i></i><i></i></span></div>');
+ else if(showUserDots)rows.push('<div class="speakBubble is-user" aria-label="Listening"><span class="speakDots" aria-hidden="true"><i></i><i></i><i></i></span></div>');
+ const latestCoachText=hidePartner?'Listen for the main idea.':(lastCoach>=0?turns[lastCoach].text.trim():call.captions.output||'Waiting for Gemini…');
+ const latestUserText=lastUser>=0?turns[lastUser].text.trim():call.captions.input||'Your words will appear here.';
+ log.innerHTML=rows.join('');
+ const theirEl=$('theirWords'),myEl=$('myWords');
+ if(theirEl&&theirEl.textContent!==latestCoachText)theirEl.textContent=latestCoachText;
+ if(myEl&&myEl.textContent!==latestUserText)myEl.textContent=latestUserText;
+ if(canvas&&(nearBottom||turns.length>prevLen))canvas.scrollTop=canvas.scrollHeight;
 }
 function updateMicLevel(level,reset=false){
  const meter=$('liveMeter');
@@ -1509,7 +1544,7 @@ function piperCard(){
 }
 function settings(){
  const adv=!!state.prefs.advanced;
- const ver='<p class="center version">Cadence Live · Android · 30.28</p>';
+ const ver='<p class="center version">Cadence Live · Android · 30.29</p>';
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={
@@ -1836,7 +1871,7 @@ function meter(){
  if(timeEl)timeEl.textContent=clock(lesson.seconds-met.seconds);
  const hint=$('vadHint');
  if(hint){
-  const label=paused?'Paused':met.vad==='auto'?(met.speechDetected?'Speech detected · Pause to finish':'Listening for your voice'):met.vad==='loading'?'Preparing sound detection':lesson.mode==='shadow'?'Tap stop when done':'Tap Finish when done';
+  const label=paused?'Paused':met.vad==='auto'?(met.speechDetected?'Speech detected · Pause to finish':'Listening for your voice'):met.vad==='loading'?'Preparing sound detection':met.vad==='manual'&&autoFinishPron&&lesson.mode==='shadow'?'Auto-stop unavailable. Tap Stop when done.':lesson.mode==='shadow'?'Tap stop when done':'Tap Finish when done';
   if(hint.textContent!==label)hint.textContent=label;
  }
  waveSamples.push(met.amp);waveSamples=waveSamples.slice(-36);
@@ -1904,7 +1939,7 @@ function completed(data){
    return;
  }
  if(data.failed||(lesson.mode==='shadow'?!(data.seconds>0):data.seconds<1)){
-   send('delete',{id:data.id});page='setup';render();recordingFailure28(data.failed?'Recording interrupted.':'No audio was saved.',clean20(data.caption||caption20,12000));return;
+   send('delete',{id:data.id});page='setup';render();recordingFailure28(data.failed?(data.retryMessage||'Recording interrupted.'):'No audio was saved.',clean20(data.caption||caption20,12000));return;
  }
  if(lesson.localClip)send('forgetClip');
  item={...lesson,...data,planned:lesson.seconds,time:Date.now(),audio:true,keep:state.saveAudio,ai:null,caption:clean20(data.caption,60000),captionBy:data.captionBy||(data.caption?'Android on device':''),goal:state.goal};
@@ -2549,17 +2584,11 @@ function actBackupAndData(a,v){
   catch(e){state=old;discardImport21();hide();toast('Restore failed. Your existing progress is unchanged.');return true}
   forgetCheckpoint();unsavedReport=item=importData=null;shareCall=shareReport=false;prune();resetNavigation();applyAccent();go('progress');return true}
  case 'reset':sheet('Clear personal data?','<p>This deletes this learner’s recordings, reports, exam results, practice goals and saved API keys. Other learners and the device reminder are unchanged. Automatic backup stops and local restore points are removed. External backup files and provider accounts are unaffected.</p>',btn('erase','Clear this learner’s data','btn danger')+btn('dismiss','Cancel','btn alt'));return true;
- case 'erase':picker=null;catalog.google=[];catalog.nvidia=[];{const old=state;state=defaults();if(!persist('replace')){state=old;return true}}shareCall=shareReport=false;forgetCheckpoint();unsavedReport=item=importData=null;prune();resetNavigation();applyAccent();send('forgetNvidia');send('forgetGoogle');go('home');return true;
+ case 'erase':picker=null;catalog.google=[];catalog.nvidia=[];catalog.opencode=[];{const old=state;state=defaults();if(!persist('replace')){state=old;return true}}shareCall=shareReport=false;forgetCheckpoint();unsavedReport=item=importData=null;prune();resetNavigation();applyAccent();send('forgetNvidia');send('forgetOpencode');send('forgetGoogle');go('home');return true;
  default:return false;
  }
 }
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&b===heldHistoryRow&&e.detail){heldHistoryRow=null;return}if(b&&!b.disabled){
- // Keyboard and assistive activations have zero detail and stop directly.
- if(b.dataset.a==='pronStop'&&b.matches('[data-double-stop]')&&e.detail){
-  const now=performance.now();
-  if(!b.dataset.stopTap||now-Number(b.dataset.stopTap)>450){b.dataset.stopTap=String(now);return}
-  delete b.dataset.stopTap;
- }
  if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
 document.addEventListener('input',e=>{
  if(e.target.id==='mistakeSearch'){mistakeQuery=e.target.value;filterMistakeCards();return}
