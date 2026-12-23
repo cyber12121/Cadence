@@ -11,31 +11,31 @@ const cases={
  plus31Studio:'Sound games',plus31Picture:'Picture description',plus31Sounds:'studio',plus31Dictate:'Write what you hear',
  plus31Memory:'Memory center',plus31Profile:'My profile',plus31Stats:'Your badges',plus31Library:'Offline collections',
  plus31Size:'Reading size',plus31Reminder:'Local time',
- pipIntro:'Meet Pip',pipGame:'Odd sound out',pipStress:'brel',pipGap:'One possible answer',pipChart:'Six skills',pipWords:'Word by word',
+ pipIntro:'Meet Pip',pipGame:'Odd sound out',pipStress:'brel',pipGap:'One possible answer',pipChart:'Six skills',pipWords:'Checking your sounds',
  focus22:'Your next step',words22:'as a result',empty22:'Ask for vocabulary',details22:'Detailed feedback',vocabBank22:'Find a word or phrase',retry22:'Find vocabulary',
- captionPicker:'Test with sample',savedPicker:'Test with sample',captionSetup:'gemini-demo-live',captionConsent:'Change caption model',savedConsent:'Change transcription model',
- lab21:'Sound pairs',choose21:'pronRecord',sound21:'Acoustic match estimate',video21:'Video immersion',shadow21:'Video shadowing',bundle21:'Include 1 recording',caption20:'Live captions',journal20:'Speaking journal',daily20:'Daily report',consent20:'Review your day',take20:'Transcript',packs10:'Start practice test',quiz10:'Practice test',score10:'Test review',brain10:'Learning strategy',recall10:'Delayed review',bench10:'C2 · 1 / 4',report10:'Median reply delay',story10:'Your first episode',think10:'Listen once',health10:'Local restore points',models10:'nvidia/nemotron-3-ultra-550b-a55b',
- start8:'Getting started',month8:'30-day plan',recover8:'Review captions',caps8:'Monthly limits',privacy8:'Privacy on this phone',setD8:'Type the missing',network8:'Live captions',evidence8:'Summary',flag8:'Flag and exclude',partial8:'todayRevision',clip8:'Play selected clip',examiner8:'Examiner feedback',
- hour7:'todayRevision',plan7:'todayRevision',studio7:'Contrastive stress',drill7:'pronRecord',advanced7:'Evidence and synthesis',map7:'My skill profile',month7:'Monthly assessment',setC7:'What reservation',resume7:'Edit the context',repair7:'Practise this mistake',
+ captionPicker:'Test with sample',savedPicker:'Test with sample',captionSetup:'speakStage',captionConsent:'Change caption model',savedConsent:'Change transcription model',
+ lab21:'Sound pairs',choose21:'pronRecord',sound21:'Acoustic match estimate',video21:'Pronunciation',shadow21:'Pronunciation',bundle21:'Include 1 recording',caption20:'Live captions',journal20:'Speaking journal',daily20:'Daily report',consent20:'Review your day',take20:'Transcript',packs10:'Start practice test',quiz10:'Practice test',score10:'Test review',brain10:'Learning strategy',recall10:'Delayed review',bench10:'C2 · 1 / 4',report10:'Median reply delay',story10:'speakStage',think10:'Listen once',health10:'Local restore points',models10:'nvidia/nemotron-3-ultra-550b-a55b',
+ start8:'Getting started',month8:'30-day plan',recover8:'Review captions',caps8:'Monthly limits',privacy8:'Privacy on this phone',setD8:'Type the missing',network8:'Live captions',evidence8:'Summary',flag8:'Flag and exclude',partial8:'todayRevision',clip8:'Listen and retell',examiner8:'speakStage',
+ hour7:'todayRevision',plan7:'todayRevision',studio7:'Pronunciation',drill7:'pronRecord',advanced7:'Evidence and synthesis',map7:'My skill profile',month7:'Monthly assessment',setC7:'What reservation',resume7:'Edit the context',repair7:'Practise this mistake',
  labs:'Salary negotiation',liveListen:'Live listening',hiddenPassage:'Reveal partner captions',weekPlan:'Weekly review',weekSheet:'Send summary',
  examGap:'Type the missing',examTimed:'remaining',examDialog:'What concern is implied',
  route:'Next seven days',targeted:'Past regrets',targetReview:'Could you do this independently?',
  examRead:'translation',examUsage:'Use of English',examWrite:'Your answer',examWritten:'Self-review',
- examHub:'Mini mocks',examPaper:'What disappointed',examScore:'Listening review',examTalk:'Start speaking mock',
- voiceSetup:'Conversation voice',challenges:'Negotiation',listening:'Listen first',quiz:'Listening check',skillMap:'Speaking and listening',weekly:'Live check',longPlan:'todayRevision',deepGrammar:'Open exercises',usage:'Live previews',checkReport:'Fluency · audio',
+ examHub:'Mini mocks',examPaper:'What disappointed',examScore:'Listening review',examTalk:'speakMicBtn',
+ voiceSetup:'Conversation voice',challenges:'Negotiation',listening:'Listen first',quiz:'Listening check',skillMap:'Speaking and listening',weekly:'speakStage',longPlan:'todayRevision',deepGrammar:'Grammar in conversation',usage:'Live previews',checkReport:'Fluency · audio',
  coachPreview:'phrases · 5',coachReport:'No recurring mistakes',coachPlan:'4 exercises',coachRewrites:'C2 example',coachWords:'call ahead',coachPatterns:'2 reports',coachSounds:'2 targets',
  geminiReport:'Review for Gemini',geminiConsent:'Send to Gemini',feedbackForm:'Copy prompt',feedbackPreview:'Save and use for practice',feedbackSaved:'Study unit 5',feedbackNote:'Saved in Progress',
- shadow:'Shadowing',debate:'Debate',check:'Level check',placement:'Find my level',review:'Repair a mistake',retell:'Show story',switch:'Switch audiences',vocab:'Active vocabulary',upgrade:'Sentence upgrade',
+ shadow:'Shadowing',debate:'Defend a position',check:'B2 challenge',placement:'Starting point',review:'Try a new situation',retell:'Retell it without reading',switch:'Informal to formal',vocab:'Use new phrases',upgrade:'Rephrase',
  noKey:'Add Google API key',soloReport:'Try again',providers:'Test connection',voiceTest:'Test prompt',catalog:'Search models',
  adaptive:'Guided Q&amp;A',ownTopic:'I’ll speak first',summaryTopic:'Summarise in your own words',ownDebate:'Summarise both sides',
  book:'Murphy grammar',lesson5:'Past Simple',ex5:'data-answer',
  models:'Import models',modelReply:'What did you learn today?',
  monthly:'Monthly speaking task',monthReport:'Monthly result',auto:'Back up now',sounds:'soundPractice',word:'Listen to Coach, then repeat.',
- tutor:'Your level journey',recall:'Recall in context',sharing:'Preview learning summary',plain:'Export readable text?',
- home:'Set up live speaking',levels:'Your starting point',live:'Start live call',call:'Finish &amp; review',
- liveSmall:'Natural',callSmall:'Live captions',draft:'Save to Progress',recap:'Skip to review',
+ tutor:'Your level journey',recall:'Recall in context',sharing:'speakStage',plain:'Export readable text?',
+ home:'Set up live speaking',levels:'Your starting point',live:'Start live speaking',call:'Finish &amp; review',
+ liveSmall:'speakStage',callSmall:'Live captions',draft:'Save to Progress',recap:'Skip to review',
  finished:'Your practice plan',consent:'See the exact text',settings:'Data and backup',
- practice:'Live speaking',setup:'Start preparation',record:'Time remaining',report:'Past tense',progress:'Weekly report',returning:'todayRevision'
+ practice:'Live speaking',setup:'30s prep',record:'Listening…',report:'Past tense',progress:'Weekly report',returning:'todayRevision'
 };
 for(const [name,expected] of Object.entries(cases)){
  const elements={},listeners={};
@@ -157,12 +157,12 @@ for(const [name,expected] of Object.entries(cases)){
   assert.match(output,/id="findInput"/);
   assert.equal(output.includes('Recent activities'),vm.runInContext('state.log.length>0',ctx));
   assert.match(vm.runInContext("(()=>{const log=state.log;try{state.log=[{mode:'topic'}];return practiceHomeBody()}finally{state.log=log}})()",ctx),/Recent activities/);
-  for(const cat of ['Speaking','Listening','Grammar','Vocabulary'])assert.ok(output.includes(cat),cat);
+  for(const cat of ['Speaking','Pronunciation','Grammar','Vocabulary'])assert.ok(output.includes(cat),cat);
   assert.ok(!output.includes('Assessments &amp; custom practice')&&!output.includes('Speaking studio')&&!output.includes('Speaking journal'));
   assert.ok(!output.includes('Video and audio')&&!output.includes('Packs · '));
   const allItems=vm.runInContext('practiceCategories.flatMap(([id])=>categoryItems(id).map(x=>x.a+":"+x.v))',ctx);
   assert.equal(new Set(allItems).size,allItems.length,'every activity appears once across categories');
-  assert.ok(allItems.includes('mode:conversation')&&allItems.includes('lab21:')&&!allItems.includes('shadow39:')&&allItems.includes('coach21:')&&allItems.includes('twisterHub21:')&&allItems.includes('bank22:')&&allItems.includes('exams:')&&allItems.includes('file10:')&&allItems.includes('journal20:'));
+  assert.ok(allItems.includes('mode:conversation')&&allItems.includes('lab21:')&&allItems.includes('shadow39:')&&allItems.includes('coach21:')&&allItems.includes('twisterHub21:')&&allItems.includes('bank22:')&&allItems.includes('exams:')&&allItems.includes('file10:')&&allItems.includes('journal20:'));
   assert.ok(!allItems.includes('video21:')&&!allItems.includes('roleLab:listen')&&!allItems.includes('clip8:')&&!allItems.includes('mode:retell'));
  }
  if(name==='progress'){
@@ -296,8 +296,9 @@ for(const [name,expected] of Object.entries(cases)){
   listeners.change({target:{id:'liveGoal',value:'Work'}});
   listeners.change({target:{id:'liveLevel',value:'C1'}});
   listeners.click({target:{closest:()=>({dataset:{a:'coachMode',v:'end'}})}});
-  assert.ok(elements.app.innerHTML.includes('C1</option>'));
-  assert.match(elements.app.innerHTML,/Stay in the role-play/);
+  vm.runInContext("act('liveGear')",ctx);
+  assert.ok(elements.layer.innerHTML.includes('C1</option>'));
+  assert.match(elements.layer.innerHTML,/Stay in the role-play/);
   assert.equal(vm.runInContext('JSON.parse(saved).goal',ctx),'Work');
   assert.equal(vm.runInContext('JSON.parse(saved).level',ctx),'C1');
   assert.equal(vm.runInContext('JSON.parse(saved).coaching',ctx),'end');

@@ -152,10 +152,10 @@ function todayRevisionItems(scope,now=Date.now()){
  return session?dayReviewItems36([session]):{grammar:[],words:[]};
 }
 function todayRevisionRow(label,detail,scope,count,murphy=false){
- const action=(name,title,icon,style='')=>'<button class="todayRevBtn'+style+'" data-a="'+name+
-  '" data-v="'+esc(scope)+'" aria-label="'+esc(title+' · '+label)+'" title="'+esc(title)+'">'+ic(icon,20)+'</button>';
- const actions=murphy?action('murphyReview','Practise chapter','book'):count?action('todayRevQuiz','Practice now','book')+
-  action('todayRevLive','Practise with Gemini Live','mic',' isLive'):action('history','Open session','right');
+ const action=(name,title,icon,chip='',style='')=>'<button class="todayRevBtn'+style+'" data-a="'+name+
+  '" data-v="'+esc(scope)+'" aria-label="'+esc(title+' · '+label)+'" title="'+esc(title)+'">'+ic(icon,18)+(chip?'<span>'+esc(chip)+'</span>':'')+'</button>';
+ const actions=murphy?action('murphyReview','Practise chapter','book','Practise'):count?action('todayRevQuiz','Practice now','book','Quiz')+
+  action('todayRevLive','Practise with Gemini Live','mic','Speak',' isLive'):action('history','Open session','right','Open');
  return '<div class="todayRevRow"><div class="todayRevMeta"><b class="todayRevName">'+esc(label)+
   '</b><small>'+esc(detail)+'</small></div><div class="todayRevActions">'+actions+'</div></div>';
 }
@@ -277,10 +277,11 @@ function practiceCategoryView(cat){
  if(cat==='speak'){
   const examItems=categoryItems('exams');
   const assessmentRows=examItems.slice(0,4).map(row).join('');
-  body=list(line('Natural conversation','Follow the other speaker','chat','live')+
-   categoryItems('speak').slice(0,2).map(row).join('')+
-   line(C.modes.debate[0],C.modes.debate[1],C.modes.debate[2],'mode','debate')+
-   line('Job interview','Practise a real interview with follow-ups','chat','roleLab','interview'))+
+  body=list(
+   line('ESL Topics','Guided conversation questions by topic','book','mode','conversation')+
+   line('Role-plays & Interview','Real-life scenes, stories and job interviews','chat','liveRoles24')+
+   line('Debate & Challenge','Defend your point of view on a claim','chat','mode','debate')+
+   line('Surprise me (Solo)','Random or custom offline speaking topic','shuffle','surprise'))+
    group(fold('speakAssessments','Assessments & checks','Practice exams, speaking checks and placement',assessmentRows,'flag'));
  }else if(cat==='pron'||cat==='listen'){
   body=list(
@@ -482,57 +483,106 @@ function liveTurnOption28(){
  return '<button type="button" class="switchline" role="switch" aria-checked="'+!!liveTask.manualTurn28+'" data-a="liveTurnMode28" aria-describedby="liveTurnInfo28">Let me end my turn<span class="switch '+(liveTask.manualTurn28?'yes':'')+'"></span></button>'+
   '<small id="liveTurnInfo28">Tap Speak and then Done speaking to take your turn at your own pace.</small>';
 }
+function openLiveGear(){
+ const own=liveTask.own,esl=own?null:activeEslTopic23();
+ const body=
+  (!own&&esl?'<div class="segControl segTwo" role="tablist" aria-label="Conversation mode">'+
+   '<button type="button" role="tab" aria-selected="'+(liveKind23==='topic')+'" data-a="liveKind23" data-v="topic">ESL Topics ('+ESL_TOPICS.length+')</button>'+
+   '<button type="button" role="tab" aria-selected="'+(liveKind23==='grammar')+'" data-a="liveKind23" data-v="grammar">Grammar ('+ESL_GRAMMAR.length+')</button></div>':'')+
+  (liveTask.role==='mistake'&&liveTask.batch36?roundPreview36(liveTask.batch36):'')+
+  (liveTask.role==='mistake'?
+   (!liveTask.batch36?'<small id="mistakeTimeLabel28">Time goal</small><div class="tools" role="group" aria-labelledby="mistakeTimeLabel28">'+
+    offeredGoals28().map(s=>'<button type="button" class="choice '+(liveTask.seconds===s?'selected':'')+'" data-a="mistakeTime28" data-v="'+s+'" aria-pressed="'+(liveTask.seconds===s)+'">'+(s/60)+' min</button>').join('')+'</div>':'')+
+   '<button type="button" class="switchline" role="switch" aria-checked="'+!!liveTask.saveOutcome28+'" data-a="mistakeOutcome28">Save practice outcome<span class="switch '+(liveTask.saveOutcome28?'yes':'')+'"></span></button><small>Saves only your practice target, date and result counts on this device and in enabled backups.</small>':'')+
+  (liveTask.mock?mockSetup():liveTask.check?checklist():liveTask.role&&liveTask.role!=='mistake'?roleSetup():liveTask.episode?episodeSetup10():
+   (liveTask.dayStep||liveTask.role==='mistake'?'':topicTools(liveTask,esl?btn('browseLive23',liveCat23?esc(liveCat23):'Choose category','soft','book')+btn('nextScene','Shuffle','soft','shuffle'):btn('liveRoles24','Role-plays & stories','soft','chat')+btn('nextScene','Shuffle','soft','shuffle')))+
+   (esl?eslModes31(esl)+'<details class="card" id="liveQs23"><summary>Questions ('+esl.questions.length+') · Start #'+(esl.startQ+1)+'</summary><small>Tap any question to ask it first.</small>'+
+    ensureLiveItem23().questions.map((q,qi)=>'<button type="button" class="liveQItem" data-a="pickQ23" data-v="'+qi+'" aria-pressed="'+(qi===esl.startQ)+'"><span>'+(qi+1)+'. '+esc(q)+'</span></button>').join('')+'</details>':'')+
+   sourceNotes(liveTask)+(esl||liveTask.dayStep||liveTask.role==='mistake'?'':callOptionsFold24()))+
+  (!liveTask.check&&!liveTask.mock?liveTurnOption28():'')+
+  tapeSwitch28()+
+  line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
+  (liveTask.adaptive&&!esl?btn('solo','Record solo offline','link','mic'):'')+
+  '<small class="modelId">Google · '+esc(state.liveModel)+' · Check free quota before calling.</small>'+
+  '<small>Google receives your voice, '+(esl?'topic and question list':liveTask.resume?'topic and previewed context':'topic, notes')+', goal and level.'+(state.prefs.liveTape20?' Saving your microphone audio locally.':'')+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+'</small>';
+ sheet('Speaking options',body,btn('dismiss','Done','btn'));
+}
+function openSpeakGear(){
+ const l=lesson,assessment=['placement','check','monthly'].includes(l.mode);
+ const surprise=!l.dayStep&&l.mode==='topic'&&!l.own&&!l.video21&&!l.localClip&&!l.esl23;
+ const times=[...new Set([1,3,5,10,l.seconds/60])].sort((a,b)=>a-b);
+ const body=
+  (surprise?'<div class="option"><label for="theme">Topic</label><select id="theme">'+['',...C.themes].map(t=>'<option '+(theme===t?'selected':'')+' value="'+esc(t)+'">'+(t||'All topics')+'</option>').join('')+'</select></div>'+
+   section('Speaking time')+'<div class="choices">'+times.map(n=>btn('duration',n+' min','choice '+(n*60===l.seconds?'selected':''),'',n)).join('')+'</div>'+
+   '<button class="switchline" role="switch" aria-checked="'+!!l.prep+'" data-a="prep">30 seconds to prepare<span class="switch '+(l.prep?'yes':'')+'"></span></button>':'')+
+  (['topic','debate'].includes(l.mode)&&!l.dayStep?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
+  (l.localClip?clipControls8(l):'')+
+  (l.unit>=1&&l.unit<=murphyCount()?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(murphyTitle(l.unit))+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
+  captionChoice20(l)+
+  (surprise?btn('lessonLive33','Switch to Gemini Live','link','mic'):'')+
+  (assessment||l.dayStep||target21(l.phone21)?'':btn('type28','Type instead','link','book'));
+ sheet('Practice options',body,btn('dismiss','Done','btn'));
+}
 function liveScreen(){
+ const own=liveTask.own,esl=own?null:activeEslTopic23();
+ const stageTitle=liveTask.role==='mistake'?(liveTask.mistake28?.tag||'Mistake coach'):liveTask.role==='sound'?'Pronunciation coach':(own?.title||esl?.title||C.scenes[state.goal][liveScene]||'Live speaking');
  if(call){
-  if(!call.active)return header(liveTask.adaptive?'Conversation':'Live speaking')+'<div class="center liveWaiting"><div class="spin"></div><h2>Connecting to Gemini</h2><p>Allow microphone access if prompted.</p></div>'+btn('hangup','Cancel','btn alt');
+  if(!call.active){
+   const opening=esl?.questions?.[esl.startQ||0]||own?.title||C.scenes[state.goal][liveScene]||'Connecting to Gemini…';
+   return '<div class="speakStage"><div class="speakTop">'+circle('hangup','Cancel','close')+
+    '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(stageTitle)+'</span></div>'+
+    circle('liveGear','Speaking options','settings')+'</div>'+
+    '<div class="speakCanvas"><div class="speakBubble is-coach"><p class="speakBubbleText">'+esc(opening)+'</p>'+
+    '<p class="speakBubbleSub">Connecting to Gemini… Allow microphone access if prompted.</p></div>'+
+    '<div class="speakBubble is-user"><span class="speakDots" aria-hidden="true"><i></i><i></i><i></i></span></div></div>'+
+    '<div class="speakDock"><button type="button" class="speakMicBtn is-waiting" data-a="hangup" aria-label="Cancel connection"><span class="speakMicSpin"></span></button>'+
+    '<small class="speakConsent">Tap spinner to cancel</small></div></div>';
+  }
   const closing=call.closing;
-  return '<header>'+circle('hangup','End call now','close')+'<b>'+(liveTask.role==='mistake'?(liveTask.mistake28?.practiceType?'Speaking practice':'Mistake coach'):liveTask.role==='sound'?'Pronunciation coach':call.lesson?.eslTopic?'Guided questions':'Live speaking')+'</b><span class="pill" id="callTime">00:00</span></header>'+
-   '<div class="sessionBody"><article class="liveStatus center"><div class="eyebrow">'+(closing?(call.lesson?.eslTopic?'Finishing discussion':liveTask.role==='mistake'?'Wrapping up':'Pronunciation recap'):(liveTask.role==='mistake'?(call.lesson.saveOutcome28?'Instant feedback / Saving results only':'Instant feedback / Not saved'):liveTask.role==='sound'?esc(voiceTasks28[liveTask.focus28||0][0]):liveTask.mock?'Speaking mock':liveTask.check?'Live check':call.lesson?.eslTopic?(call.lesson.eslTopic.kind==='grammar'?'Grammar practice':'ESL conversation'):coaching[call.lesson.mode].tab)+' · '+esc(liveLevel))+'</div>'+
-   '<div id="liveIcon">'+Studio.bird()+'</div><h2 id="callState" role="status"></h2><small id="micState"></small><small id="paceHint" hidden></small>'+
-   (closing?'':'<div id="liveMeter" aria-hidden="true">'+'<i></i>'.repeat(26)+'</div>')+'</article>'+
+  return '<div class="speakStage"><div class="speakTop">'+circle('hangup','End call now','close')+
+   '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(stageTitle)+'</span></div>'+
+   '<span class="pill" id="callTime">00:00</span>'+circle('liveGear','Speaking options','settings')+'</div>'+
+   '<div class="speakCanvas" aria-label="Live captions">'+
+   '<div class="speakStatusRow"><small id="callState" role="status"></small><small id="micState"></small></div>'+
+   '<small id="paceHint" hidden></small><span id="liveIcon" hidden></span>'+
+   (closing?'':'<div id="liveMeter" hidden></div>')+
    (call.lesson?.eslTopic&&!closing?'<div class="card"><b id="eslCountLive31"></b><p id="eslPromptLive31"></p></div>':'')+
    (liveTask.mock&&!closing?mockCard():'')+
    (!liveTask.mock&&!closing&&liveTask.seconds?'<small id="liveAim" class="liveAim"></small>':'')+
-   '<div class="row liveHeading">'+eyebrow('Live captions')+'<small>'+esc(call.lesson?.eslTopic?.category||state.goal)+'</small></div>'+
-   ((liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!closing?btn('showListening',call.showText?'Hide partner captions':'Reveal partner captions','link'):'')+
-   '<div class="liveCaptions"><div class="card"><b>Gemini</b><p id="theirWords"></p></div>'+
-   '<div class="card"><b>You</b><p id="myWords"></p></div></div>'+
-   (!closing&&!liveTask.check?'<div class="liveHelp" role="group" aria-label="Ask your partner for help">'+
-     btn('clarify','Repeat slowly','soft','','slower')+
-     (call.lesson?.eslTopic?btn('clarify','Next question','soft','arrow','next'):liveTask.role==='sound'?btn('clarify','Model again','soft','sound','model'):btn('clarify','Rephrase','soft','','rephrase'))+'</div>':'')+
-   '</div>'+
-   '<div class="sessionActions controls liveControls">'+(closing?btn('hangup','Skip to review','btn alt','arrow'):
-    (call.lesson.manualTurn28?'<button class="btn alt" id="liveTurn28" data-a="liveTurn28">Speak</button>':'<button class="btn alt" data-a="mute" id="mute"></button>')+btn('finishCall',liveTask.noHistory?'Finish':'Finish &amp; review','btn','tick'))+'</div>';
+   '<div class="speakBubble is-coach"><p class="speakBubbleText" id="theirWords"></p>'+
+   (!closing&&!liveTask.check?'<div class="speakBubbleTools" role="group" aria-label="Ask your partner for help">'+
+    '<button type="button" class="speakIconBtn" data-a="clarify" data-v="slower" aria-label="Repeat slowly" title="Repeat slowly">'+ic('sound',19)+'</button>'+
+    '<button type="button" class="speakIconBtn" data-a="clarify" data-v="'+(call.lesson?.eslTopic?'next':liveTask.role==='sound'?'model':'rephrase')+'" aria-label="'+(call.lesson?.eslTopic?'Next question':liveTask.role==='sound'?'Model again':'Rephrase')+'" title="'+(call.lesson?.eslTopic?'Next question':liveTask.role==='sound'?'Model again':'Rephrase')+'">'+ic(call.lesson?.eslTopic?'arrow':'refresh',19)+'</button>'+
+    ((liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!call.showText?'<button type="button" class="speakIconBtn" data-a="revealText" aria-label="Reveal partner captions" title="Reveal partner captions">'+ic('book',19)+'</button>':'')+
+    '</div>':'')+'</div>'+
+   '<div class="speakBubble is-user"><p class="speakBubbleText" id="myWords"></p></div></div>'+
+   '<div class="speakDock">'+(closing?btn('hangup','Skip to review','btn alt','arrow'):
+    '<div class="speakDockRow">'+
+    (call.lesson.manualTurn28?
+     '<button type="button" class="speakMicBtn" id="liveTurn28" data-a="liveTurn28" aria-label="Speak">'+ic('mic',30)+'</button>':
+     '<button type="button" class="speakMicBtn is-recording" data-a="mute" id="mute" aria-label="Mute microphone">'+ic('mic',30)+'</button>')+
+    '<button type="button" class="speakSideBtn" data-a="finishCall">'+(liveTask.noHistory?'Finish':'Finish &amp; review')+'</button></div>')+'</div></div>';
  }
  if(liveTask.dayStep)return DayFlow.preview(liveTask);
  if(liveTask.role==='mistake')return mistakeSetup28();
  if(liveTask.role==='sound')return voiceSetup28();
- const own=liveTask.own,esl=own?null:activeEslTopic23();
- return header(liveTask.adaptive?'Conversation':'Live speaking')+
-  '<div class="sessionBody">'+
-  (!own&&esl?'<div class="segControl segTwo" role="tablist" aria-label="Conversation mode">'+
-   '<button type="button" role="tab" aria-selected="'+(liveKind23==='topic')+'" data-a="liveKind23" data-v="topic">ESL Topics ('+ESL_TOPICS.length+')</button>'+
-   '<button type="button" role="tab" aria-selected="'+(liveKind23==='grammar')+'" data-a="liveKind23" data-v="grammar">Grammar ('+ESL_GRAMMAR.length+')</button></div>':'')+
-  '<article class="scene">'+
-  eyebrow(liveTask.mock?'Speaking mock · '+liveLevel:liveTask.check?'Live check · '+liveLevel:own?(own.summary?'Summarise':'Your topic'):esl?'Guided Q&amp;A · '+esc(esl.category)+' · '+esc(esl.level):liveTask.adaptive?'Two-way conversation':'Your scene')+
-  '<h1>'+esc(own?.title||esl?.title||C.scenes[state.goal][liveScene])+'</h1>'+
-  (esl?'<small>'+(esl.kind==='grammar'?'Grammar-only feedback at the end':'Review your answers at the end')+' · '+esl.questions.length+' questions</small><p class="quote">'+esc(esl.questions[0])+'</p>':'')+'</article>'+
-  (liveTask.mock?mockSetup():liveTask.check?checklist():liveTask.role?roleSetup():liveTask.episode?episodeSetup10():
-   (liveTask.dayStep?'':topicTools(liveTask,esl?btn('browseLive23',liveCat23?esc(liveCat23):'Choose category','soft','book')+btn('nextScene','Shuffle','soft','shuffle'):btn('liveRoles24','Role-plays & stories','soft','chat')+btn('nextScene','Shuffle','soft','shuffle')))+
-   (esl?eslModes31(esl)+'<details class="card" id="liveQs23"><summary>Questions ('+esl.questions.length+') · Start #'+(esl.startQ+1)+'</summary><small>Tap any question to ask it first. Gemini asks one at a time.</small>'+
-    ensureLiveItem23().questions.map((q,qi)=>'<button type="button" class="liveQItem" data-a="pickQ23" data-v="'+qi+'" aria-pressed="'+(qi===esl.startQ)+'"><span>'+(qi+1)+'. '+esc(q)+'</span></button>').join('')+'</details>':'')+
-   sourceNotes(liveTask)+
-  (liveTask.adaptive?'<div class="adaptive"><p>'+(esl?'Gemini asks your topic questions one at a time in order and waits for your answer before moving on.':'Gemini adapts to what you say. Ask questions or take the lead.')+'</p>'+(liveTask.seconds?pil('Aim for '+short(liveTask.seconds)):'')+(esl?'':btn('solo','Record solo offline','link','mic'))+'</div>':'')+
-  (esl||liveTask.dayStep?'':callOptionsFold24()))+
-  (!liveTask.check&&!liveTask.mock&&!liveTask.role?liveTurnOption28():'')+
-  tapeSwitch28()+
-  (liveTask.check||liveTask.mock?line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup'):'')+
-  '<small class="modelId">Google · '+esc(state.liveModel)+'</small>'+
-  '<small>Check your free quota before calling.</small></div>'+
-  '<div class="sessionActions">'+(googleReady?
-   '<small>Google receives your voice, '+(esl?'topic and question list':liveTask.resume?'topic and previewed context':'topic, notes')+', goal and level. A temporary encrypted caption draft stays on this phone.'+(state.prefs.liveTape20?' Saving your microphone audio locally.':'')+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+'</small>'+
-   btn('startLive',liveTask.resume?'Resume conversation':liveTask.mock?'Start speaking mock':liveTask.check?'Start live check':esl?'Start Gemini Live':liveTask.adaptive?'Start conversation':'Start live call','btn','mic')+
-   '<small>'+(own?.first?'You speak first. Gemini will listen.':'Gemini speaks first.')+'</small>':btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons())+'</div>';
+ const openingPrompt=esl?.questions?.[esl.startQ||0]||own?.text||C.scenes[state.goal][liveScene];
+ return '<div class="speakStage"><div class="speakTop">'+circle('back','Back','close')+
+  '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(stageTitle)+'</span></div>'+
+  circle('liveGear','Speaking options','settings')+'</div>'+
+  '<div class="speakCanvas">'+
+  '<div class="speakBubble is-coach"><p class="speakBubbleText">'+esc(openingPrompt)+'</p>'+
+  (esl?'<p class="speakBubbleSub">Guided Q&amp;A · '+esc(esl.category)+' · '+esl.questions.length+' questions · '+esc(liveLevel)+'</p>':'')+
+  '<div class="speakBubbleTools">'+
+  '<button type="button" class="speakIconBtn" data-a="say" data-v="'+esc(openingPrompt)+'" aria-label="Listen" title="Listen">'+ic('sound',19)+'</button>'+
+  (!own?'<button type="button" class="speakIconBtn" data-a="nextScene" aria-label="Shuffle topic" title="Shuffle topic">'+ic('shuffle',19)+'</button>':'')+
+  (esl?'<button type="button" class="speakIconBtn" data-a="browseLive23" aria-label="Choose topic" title="Choose topic">'+ic('book',19)+'</button>':'<button type="button" class="speakIconBtn" data-a="liveRoles24" aria-label="Role-plays" title="Role-plays">'+ic('chat',19)+'</button>')+
+  '</div></div></div>'+
+  '<div class="speakDock">'+(googleReady?
+   '<p class="speakConsent">Google receives your voice, topic and level.'+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+' Tap ⚙ for options or preview.</p>'+
+   '<button type="button" class="speakMicBtn" data-a="startLive" aria-label="Start live speaking">'+ic('mic',32)+'</button>'+
+   '<small class="speakConsent">'+(own?.first?'Tap mic to speak first':'Tap mic to start · Gemini speaks first')+'</small>':
+   btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons())+'</div></div>';
 }
 function updateCall(connected=false){
  if(!call?.active)return;
@@ -560,7 +610,10 @@ function updateCall(connected=false){
  const turnButton=call.lesson?.manualTurn28&&!call.closing?$('liveTurn28'):null;
  if(turnButton){
   const turnLabel=call.manualSpeaking?'Done speaking':'Speak';
-  if(turnButton.textContent!==turnLabel)turnButton.textContent=turnLabel;
+  turnButton.className='speakMicBtn'+(call.manualSpeaking?' is-recording':'');
+  turnButton.setAttribute?.('aria-label',turnLabel);
+  turnButton.setAttribute?.('title',turnLabel);
+  turnButton.innerHTML=call.manualSpeaking?ic('stop',28):ic('mic',30);
   turnButton.disabled=!!(call.reconnecting||call.muted||!call.manualSpeaking&&!call.canStartTurn());
  }
  const label=call.manualSpeaking&&!call.reconnecting&&!call.closing?'Your turn · Take your time':turnState(call),hint=paceHint(call);
@@ -577,7 +630,9 @@ function updateCall(connected=false){
  const mute=$('mute');
  if(!call.closing&&mute&&mute.dataset.muted!==String(call.muted)){
   mute.dataset.muted=String(call.muted);
-  mute.innerHTML=ic('mic',19)+(call.muted?'Unmute':'Mute');
+  mute.className='speakMicBtn '+(call.muted?'is-muted':'is-recording');
+  mute.setAttribute?.('aria-label',call.muted?'Unmute microphone':'Mute microphone');
+  mute.innerHTML=ic('mic',30);
  }
  for(const [id,value] of [['theirWords',(liveTask.role==='listen'||liveTask.dayStep?.key==='listen')&&!call.showText&&!call.closing?'Listen for the main idea.':call.captions.output||'Waiting for Gemini…'],['myWords',call.captions.input||'Your words will appear here.']]){
   const el=$(id);
@@ -658,36 +713,48 @@ function setup(){
  const l=lesson,m=C.modes[l.mode],assessment=['placement','check','monthly'].includes(l.mode);
  const surprise=!l.dayStep&&l.mode==='topic'&&!l.own&&!l.video21&&!l.localClip&&!l.esl23;
  const livePractice=!l.transfer40&&!surprise&&!assessment&&l.mode!=='shadow';
- const times=[...new Set([1,3,5,10,l.seconds/60])].sort((a,b)=>a-b);
- return header(l.video21?l.heading:m[0])+`<div class="sessionBody"><div class="intro">${eyebrow(esc(l.heading)+' &nbsp; / &nbsp; '+(l.mode==='placement'?'A1 – C2':l.mode==='check'?'No hints':l.level))}
- <h1 class="prompt">${esc(l.prompt)}</h1>${Studio.visual(l)}
- ${l.text&&!l.own?`<div class="quote">${l.mode==='retell'&&!showText?'Listen before you look at the story.':Studio.emphasis(l.text)}</div>`:''}
- <div class="tools">${btn('hear',l.text&&['retell','shadow'].includes(l.mode)?'Listen':'Read aloud','soft','sound')}
- ${!l.dayStep&&l.mode==='topic'&&!l.own&&!l.video21?btn('reroll','Shuffle','soft','shuffle'):l.mode==='retell'?btn('reveal',showText?'Hide story':'Show story','soft','book'):''}</div>${l.mode==='shadow'?more22('listenOptions39','Phrase practice',listen39(l.text||l.prompt)):''}</div>`+
- (['topic','debate'].includes(l.mode)&&!l.dayStep&&!l.video21?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
- videoLink21(l)+(l.localClip?clipControls8(l):'')+
- (l.unit>=1&&l.unit<=murphyCount()?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(murphyTitle(l.unit))+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
- (surprise?more22('topicTiming','Topic and timer \u00b7 '+short(l.seconds)+(l.prep?' + 30s prep':''),`<div class="option" ${l.mode==='topic'&&!l.own?'':'hidden'}><label for="theme">Topic</label><select id="theme">${['',...C.themes].map(t=>`<option ${theme===t?'selected':''} value="${esc(t)}">${t||'All topics'}</option>`).join('')}</select></div>
- ${section('Speaking time')}<div class="choices">${times.map(n=>btn('duration',n+' min','choice '+(n*60===l.seconds?'selected':''),'',n)).join('')}</div>
- <button class="switchline" role="switch" aria-checked="${!!l.prep}" data-a="prep">30 seconds to prepare<span class="switch ${l.prep?'yes':''}"></span></button>`):
- `<div class="note">${ic('clock')}<div><b>${livePractice?'Choose a time goal':'Up to '+short(l.seconds)}</b><p>${l.transfer40?'Answer in your own words. You can review your recording afterwards.':l.mode==='monthly'?'Use the same story each month. Tap Follow-up question after one minute.':assessment?'Answer in your own words, then tap Follow-up question.':l.mode==='shadow'?'Listen at your pace, record offline and check sounds with ZIPA. Gemini Live is optional.':livePractice?'Practise with Gemini Live for immediate feedback.':l.mode==='conversation'?'Record your side of the exchange and listen back.':guidedFix22(l)?'Use captions to compare the wording, or listen back.':esc(C.suggest(learningState()).tip)}</p></div></div>`)+
- (l.mode==='shadow'?pronFinishControl():'')+(livePractice?'':captionChoice20(l))+(surprise?btn('lessonLive33','Practise with Gemini Live','link','mic'):'')+(assessment||l.dayStep||target21(l.phone21)?'':btn('type28','Type instead','link','book'))+`</div><div class="sessionActions">${livePractice?btn('lessonLive33','Practise with Gemini Live','btn','mic'):btn('start',l.prep?'Start preparation':assessment?'Start recorded assessment':l.mode==='shadow'?'Record offline take':'Start recording','btn','mic')}<small>${livePractice?'Preview what Google receives before starting. Live drills are not saved.':cloudChoice20?.lesson===l?'Gemini Live captions · This take only':device20()?'On-device captions · Check after recording':'Listen back or add a transcript afterwards'}</small></div>`
+ const title=l.heading||m[0];
+ return '<div class="speakStage"><div class="speakTop">'+circle('back','Back','close')+
+  '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(title)+'</span></div>'+
+  circle('speakGear','Practice options','settings')+'</div>'+
+  '<div class="speakCanvas">'+
+  '<div class="speakBubble is-coach"><p class="speakBubbleText">'+esc(l.prompt)+'</p>'+
+  Studio.visual(l)+
+  (l.text&&!l.own?'<p class="speakBubbleSub">'+(l.mode==='retell'&&!showText?'Listen before you look at the story.':Studio.emphasis(l.text))+'</p>':'')+
+  '<div class="speakBubbleTools">'+
+  '<button type="button" class="speakIconBtn" data-a="hear" aria-label="Read aloud" title="Read aloud">'+ic('sound',19)+'</button>'+
+  (!l.dayStep&&l.mode==='topic'&&!l.own?'<button type="button" class="speakIconBtn" data-a="reroll" aria-label="Shuffle topic" title="Shuffle topic">'+ic('shuffle',19)+'</button>':l.mode==='retell'?'<button type="button" class="speakIconBtn" data-a="reveal" aria-label="Show or hide story" title="Show or hide story">'+ic('book',19)+'</button>':'')+
+  '</div></div></div>'+
+  '<div class="speakDock">'+
+  '<button type="button" class="speakMicBtn" data-a="'+(livePractice?'lessonLive33':'start')+'" aria-label="'+(livePractice?'Start Gemini Live':'Start recording')+'">'+ic('mic',32)+'</button>'+
+  '<small class="speakConsent">'+(livePractice?'Tap mic for Gemini Live · ⚙ for options':(l.prep?'30s prep · ':'')+'Up to '+short(l.seconds)+' · Tap ⚙ for options')+'</small></div></div>';
 }
 function recordScreen(){
  if(!preparing&&lesson.mode==='shadow')return pronStage(lesson,"recording");
- let l=lesson;
- return `<header>${circle('abort','End session','close')}${pil(preparing?'Get ready':paused?'Paused':'Recording')}<span class="stub"></span></header><div class="sessionBody"><div class="center recording">
- ${eyebrow(esc(C.modes[l.mode][0])+' &nbsp; / &nbsp; '+short(l.seconds))}
- <h2>${esc(l.responded?l.question:l.prompt)}</h2>${Studio.visual(l)}${preparing&&l.own&&l.text?'<p class="prepNotes">'+esc(l.text)+'</p>':''}${l.text&&!l.own&&(!['retell','review'].includes(l.mode)||guidedFix22(l))?`<p>${Studio.emphasis(l.text)}</p>`:''}
- <div id="time">${clock(preparing?prepLeft:l.seconds-(met?.seconds||0))}</div>
- <small>${preparing?'Preparation time':paused?'Tap resume when ready':'Time remaining'}</small>
- ${!preparing&&l.mode==='shadow'?'<small id="vadHint"></small>':''}
- <div id="waveform">${Array.from({length:36},()=>'<i></i>').join('')}</div>
- ${target21(l.phone21)?'':recordCaption20()}
- ${l.hint.slice(0,visibleHints).map(a=>`<p class="hint">${esc(a)}</p>`).join('')}
- ${l.question&&!l.responded&&!preparing?btn('followCheck','Follow-up question','soft','chat'):''}
- ${visibleHints<l.hint.length?btn('hint','Give me a hint','soft','bolt'):''}</div>
- </div><div class="sessionActions controls">${preparing?btn('record','Start speaking now','btn','mic'):btn('pause',paused?'Resume':'Pause','btn alt',paused?'play':'pause')+btn('finish',closing20?'Saving…':'Finish','btn','stop')}</div>`;
+ const l=lesson;
+ const title=l.heading||C.modes[l.mode][0];
+ return '<div class="speakStage"><div class="speakTop">'+circle('abort','End session','close')+
+  '<div class="speakTopTitle">'+ic('sound',18)+'<span>'+esc(title)+'</span></div>'+
+  '<span class="pill" id="time">'+clock(preparing?prepLeft:l.seconds-(met?.seconds||0))+'</span></div>'+
+  '<div class="speakCanvas">'+
+  '<div class="speakBubble is-coach"><p class="speakBubbleText">'+esc(l.responded?l.question:l.prompt)+'</p>'+
+  Studio.visual(l)+
+  (preparing&&l.own&&l.text?'<p class="speakBubbleSub">'+esc(l.text)+'</p>':'')+
+  (l.text&&!l.own&&(!['retell','review'].includes(l.mode)||guidedFix22(l))?'<p class="speakBubbleSub">'+Studio.emphasis(l.text)+'</p>':'')+
+  '<div class="speakBubbleTools">'+
+  (visibleHints<l.hint.length?'<button type="button" class="speakIconBtn" data-a="hint" aria-label="Give me a hint" title="Hint">'+ic('bolt',19)+'</button>':'')+
+  (l.question&&!l.responded&&!preparing?'<button type="button" class="speakIconBtn" data-a="followCheck" aria-label="Follow-up question" title="Follow-up">'+ic('chat',19)+'</button>':'')+
+  '</div></div>'+
+  l.hint.slice(0,visibleHints).map(a=>'<div class="speakBubble is-coach"><p class="speakBubbleSub">'+esc(a)+'</p></div>').join('')+
+  '<div class="speakBubble is-user">'+
+  '<small>'+(preparing?'Get ready…':paused?'Paused':'Listening…')+'</small>'+
+  '<div id="waveform">'+Array.from({length:24},()=>'<i></i>').join('')+'</div>'+
+  (target21(l.phone21)?'':recordCaption20())+'</div></div>'+
+  '<div class="speakDock">'+(preparing?
+   '<button type="button" class="speakMicBtn" data-a="record" aria-label="Start speaking now">'+ic('mic',32)+'</button><small class="speakConsent">Tap mic to start speaking now</small>':
+   '<div class="speakDockRow"><button type="button" class="speakSideBtn" data-a="pause">'+(paused?'Resume':'Pause')+'</button>'+
+   '<button type="button" class="speakMicBtn '+(paused?'is-muted':'is-recording')+'" data-a="finish" aria-label="Finish recording">'+ic('stop',28)+'</button></div>'+
+   '<small class="speakConsent">'+(closing20?'Saving…':'Tap stop when finished')+'</small>')+'</div></div>';
 }
 
 const box=(body,extra='')=>`<div class="card ${extra}">${body}</div>`;
@@ -898,9 +965,13 @@ function startRevisionQuiz36(items,key){
 function showDayQuestion36(choice){
  const round=dayRound36,q=round?.questions[round.index];
  if(!q)return;
- const heading=q.category+' \u00b7 '+(round.index+1)+' of '+round.questions.length;
- const prompt='<h3>'+esc(q.title)+'</h3>'+(q.cue?'<p class="quote">'+esc(q.cue)+'</p>':'');
- if(choice===undefined)return sheet(heading,prompt+q.options.map((option,i)=>btn('answerDay36',esc(option),'btn alt','',i)).join(''));
+ const step=round.index+1,total=round.questions.length,pct=Math.round((step/total)*100);
+ const heading=q.category+' \u00b7 '+step+' of '+total;
+ const prog='<div class="revProgWrap"><span class="pill">'+esc(q.category)+'</span><div class="revProgBar"><i style="width:'+pct+'%"></i></div><small>'+step+'/'+total+'</small></div>';
+ const cueHtml=q.cue?'<div class="revCueCard"><div class="row"><p>'+esc(q.cue)+'</p><button type="button" class="speakIconBtn" data-a="say" data-v="'+esc(q.cue)+'" aria-label="Listen" title="Listen">'+ic('sound',18)+'</button></div></div>':'';
+ const prompt=prog+'<h3>'+esc(q.title)+'</h3>'+cueHtml;
+ const keys=['A','B','C','D'];
+ if(choice===undefined)return sheet(heading,prompt+'<div class="revOptList">'+q.options.map((option,i)=>'<button type="button" class="revOpt" data-a="answerDay36" data-v="'+i+'"><span class="revOptKey">'+(keys[i]||i+1)+'</span><span>'+esc(option)+'</span></button>').join('')+'</div>');
  if(round.answered||!Number.isInteger(choice)||!q.options[choice])return;
  round.answered=true;
  const right=q.options[choice]===q.answer,last=round.index===round.questions.length-1;
@@ -912,9 +983,9 @@ function showDayQuestion36(choice){
   const label=[chosen?'Your answer':'',correct?'Correct answer':''].filter(Boolean).join(' · ');
   return '<li class="choiceResult33'+(correct?' correct':'')+(chosen?' selected':'')+'">'+esc(option)+(label?'<small>'+label+'</small>':'')+'</li>';
  }).join('');
- sheet(right?'Correct':'Review your answer',eyebrow(heading)+prompt+'<ul class="choiceResults33">'+results+'</ul>'+
-  (q.explanation?'<p>'+esc(q.explanation)+'</p>':'')+
-  (last?'<b>'+round.score+' of '+round.questions.length+' correct</b>':''),
+ sheet(right?'Correct':'Review your answer',prompt+'<ul class="choiceResults33">'+results+'</ul>'+
+  (q.explanation?'<div class="revCueCard"><p>'+esc(q.explanation)+'</p></div>':'')+
+  (last?'<div class="revScoreCard"><b>Round complete</b><span class="pill">'+round.score+' of '+total+' correct</span></div>':''),
   last?btn('dismiss','Done','btn','tick'):btn('nextDayQuestion36','Next question','btn','arrow'));
 }
 let mistakeSearchOpen=false,mistakeQuery='';
@@ -2196,6 +2267,8 @@ function actLiveAndMistakes(a,v){
   else lesson=C.lesson(learningState(),lesson.mode,{seconds:lesson.seconds,theme,slot:lesson.slot,override:{prep:lesson.prep}});
   render();return true;
  case 'solo':soloPractice();return true;
+ case 'speakGear':openSpeakGear();return true;
+ case 'liveGear':openLiveGear();return true;
  case 'wordCall':startVoice28(2,soundHistory()[+v]?.label);return true;
  case 'live':liveTask={};liveWord='';shareCall=state.sharing.google;liveFrom=page;liveScene=Math.floor(Math.random()*C.scenes[state.goal].length);liveLevel=state.level;go('live');return true;
  case 'liveRoles24':liveRolesSheet24();return true;

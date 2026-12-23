@@ -227,24 +227,27 @@ function mistakeInstructions28(l){
 function mistakeSetup28(){
  const m=liveTask.mistake28||lastMistake28;
  if(!m)return header('Mistake coach',pil(liveLevel))+'<div class="sessionBody"><p>Choose a mistake from Progress to practise.</p></div>';
- const reference=(m.said?'<p class="said">'+esc(m.said)+'</p>':'')+
-  (m.better?'<p><b>'+esc(m.better)+'</b></p>':'')+(m.why?'<small>'+esc(m.why)+'</small>':'');
- const previewRef=(m.recall||m.practiceType==='drill')?'<details class="card mistakePreview28"><summary>Preview reference sent to Google</summary>'+reference+'</details>':'';
- return header(m.practiceType?'Speaking practice':'Mistake coach',pil(liveLevel))+'<div class="sessionBody">'+
-  (liveTask.batch36?roundPreview36(liveTask.batch36):'<article class="coach voiceHero28">'+ic('refresh',32)+eyebrow('Gemini Live · Instant feedback')+'<h1>'+esc(m.tag)+'</h1>'+
-  (previewRef?'':reference)+
-  (m.practice?'<p>'+esc(m.practice)+'</p>':'')+'</article>'+previewRef+
-  box('<p>Get one correction or tip after each turn, then try again or use it in a new situation.</p>'))+
-  (liveTask.resume?box('<b>Context to send to Google</b><p class="transcript">'+esc(liveTask.text)+'</p>'):'')+
-  (liveTask.batch36?'':'<small id="mistakeTimeLabel28">Time goal</small><div class="tools" role="group" aria-labelledby="mistakeTimeLabel28">'+
-  offeredGoals28().map(seconds=>'<button type="button" class="choice '+(liveTask.seconds===seconds?'selected':'')+'" data-a="mistakeTime28" data-v="'+seconds+'" aria-pressed="'+(liveTask.seconds===seconds)+'">'+(seconds/60)+' min</button>').join('')+
-  '</div>')+'<small>Finish whenever you like. Audio and captions stay out of your history and backups.</small>'+
-  liveTurnOption28()+
-  '<button type="button" class="switchline" role="switch" aria-checked="'+!!liveTask.saveOutcome28+'" data-a="mistakeOutcome28" aria-describedby="mistakeOutcomeInfo28">Save practice outcome<span class="switch '+(liveTask.saveOutcome28?'yes':'')+'"></span></button>'+
-  '<small id="mistakeOutcomeInfo28">Stores the practice target, date and result counts on this device and in enabled backups. Captions and audio are excluded.</small></div>'+
-  '<div class="sessionActions">'+(googleReady?
-   '<small>Google receives your voice, level and the practice details above.'+(liveTask.resume?' The previewed context is included.':'')+'</small>'+
-   btn('startLive',liveTask.batch36?'Start round':liveTask.resume?'Resume instant practice':'Start instant practice','btn','mic'):googleKeyButtons())+'</div>';
+ const title=liveTask.batch36?liveTask.batch36.length+' practice '+(liveTask.batch36.length===1?'target':'targets'):(m.tag||'Mistake coach');
+ const promptText=liveTask.batch36?'Answer once per target. After feedback, the coach moves on automatically.':(m.practice||m.better||m.tag);
+ const subLine=liveTask.batch36?['Grammar','Vocabulary','Phrases'].map(c=>[c,liveTask.batch36.filter(x=>category36(x)===c).length]).filter(([,n])=>n).map(([c,n])=>c+' · '+n).join(' · '):((m.said?'Instead of “'+m.said+'” · ':'')+(m.why||'Get one correction or tip after each turn.'));
+ return '<div class="speakStage"><div class="speakTop">'+circle('back','Back','close')+
+  '<div class="speakTopTitle">'+ic('refresh',18)+'<span>'+esc(title)+'</span></div>'+
+  circle('liveGear','Speaking options','settings')+'</div>'+
+  '<div class="speakCanvas">'+
+  '<div class="speakBubble is-coach"><p class="speakBubbleText">'+esc(promptText)+'</p>'+
+  (subLine?'<p class="speakBubbleSub">'+esc(subLine)+'</p>':'')+
+  '<div class="speakBubbleTools">'+
+  '<button type="button" class="speakIconBtn" data-a="say" data-v="'+esc(promptText)+'" aria-label="Listen" title="Listen">'+ic('sound',19)+'</button>'+
+  '<button type="button" class="speakIconBtn" data-a="liveGear" aria-label="Preview targets and options" title="Preview targets">'+ic('book',19)+'</button>'+
+  '</div></div>'+
+  (!liveTask.batch36&&m.recall&&m.better?'<details class="card"><summary>Preview reference sent to Google</summary><p><b>'+esc(m.better)+'</b></p></details>':'')+
+  (liveTask.resume&&liveTask.text?'<div class="speakBubble is-user"><p class="speakBubbleSub">Continuation context</p><p class="speakBubbleText">'+esc(liveTask.text)+'</p></div>':'')+
+  (liveTask.batch36?roundPreview36(liveTask.batch36):'')+
+  '</div>'+
+  '<div class="speakDock">'+(googleReady?
+   '<p class="speakConsent">Google receives your voice, level and the practice details above. Audio and captions stay out of your history and backups.</p>'+
+   '<button type="button" class="speakMicBtn" data-a="startLive" aria-label="Start mistake practice">'+ic('mic',32)+'</button>'+
+   '<small class="speakConsent">'+(liveTask.batch36?'Tap mic to start round':'Tap mic to start instant practice')+'</small>':googleKeyButtons())+'</div></div>';
 }
 function mistakeDone28(session,message=''){
  const batch=session.lesson?.batch36,checks=[...session.practiceChecks?.values()||[]];
@@ -358,12 +361,14 @@ function voiceAction28(a,v){
   case 'mistakeTime28':
    if(page==='live'&&!call&&liveTask.role==='mistake'&&offeredGoals28().includes(+v)){
     liveTask.seconds=+v;render(false);
-    $('app').querySelector?.('[data-a="mistakeTime28"][aria-pressed="true"]')?.focus();
+    if($('layer')?.innerHTML)openLiveGear();
+    ($('layer')?.querySelector?.('[data-a="mistakeTime28"][aria-pressed="true"]')||$('app').querySelector?.('[data-a="mistakeTime28"][aria-pressed="true"]'))?.focus();
    }break;
   case 'mistakeOutcome28':
    if(page==='live'&&liveTask.role==='mistake'){
     liveTask.saveOutcome28=!liveTask.saveOutcome28;render(false);
-    $('app').querySelector?.('[data-a="mistakeOutcome28"]')?.focus();
+    if($('layer')?.innerHTML)openLiveGear();
+    ($('layer')?.querySelector?.('[data-a="mistakeOutcome28"]')||$('app').querySelector?.('[data-a="mistakeOutcome28"]'))?.focus();
    }break;
   case 'mistakeResume28':{
    const draft=interruptedMistake28;
