@@ -108,8 +108,10 @@ main :is(
 /* Tier 1: solid primary CTA */
 main .btn:not(.alt), .sheet .btn:not(.alt) {
  border:1px solid var(--primary);
- font-size:var(--t16);
+ font-size:var(--t14);
  font-weight:600;
+ min-height:48px;
+ padding:10px 16px;
 }
 
 /* Tier 2: crisp hairline-bordered secondary buttons */
@@ -117,6 +119,8 @@ main .btn.alt, main .soft, .sheet .btn.alt, .sheet .soft {
  border:1px solid var(--border);
  font-size:var(--t14);
  font-weight:600;
+ min-height:48px;
+ padding:10px 14px;
 }
 
 /* Tier 3: quiet borderless links */
@@ -1210,9 +1214,9 @@ body:has(main[data-page=practice] .nbPractice) #nav .navbtn { color:var(--today-
 main:has(.todayEditorial)~#nav .navbtn.active,
 body:has(main[data-page=practice] .nbPractice) #nav .navbtn.active { color:var(--today-primary); }
 main:has(.todayEditorial)~#nav .navbtn.active svg,
-body:has(main[data-page=practice] .nbPractice) #nav .navbtn.active svg { background:transparent; }
+body:has(main[data-page=practice] .nbPractice) #nav .navbtn.active svg { background:var(--today-primary-container); color:var(--today-primary); width:56px; height:32px; padding:4px 16px; border-radius:999px; }
 main:has(.todayEditorial)~#nav .navbtn.active::before,
-body:has(main[data-page=practice] .nbPractice) #nav .navbtn.active::before { background:var(--today-primary); }
+body:has(main[data-page=practice] .nbPractice) #nav .navbtn.active::before { display:none; }
 
 /* Practice page Stitch-aligned layout */
 @media(max-width:599px){ main[data-page=practice]:has(.nbPractice) { max-width:448px; } }
@@ -1307,55 +1311,56 @@ body:has(main[data-page=progress] .nbMasthead) { background:var(--today-bg); col
 body:has(main[data-page=progress] .nbMasthead) #nav { background:var(--today-nav); border-top:1px solid var(--today-border); }
 body:has(main[data-page=progress] .nbMasthead) #nav .navbtn { color:var(--today-muted); }
 body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active { color:var(--today-primary); }
-body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active svg { background:transparent; }
-body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active::before { background:var(--today-primary); }
+body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active svg { background:var(--today-primary-container); color:var(--today-primary); width:56px; height:32px; padding:4px 16px; border-radius:999px; }
+body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active::before { display:none; }
 
 @media(max-width:599px){ main[data-page=progress]:has(.nbMasthead) { max-width:448px; } }
-main[data-page=progress]:has(.nbMasthead) .nbMasthead { margin:0; padding:0; border:0; min-height:0; justify-content:flex-end; }
-main[data-page=progress]:has(.nbMasthead) .nbMasthead .nbTitleWrap {
- position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
-}
+main[data-page=progress]:has(.nbMasthead) .nbMasthead { margin:0 0 8px; padding:0; border:0; min-height:48px; align-items:center; justify-content:space-between; }
+main[data-page=progress]:has(.nbMasthead) .nbMasthead .nbTitleWrap { position:static; width:auto; height:auto; overflow:visible; clip-path:none; }
+main[data-page=progress]:has(.nbMasthead) .nbMasthead h1 { font-size:1.3rem; line-height:1.2; font-weight:700; margin:0; color:var(--today-ink); }
 main[data-page=progress]:has(.nbMasthead) .nbMasthead .circle {
- background:var(--today-card); border:1px solid var(--today-border); color:var(--today-muted); border-radius:12px; margin-bottom:8px;
+ background:transparent; border:0; color:var(--today-muted); border-radius:999px; margin:0; min-width:48px; min-height:48px; padding:0;
 }
+main[data-page=progress]:has(.nbMasthead) .nbMasthead .circle svg { width:20px; height:20px; }
 :root[data-theme=dark] main[data-page=progress]:has(.nbMasthead) .nbMasthead .circle { border-color:transparent; }
 
 main[data-page=progress]:has(.nbMasthead) .segControl {
- background:var(--today-card); border:1px solid var(--today-border); border-radius:12px; padding:4px; gap:4px; margin:0 0 16px;
+ background:var(--today-surface); border:1px solid var(--today-border); border-radius:14px; padding:4px; gap:4px; margin:0 0 12px;
 }
 :root[data-theme=dark] main[data-page=progress]:has(.nbMasthead) .segControl { border-color:transparent; }
 main[data-page=progress]:has(.nbMasthead) .segControl button {
- background:transparent; border:0; border-radius:8px; color:var(--today-muted); font-size:var(--t14); font-weight:600; min-height:48px;
+ background:transparent; border:0; border-radius:10px; color:var(--today-muted); font-size:var(--t14); font-weight:600; min-height:48px;
 }
 main[data-page=progress]:has(.nbMasthead) .segControl button[aria-pressed=true] {
- background:var(--today-surface-high); color:var(--today-primary); border:0; box-shadow:none;
+ background:var(--today-card); color:var(--today-primary); border:0; box-shadow:none;
 }
 
 /* Progress — Mistakes (Grammar, Vocabulary, Phrases, Pronunciation) */
-main[data-page=progress]:has(.nbMasthead) .nbMistakes { display:flex; flex-direction:column; gap:12px; margin-top:0; }
+main[data-page=progress]:has(.nbMasthead) .nbMistakes { display:flex; flex-direction:column; gap:10px; margin-top:0; }
 main[data-page=progress]:has(.nbMasthead) .nbMistakes .mistakeActions select {
- background:var(--today-card); border:1px solid var(--today-border); border-radius:12px; color:var(--today-ink);
- font-size:var(--t14); font-weight:400; min-height:48px; padding-inline:16px 36px;
+ background:var(--today-card); border:1px solid var(--today-border); border-radius:14px; color:var(--today-ink);
+ font-size:var(--t14); font-weight:500; min-height:48px; padding-inline:14px 36px;
 }
 :root[data-theme=dark] main[data-page=progress]:has(.nbMasthead) .nbMistakes .mistakeActions select { border-color:transparent; }
-main[data-page=progress]:has(.nbMasthead) .mistakeCtaRow { gap:12px; }
+main[data-page=progress]:has(.nbMasthead) .mistakeCtaRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:stretch; }
 main[data-page=progress]:has(.nbMasthead) .mistakeCtaRow .nbQuizCta {
- background:var(--today-surface); color:var(--today-ink); border:0; border-radius:12px; min-height:48px; font-size:var(--t14); font-weight:600;
+ background:var(--today-card); color:var(--today-ink); border:1px solid var(--today-border); border-radius:999px; min-height:48px; padding:8px 14px; margin:0; font-size:var(--t14); font-weight:600;
 }
-main[data-page=progress]:has(.nbMasthead) .mistakeCtaRow .nbQuizCta svg { color:var(--today-muted); }
+main[data-page=progress]:has(.nbMasthead) .mistakeCtaRow .nbQuizCta svg { color:var(--today-primary); width:18px; height:18px; }
 main[data-page=progress]:has(.nbMasthead) .mistakeCtaRow .nbLiveCta {
- background:var(--today-primary-container); color:var(--today-on-primary-container); border:0; border-radius:12px; min-height:48px; font-size:var(--t14); font-weight:600;
+ background:var(--today-primary); color:var(--today-on-primary); border:0; border-radius:999px; min-height:48px; padding:8px 14px; margin:0; font-size:var(--t14); font-weight:600;
 }
+main[data-page=progress]:has(.nbMasthead) .mistakeCtaRow .nbLiveCta svg { width:18px; height:18px; }
 
 main[data-page=progress]:has(.nbMasthead) .nbMistakes .yesterdayMistakeTabs {
- display:flex; align-items:center; justify-content:space-between; gap:4px; overflow-x:auto; scrollbar-width:none;
+ display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-start; gap:6px; overflow-x:auto; scrollbar-width:none; border-bottom:0;
 }
 main[data-page=progress]:has(.nbMasthead) .nbMistakes .yesterdayMistakeTabs button {
- flex:1 0 auto; min-height:48px; padding:0 8px; border:0; border-radius:12px; white-space:nowrap;
- background:var(--today-card); color:var(--today-muted); font-size:var(--t12); font-weight:500; font-variant-numeric:tabular-nums;
+ flex:0 0 auto; min-height:48px; padding:0 14px; border:1px solid var(--today-border); border-radius:999px; white-space:nowrap;
+ background:var(--today-card); color:var(--today-muted); font-size:var(--t12); font-weight:600; font-variant-numeric:tabular-nums;
 }
 main[data-page=progress]:has(.nbMasthead) .nbMistakes .yesterdayMistakeTabs button[aria-pressed=true] {
- background:var(--today-surface-high); color:var(--today-primary); font-weight:600;
+ background:var(--today-primary-container); color:var(--today-on-primary-container); border-color:transparent; font-weight:700;
 }
 
 main[data-page=progress]:has(.nbMasthead) .nbList { display:flex; flex-direction:column; gap:12px; background:transparent; border:0; }

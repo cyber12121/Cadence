@@ -77,7 +77,7 @@ else:
     version_code=old_version_code
     print(f'Building current version: {version_name} ({version_code}) (pass --bump to increment)',flush=True)
 FIXED_TIME=(1980,1,1,0,0,0)
-EXCLUDED_DIRS={'.git','.cadence-signing','build','.gradle','__pycache__','node_modules'}
+EXCLUDED_DIRS={'.git','.cadence-signing','.agents','.codex','build','.gradle','__pycache__','node_modules'}
 EXCLUDED_SUFFIXES={'.p12','.jks','.keystore','.key','.apk','.aab','.zip','.log'}
 def should_exclude_source(rel,full,signing_dir):
     if signing_dir and (full==signing_dir or signing_dir in full.parents):

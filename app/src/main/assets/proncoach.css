@@ -2284,7 +2284,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 3px;
-  border-color: var(--primary, #3b4fc4);
+  border-color: var(--primary, #1b4d3e);
 }
 .psStressTip {
   margin: 0;

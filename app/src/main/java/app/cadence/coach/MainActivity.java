@@ -358,7 +358,7 @@ public final class MainActivity extends CadenceHost {
     }
     private void applyTheme(){
         boolean dark=nightMode();
-        int color=dark?Color.rgb(18,20,30):Color.rgb(248,249,252);
+        int color=dark?Color.rgb(14,21,18):Color.rgb(243,247,244);
         holder.setBackgroundColor(color);
         web.setBackgroundColor(color);
         if(Build.VERSION.SDK_INT>=30){

@@ -1,10 +1,10 @@
-:root {
+ :root {
  --today-bg: #f3f7f4;
- --today-card: #e6efe9;
- --today-surface: #dce8e0;
- --today-surface-high: #d1e0d7;
- --today-nav: #edf4ef;
- --today-border: #c9dad0;
+ --today-card: #f9fbf9;
+ --today-surface: #e6efe9;
+ --today-surface-high: #dce8e0;
+ --today-nav: #f9fbf9;
+ --today-border: #cfdcd4;
  --today-ink: #132a22;
  --today-muted: #486056;
  --today-primary: #1b4d3e;
