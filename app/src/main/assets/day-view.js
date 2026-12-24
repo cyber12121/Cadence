@@ -31,7 +31,7 @@ const DayView = (() => {
 
  function language(pack, stats, active) {
   if (!pack?.length) return '';
-  const label=active?'Words & expressions':'Today’s language';
+  const label=active?'Words and expressions':'Today’s language';
   return `<details id="dayLanguage">
    <summary><span>${esc(label)}</span> ${ic('right', 16)}</summary>
    <ul class="dayLanguageList" role="list">${pack.map((item,i) => {
