@@ -1,0 +1,13 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+ <shortcut
+  android:shortcutId="quick_practice"
+  android:enabled="true"
+  android:icon="@drawable/icon"
+  android:shortcutShortLabel="@string/shortcut_quick_drill_short"
+  android:shortcutLongLabel="@string/shortcut_quick_drill_long">
+  <intent
+   android:action="app.cadence.coach.OPEN_PRACTICE"
+   android:targetPackage="app.cadence.coach.live"
+   android:targetClass="app.cadence.coach.MainActivity"/>
+ </shortcut>
+</shortcuts>

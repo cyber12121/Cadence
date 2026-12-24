@@ -565,13 +565,13 @@
 
     var hubCoach = '<div class="psHubCoachBv">' +
       '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 20) + '</span>' +
-      '<p>' + esc(model.coachNote || model.cue || 'Great work. Next, let\u2019s practise the words that were difficult for you.') + '</p>' +
+      '<p>' + esc(model.coachNote || model.cue || 'Practise the words that need attention') + '</p>' +
       '</div>';
 
     var assessSummary = model.assessmentSummary && typeof model.assessmentSummary === 'object' ? model.assessmentSummary : null;
     var assessScore = assessSummary && Number.isFinite(assessSummary.score) ? Math.round(assessSummary.score) : null;
     var assessProgress = assessSummary && assessSummary.count ? assessSummary.count + '/' + assessSummary.total : 'Start';
-    var assessRow = '<div class="psRailStep is-assess"><span class="psRailDot is-star" aria-hidden="true">' + icon('sparkles', 14) + '</span>' +
+    var assessRow = '<div class="psRailStep is-assess"><span class="psRailDot is-star" aria-hidden="true">' + icon('check', 14) + '</span>' +
       '<details class="psAssessRow"><summary>' +
       '<span class="psAssessName">Initial Assessment</span>' +
       '<b class="psAssessScore' + (assessScore !== null ? ' has-score' : '') + '">' + (assessScore !== null ? esc(assessScore + '%') : esc(assessProgress)) + '</b>' +
@@ -595,12 +595,35 @@
       '<button ' + btnAttr(challengeWords.length ? 'pronChallenges21' : 'pronStart', challengeWords.length ? 'set' : recId, 'class="psCtaBtn psBvCta"') + '>Continue</button>' +
       '</section></div>';
 
+    var snap = model.snapshot && typeof model.snapshot === 'object' ? model.snapshot : null;
+    var snapHtml = snap && snap.takes > 0
+      ? '<div class="psSnapshotBar" role="region" aria-label="Clarity snapshot">' +
+        '<div class="psSnapCell"><strong>' + (snap.avg !== null ? esc(snap.avg + '%') : '—') + '</strong><small>Clarity avg</small></div>' +
+        '<div class="psSnapCell"><strong>' + esc(String(snap.takes)) + '</strong><small>Takes</small></div>' +
+        '<div class="psSnapCell"><strong>' + esc(String(snap.weakCount || 0)) + '</strong><small>To retry</small></div>' +
+        '</div>'
+      : '';
+    var primerHtml = model.showPrimer
+      ? '<section class="psPrimerCard" aria-label="How to practice">' +
+        '<div class="psPrimerHead"><strong>How to practice</strong><button ' + btnAttr('pronDismissPrimer21', '1', 'class="psPrimerClose" aria-label="Dismiss guide"') + '>' + icon('close', 16) + '</button></div>' +
+        '<ol class="psPrimerSteps"><li><b>1. Listen</b><span>Hear Coach at normal or slow speed.</span></li><li><b>2. Speak</b><span>Record clearly and naturally.</span></li><li><b>3. Tap words</b><span>Tap highlighted words to drill syllables.</span></li></ol>' +
+        '</section>'
+      : '';
+    var weakRow = snap && snap.weakCount > 0
+      ? '<button ' + btnAttr('pronWeakDrill21', 'weak', 'class="psAltRow is-weakRow" role="listitem"') + '>' +
+        '<span class="psAltIcon">' + icon('mic', 18) + '</span>' +
+        '<span class="psAltText"><strong>Retry weak words (' + esc(String(snap.weakCount)) + ')</strong><small>Drill words that scored below 70%</small></span>' +
+        icon('right', 18) + '</button>'
+      : '';
+
     return header + '<div class="psBody psHubBody psBvHub">' +
       hubDayStrip +
+      snapHtml +
+      primerHtml +
       '<h2 class="psPlanHeading">Today\u2019s Plan</h2>' +
       hubCoach +
       '<div class="psPlanRail">' + assessRow + challengeCard + '</div>' +
-      '<div class="psAltList psBvAlts" role="list" aria-label="More pronunciation practice">' + altRows + '</div>' +
+      '<div class="psAltList psBvAlts" role="list" aria-label="More pronunciation practice">' + weakRow + altRows + '</div>' +
       '<div class="psHubFoot"><button ' + btnAttr('pronScale21', 'scale', 'class="psSoftBtn"') + '>' +
       icon('scale', 18) + '<span>Scoring scale</span></button></div>' +
       '</div>';
@@ -923,7 +946,7 @@
       '<button ' + btnAttr('pronDone', itemId, 'class="psIconBtn" aria-label="Close practice"') + '>' + icon('close', 22) + '</button>' +
       (progress.hasTotal ? renderProgressBar(progress) : '<span class="psHeaderLabel">' + esc(skillLabel) + '</span>') +
       (hostControls && review ? '<button ' + btnAttr('pronMark21',itemId,'class="psIconBtn psBookmark" aria-label="Bookmark take" aria-pressed="'+!!model.bookmarked+'"') + '>' + icon('bookmark',20) + '</button>' : '') +
-      (hostControls && !recording && !checking ? '<button ' + btnAttr('pronScale21','scale','class="psIconBtn" aria-label="Scoring scale"') + '>' + icon('scale',20) + '</button>' : '') +
+      (hostControls && !recording && !checking && !review ? '<button ' + btnAttr('pronScale21','scale','class="psIconBtn" aria-label="Scoring scale"') + '>' + icon('scale',20) + '</button>' : '') +
       '</header>';
 
     if (model.complete) {
@@ -999,19 +1022,26 @@
     var coachBubble = hostControls ? '<div class="psCoachBubble' + (recording && !model.paused ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
       '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 18) + '</span>' +
       '<span class="psCoachBubbleText">' + esc(coachState) + '</span></div>' : '';
+    var verdictPill = '';
+    if (hostControls && review && model.verdict && model.verdict.label) {
+      verdictPill = '<div class="psVerdictPill is-' + esc(model.verdict.tone || 'neutral') + '">' + esc(model.verdict.label) + '</div>';
+    }
     var reviewCards = '';
     if (hostControls && review) {
+      var focusBtn = model.focusWord && model.focusWord.word
+        ? '<button ' + btnAttr('pronWord21', String(model.focusWord.index), 'class="psTipTrigger psFocusWordBtn"') + '>' + icon('coach',16) + '<span>Focus: “' + esc(model.focusWord.word) + '”</span></button>'
+        : '<button ' + btnAttr('pronTip',itemId,'class="psTipTrigger"') + '>' + icon('info',16) + '<span>' + (model.hasStress ? 'Stress tip' : 'Coach tip') + '</span></button>';
       reviewCards = '<div class="psInlineTips">' +
-        '<button ' + btnAttr('pronTip',itemId,'class="psTipTrigger"') + '>' + icon('sparkles',16) + '<span>' + (model.hasStress ? 'Stress tip' : 'Coach tip') + '</span></button>' +
+        focusBtn +
         (model.hasBreakdown ? '<button ' + btnAttr('pronBreakdown21',itemId,'class="psSoftBtn"') + '>Breakdown ' + icon('right',16) + '</button>' : '') +
         '</div>';
     }
 
-    var body = '<div class="psBody psPracticeBody">' +
+    var body = '<div class="psBody psPracticeBody' + (review ? ' is-bvReview' : '') + '">' +
       '<div class="psCueStrip">' + (coachBubble || '<p class="psCue">' + esc(cueText) + '</p>') + '</div>' +
       extraParts.join('') +
-      (targetText ? '<div class="psTargetStage">' +
-        (hostControls ? matchGauge || renderGauge(ev) : '') + (markedTarget || '<div class="psTarget ' + (isWord ? 'is-word' : 'is-phrase') + '">' + esc(targetText) + '</div>') +
+      (targetText ? '<div class="psTargetStage' + (review ? ' is-bvReviewStage' : '') + '">' +
+        (hostControls ? (matchGauge || renderGauge(ev)) + verdictPill : '') + (markedTarget || '<div class="psTarget ' + (isWord ? 'is-word' : 'is-phrase') + '">' + esc(targetText) + '</div>') +
         reviewCards +
         (prompt.ipa ? '<div class="psIpa">' + esc(prompt.ipa) + '</div>' : '') +
         '</div>' : '') +

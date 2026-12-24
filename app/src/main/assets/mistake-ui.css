@@ -24,7 +24,7 @@
  color:inherit;
  background:color-mix(in srgb,var(--danger) 18%,transparent);
  border-radius:3px;
- font-weight:var(--w700);
+ font-weight:var(--w600);
 }
 .mistakeSample32.corrected mark {
  background:var(--mark-fixed-bg);

@@ -1,30 +1,30 @@
  :root {
- --today-bg: #f3f7f4;
- --today-card: #f9fbf9;
- --today-surface: #e6efe9;
- --today-surface-high: #dce8e0;
- --today-nav: #f9fbf9;
- --today-border: #cfdcd4;
- --today-ink: #132a22;
- --today-muted: #486056;
- --today-primary: #1b4d3e;
+ --today-bg: #fafafa;
+ --today-card: #ffffff;
+ --today-surface: #f4f4f5;
+ --today-surface-high: #e9e9ec;
+ --today-nav: #ffffff;
+ --today-border: rgba(23,23,23,.09);
+ --today-ink: #171717;
+ --today-muted: #525252;
+ --today-primary: #1a4d3c;
  --today-on-primary: #ffffff;
- --today-primary-container: #dcebe2;
- --today-on-primary-container: #1b4d3e;
+ --today-primary-container: #e4efe9;
+ --today-on-primary-container: #1a4d3c;
 }
 :root[data-theme=dark] {
- --today-bg: #0e1512;
- --today-card: #15201c;
- --today-surface: #1c2b25;
- --today-surface-high: #24362f;
- --today-nav: #121b17;
- --today-border: #2a3f36;
- --today-ink: #edf5f0;
- --today-muted: #9db4a9;
- --today-primary: #6fd1ad;
- --today-on-primary: #0b241b;
- --today-primary-container: #1d382e;
- --today-on-primary-container: #a7e8cf;
+ --today-bg: #141415;
+ --today-card: #19191b;
+ --today-surface: #232325;
+ --today-surface-high: #2c2c2f;
+ --today-nav: #141415;
+ --today-border: rgba(237,237,237,.09);
+ --today-ink: #ededed;
+ --today-muted: #a1a1a6;
+ --today-primary: #5cc498;
+ --today-on-primary: #0c1f17;
+ --today-primary-container: #172d23;
+ --today-on-primary-container: #b8f0d6;
 }
 :root[data-theme=focus] {
  --today-bg: var(--paper);
@@ -108,7 +108,7 @@ body:has(.todayEditorial) {
  border-radius: 8px;
  background: var(--today-surface);
  color: var(--today-muted);
- font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
+ font-family: var(--mono);
  font-size: var(--t12);
  font-weight: var(--w500);
  font-variant-numeric: tabular-nums;
@@ -149,7 +149,7 @@ body:has(.todayEditorial) {
  gap: 4px;
  flex: none;
  color: var(--today-primary);
- font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
+ font-family: var(--mono);
  font-size: var(--t12);
  font-weight: var(--w500);
  font-variant-numeric: tabular-nums;
@@ -331,7 +331,7 @@ body:has(.todayEditorial) {
 .dayDifficulty legend {
  padding: 0;
  margin-bottom: 8px;
- font-weight: var(--w700);
+ font-weight:var(--w600);
 }
 
 .dayDifficulty > div {
@@ -352,7 +352,7 @@ body:has(.todayEditorial) {
  border-color: var(--teal);
  background: var(--pale);
  color: var(--teal);
- font-weight: var(--w700);
+ font-weight:var(--w600);
 }
 
 .dayPreviewToggle {

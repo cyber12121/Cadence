@@ -121,8 +121,8 @@
 }
 .pronGauge21 strong {
   position: relative;
-  font-size: 1.75rem;
-  font-weight: 800;
+  font-size:1.75rem;
+  font-weight: 600;
   line-height: 1;
   margin-bottom: 6px;
   font-variant-numeric: tabular-nums;
@@ -131,7 +131,7 @@
 .pronTarget21 {
   max-width: 100%;
   font-size: clamp(28px, 8vw, 44px);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -.01em;
   overflow-wrap: anywhere;
@@ -139,7 +139,7 @@
 }
 .pronTarget21.sentence {
   font-size: clamp(20px, 5vw, 26px);
-  font-weight: 700;
+  font-weight:600;
 }
 .pronTarget21 .hasErr {
   text-decoration: underline wavy var(--teal);
@@ -151,7 +151,7 @@
 :root[data-theme="focus"] { --pron-match: #1f4d40; --pron-sub: #7a4c09; --pron-del: #9a3412; --pron-ins: #2f4238; }
 .pronTarget21 .pm { color: var(--pron-match); }
 .pronTarget21 .ps { color: var(--pron-sub); }
-.pronTarget21 .pd { color: var(--pron-del); font-weight: 800; }
+.pronTarget21 .pd { color: var(--pron-del); font-weight: 600; }
 .pronTarget21 .pi { color: var(--pron-ins); }
 .pronPill21 {
   display: inline-flex;
@@ -163,9 +163,9 @@
   border-radius: 10px;
   background: var(--bg);
   border: 1px solid var(--border);
-  font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
+  font-family: var(--mono);
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
   letter-spacing: .04em;
   overflow-wrap: anywhere;
 }
@@ -183,7 +183,7 @@
   background: var(--teal);
   color: var(--on-primary, #fff);
   font-size: var(--t13);
-  font-weight: 700;
+  font-weight:600;
   overflow-wrap: anywhere;
 }
 .pronDock21 {
@@ -203,7 +203,7 @@
   min-height: 48px;
   padding-inline: 16px;
   border-radius: 99px;
-  font-weight: 700;
+  font-weight:600;
 }
 .pronSpeedPill21 {
   min-width: 52px;
@@ -214,7 +214,7 @@
   background: var(--bg);
   color: var(--ink);
   font-size: var(--t13);
-  font-weight: 700;
+  font-weight:600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -292,37 +292,37 @@
    ========================================================================== */
 
 .pronSession {
-  --ps-bg: var(--paper, #f3f7f4);
-  --ps-surface: var(--white, #f9fbf9);
-  --ps-surface-2: var(--surface, #e6efe9);
-  --ps-border: var(--border, #cfdcd4);
-  --ps-ink: var(--ink, #132a22);
-  --ps-muted: var(--gray, #486056);
-  --ps-accent: var(--primary, #1b4d3e);
-  --ps-grad: linear-gradient(135deg, #1b4d3e, #2b6b57);
-  --ps-on-grad: #ffffff;
-  --ps-focus: var(--focus, #1b4d3e);
-  --ps-scrim: rgba(14, 21, 18, 0.56);
-  --ps-glow-green: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(27, 77, 62, 0.14), transparent 72%);
-  --ps-glow-indigo: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(43, 107, 87, 0.12), transparent 72%);
+  --ps-bg: var(--paper, #fafafa);
+  --ps-surface: var(--white, #ffffff);
+  --ps-surface-2: var(--surface, #f4f4f5);
+  --ps-border: var(--border, rgba(23,23,23,0.09));
+  --ps-ink: var(--ink, #171717);
+  --ps-muted: var(--gray, #525252);
+  --ps-accent: var(--primary, #1a4d3c);
+  --ps-grad: var(--primary, #1a4d3c);
+  --ps-on-grad: var(--on-primary, #ffffff);
+  --ps-focus: var(--focus, #1a4d3c);
+  --ps-scrim: rgba(16, 17, 19, 0.52);
+  --ps-glow-green: none;
+  --ps-glow-indigo: none;
   --ps-ok-bg: #e6f2ec;
   --ps-ok-ink: #14532d;
-  --ps-ok-border: #86c9a5;
+  --ps-ok-border: #6bbf96;
   --ps-warn-bg: #fef6e7;
-  --ps-warn-ink: #9a3412;
-  --ps-warn-border: #f0b86c;
+  --ps-warn-ink: #92400e;
+  --ps-warn-border: #eab354;
   --ps-err-bg: #fef2f2;
   --ps-err-ink: #991b1b;
-  --ps-err-border: #fca5a5;
-  --ps-indigo-bg: #dcebe2;
-  --ps-indigo-ink: #1b4d3e;
-  --ps-indigo-border: #9fc5b3;
-  --ps-track: #d1e0d7;
-  --ps-radius: 18px;
-  --ps-radius-sm: 14px;
+  --ps-err-border: #f08080;
+  --ps-indigo-bg: var(--pale, #e3eee9);
+  --ps-indigo-ink: var(--primary, #1a4d3c);
+  --ps-indigo-border: #a4c9b8;
+  --ps-track: #dcdcd4;
+  --ps-radius: 16px;
+  --ps-radius-sm: 12px;
   --ps-gutter: 16px;
-  --ps-shadow: 0 4px 16px rgba(19, 42, 34, 0.06);
-  --ps-mic-shadow: 0 8px 24px rgba(27, 77, 62, 0.26);
+  --ps-shadow: none;
+  --ps-mic-shadow: none;
 
   position: relative;
   display: flex;
@@ -336,7 +336,7 @@
   margin-inline: auto;
   background: var(--ps-bg);
   color: var(--ps-ink);
-  font-family: var(--font, Roboto, "Noto Sans", "Segoe UI", system-ui, sans-serif);
+  font-family: var(--font);
   font-size: var(--t16);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -347,34 +347,34 @@
 
 :root[data-theme="dark"] .pronSession,
 .pronSession[data-theme="dark"] {
-  --ps-bg: var(--paper, #0e1512);
-  --ps-surface: var(--white, #15201c);
-  --ps-surface-2: var(--surface, #1c2b25);
-  --ps-border: var(--border, #2a3f36);
-  --ps-ink: var(--ink, #edf5f0);
-  --ps-muted: var(--gray, #9db4a9);
-  --ps-accent: var(--primary, #6fd1ad);
-  --ps-grad: linear-gradient(135deg, #6fd1ad, #3ca882);
-  --ps-on-grad: #0b241b;
-  --ps-focus: var(--focus, #6fd1ad);
-  --ps-scrim: rgba(7, 12, 10, 0.72);
-  --ps-glow-green: radial-gradient(ellipse 90% 58% at 50% 0%, rgba(111, 209, 173, 0.2), transparent 72%);
-  --ps-glow-indigo: radial-gradient(ellipse 90% 58% at 50% 0%, rgba(60, 168, 130, 0.18), transparent 72%);
-  --ps-ok-bg: #183026;
-  --ps-ok-ink: #bbf7d0;
-  --ps-ok-border: #4ade80;
-  --ps-warn-bg: #3b2a14;
+  --ps-bg: var(--paper, #141415);
+  --ps-surface: var(--white, #19191b);
+  --ps-surface-2: var(--surface, #232325);
+  --ps-border: var(--border, rgba(237,237,237,0.09));
+  --ps-ink: var(--ink, #ededed);
+  --ps-muted: var(--gray, #a1a1a6);
+  --ps-accent: var(--primary, #5cc498);
+  --ps-grad: var(--primary, #5cc498);
+  --ps-on-grad: var(--on-primary, #0c1f17);
+  --ps-focus: var(--focus, #7ad4ad);
+  --ps-scrim: rgba(8, 9, 11, 0.76);
+  --ps-glow-green: none;
+  --ps-glow-indigo: none;
+  --ps-ok-bg: #152b21;
+  --ps-ok-ink: #b8f0d6;
+  --ps-ok-border: #48b885;
+  --ps-warn-bg: #332612;
   --ps-warn-ink: #fde68a;
-  --ps-warn-border: #fbbf24;
-  --ps-err-bg: #3c1e26;
+  --ps-warn-border: #eab308;
+  --ps-err-bg: #33191e;
   --ps-err-ink: #fecaca;
-  --ps-err-border: #f87171;
-  --ps-indigo-bg: #1d382e;
-  --ps-indigo-ink: #a7e8cf;
-  --ps-indigo-border: #488c72;
-  --ps-track: #24362f;
-  --ps-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-  --ps-mic-shadow: 0 10px 28px rgba(111, 209, 173, 0.28);
+  --ps-err-border: #f07178;
+  --ps-indigo-bg: #172e24;
+  --ps-indigo-ink: #b8f0d6;
+  --ps-indigo-border: #336e54;
+  --ps-track: #2c2c2f;
+  --ps-shadow: none;
+  --ps-mic-shadow: none;
 }
 
 .pronSession *,
@@ -384,14 +384,8 @@
 }
 
 .pronSession .psGlow {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 220px;
-  pointer-events: none;
-  z-index: 0;
+  display: none;
 }
-.pronSession .psGlow--green { background: var(--ps-glow-green); }
-.pronSession .psGlow--indigo { background: var(--ps-glow-indigo); }
 
 .pronSession .psIcon {
   flex-shrink: 0;
@@ -470,14 +464,14 @@
 
 .pronSession .psHeaderLabel {
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-muted);
 }
 
 .pronSession .psTitle {
   margin: 0;
   font-size: clamp(20px, 5vw, 24px);
-  font-weight: 700;
+  font-weight:600;
   line-height: 1.25;
   color: var(--ps-ink);
   text-align: center;
@@ -536,7 +530,7 @@
 .pronSession .psProgressText {
   flex: none;
   font-size: var(--t13);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -556,9 +550,9 @@
 .pronSession .psEyebrow {
   display: inline-block;
   font-size: var(--t12);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight:600;
+  letter-spacing:0;
+  text-transform: none;
   color: var(--ps-accent);
 }
 
@@ -599,7 +593,7 @@
 .pronSession .psCardTitle {
   margin: 0;
   font-size: clamp(19px, 4.8vw, 22px);
-  font-weight: 700;
+  font-weight:600;
   line-height: 1.28;
   color: var(--ps-ink);
 }
@@ -613,7 +607,7 @@
 .pronSession .psSectionTitle {
   margin: 0;
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-muted);
   letter-spacing: 0.02em;
 }
@@ -633,7 +627,7 @@
   background: var(--ps-grad);
   color: var(--ps-on-grad);
   font-size: var(--t16);
-  font-weight: 700;
+  font-weight:600;
   box-shadow: var(--ps-mic-shadow);
 }
 
@@ -699,7 +693,7 @@
 
 .pronSession .psAltText strong {
   font-size: var(--t15);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-ink);
 }
 
@@ -761,7 +755,7 @@
   background: var(--ps-grad);
   border-color: transparent;
   color: var(--ps-on-grad);
-  font-weight: 700;
+  font-weight:600;
 }
 
 .pronSession .psTimeline {
@@ -834,7 +828,7 @@
 
 .pronSession .psStepMeta {
   font-size: var(--t12);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-muted);
 }
 
@@ -879,7 +873,7 @@
 .pronSession .psSentence {
   margin: 0;
   font-size: clamp(22px, 6.2vw, 28px);
-  font-weight: 700;
+  font-weight:600;
   line-height: 1.38;
   letter-spacing: -0.01em;
   color: var(--ps-ink);
@@ -935,7 +929,7 @@
   padding: 4px 10px;
   border-radius: 9999px;
   font-size: var(--t12);
-  font-weight: 700;
+  font-weight:600;
   line-height: 1.3;
 }
 
@@ -989,7 +983,7 @@
   display: flex;
   align-items: center;
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-ink);
   cursor: pointer;
 }
@@ -1025,7 +1019,7 @@
   border: 1px solid var(--ps-border);
   color: var(--ps-muted);
   font-size: var(--t12);
-  font-weight: 700;
+  font-weight:600;
 }
 
 .pronSession .psCue {
@@ -1048,7 +1042,7 @@
 
 .pronSession .psTarget {
   color: var(--ps-ink);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.22;
   max-width: 100%;
@@ -1061,11 +1055,11 @@
 
 .pronSession .psTarget.is-phrase {
   font-size: clamp(22px, 6vw, 28px);
-  font-weight: 700;
+  font-weight:600;
 }
 
 .pronSession .psIpa {
-  font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
+  font-family: var(--mono);
   font-size: var(--t15);
   color: var(--ps-muted);
 }
@@ -1115,8 +1109,8 @@
 
 .pronSession .psGaugeValue {
   position: relative;
-  font-size: 1.75rem;
-  font-weight: 800;
+  font-size:1.75rem;
+  font-weight: 600;
   line-height: 1;
   margin-bottom: 6px;
   color: var(--ps-ink);
@@ -1125,7 +1119,7 @@
 
 .pronSession .psGaugeLabel {
   font-size: var(--t12);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-muted);
 }
 
@@ -1133,7 +1127,7 @@
   padding: 3px 10px;
   border-radius: 9999px;
   font-size: var(--t12);
-  font-weight: 700;
+  font-weight:600;
   font-variant-numeric: tabular-nums;
   background: var(--ps-surface-2);
   color: var(--ps-ink);
@@ -1158,7 +1152,7 @@
   background: var(--ps-surface-2);
   color: var(--ps-ink);
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
   gap: 6px;
 }
 
@@ -1184,7 +1178,7 @@
 }
 
 .pronSession .psMarker {
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .pronSession .psSoundState {
@@ -1221,9 +1215,9 @@
 .pronSession .psExampleTag {
   align-self: flex-start;
   font-size: var(--t12);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight:600;
+  text-transform: none;
+  letter-spacing:0;
   color: var(--ps-muted);
 }
 
@@ -1233,17 +1227,17 @@
   justify-content: center;
   align-items: center;
   gap: 6px;
-  font-size: 1.125rem;
+  font-size:1.125rem;
 }
 
 .pronSession .psSyllable.is-strong {
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .pronSession .psBreakMark {
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ps-accent);
   padding-inline: 2px;
 }
@@ -1279,13 +1273,13 @@
 }
 
 .pronSession .psContrastSelect strong {
-  font-size: 1.125rem;
+  font-size:1.125rem;
   color: var(--ps-ink);
 }
 
 .pronSession .psQuizQ {
   margin: 0;
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-ink);
 }
 
@@ -1338,7 +1332,7 @@
 .pronSession .psClipChip.is-active {
   border-color: var(--ps-accent);
   background: var(--ps-surface-2);
-  font-weight: 700;
+  font-weight:600;
 }
 
 .pronSession .psClipChip.is-done {
@@ -1429,7 +1423,7 @@
 
 .pronSession .psDockLabel {
   font-size: var(--t13);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-muted);
 }
 
@@ -1457,7 +1451,7 @@
   border: 1.5px solid var(--ps-border);
   color: var(--ps-ink);
   font-size: var(--t15);
-  font-weight: 700;
+  font-weight:600;
 }
 
 .pronSession .psMicRow {
@@ -1504,7 +1498,7 @@
   border: 1.5px solid var(--ps-border);
   color: var(--ps-ink);
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
 }
 
 .pronSession .psAcceptBtn {
@@ -1519,7 +1513,7 @@
 /* Free practice */
 .pronSession .psLabel {
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-ink);
 }
 
@@ -1531,7 +1525,7 @@
   background: var(--ps-surface);
   border: 1.5px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 1.0625rem;
+  font-size:var(--t16);
   line-height: 1.5;
   resize: vertical;
 }
@@ -1586,7 +1580,7 @@
   background: var(--ps-surface-2);
   color: var(--ps-ink);
   font-size: var(--t12);
-  font-weight: 700;
+  font-weight:600;
 }
 
 .pronSession .psPreviewText {
@@ -1662,7 +1656,7 @@
 .pronSession .psSheetTitle {
   margin: 0;
   font-size: var(--t20);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-ink);
 }
 
@@ -1816,7 +1810,7 @@ main.full.pronHost {
   padding: 4px 6px;
   border-radius: 7px;
   background: var(--ps-surface);
-  font-size: 1.1rem;
+  font-size:1.1rem;
   line-height: 1.3;
 }
 .pronHost .soundStrip21 .match,
@@ -1843,7 +1837,7 @@ main.full.pronHost {
 .pronHost .psCaptureMeter #time {
   margin: 0;
   font-size: var(--t16);
-  font-weight: 700;
+  font-weight:600;
   color: var(--ps-ink);
 }
 .pronHost .psCaptureMeter #waveform {
@@ -1918,9 +1912,9 @@ main.full.pronHost {
 .gs{max-width:620px;margin:12px auto;padding:clamp(14px,4vw,30px);background:var(--white);border:1px solid var(--border);border-radius:22px}
 .gs h1{margin:16px 0 24px;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.35;letter-spacing:-.02em;overflow-wrap:anywhere}
 .gs fieldset{min-width:0;padding:0;border:0;margin:0}
-.gs legend,.gs p{color:var(--gray);font-size:.9rem;line-height:1.5}
+.gs legend,.gs p{color:var(--gray);font-size:var(--t14);line-height:1.5}
 .gsRow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.gsRow button{flex:1 0 auto;min-height:48px;padding:6px 10px;background:var(--surface);color:var(--ink);border:1px solid transparent;border-radius:14px;font-size:.91rem;font-weight:600}
+.gsRow button{flex:1 0 auto;min-height:48px;padding:6px 10px;background:var(--surface);color:var(--ink);border:1px solid transparent;border-radius:14px;font-size:var(--t14);font-weight:600}
 .gsRow button[aria-pressed=true]{background:var(--pale);border-color:var(--primary);color:var(--primary)}
 .gsCapture{display:grid;gap:12px;margin-top:24px;text-align:center;border-top:1px solid var(--border);padding-top:18px}
 .gsCapture p{margin:0}
@@ -1934,44 +1928,44 @@ main.full.pronHost {
 
 /* Guided feedback and activity */
 .gr{width:100%;max-width:570px;margin:0 auto;padding:0 2px 32px;text-align:center}
-.grIntro{background:radial-gradient(ellipse at top,var(--pale),transparent 75%);padding:18px 0 2px;border-radius:24px}
+.grIntro{background:transparent;padding:16px 0 4px;border-radius:16px}
 .grArc{position:relative;width:210px;max-width:100%;margin:auto;padding-top:51px;min-height:114px}
 .grArc svg{position:absolute;inset:0;width:100%;fill:none;stroke:var(--muted);stroke-width:10;stroke-linecap:round}
 .grArc path+path{stroke:var(--primary)}
-.gr .grArc h1{position:relative;font-size:1.45rem;margin:0;line-height:1.4}
-.gr p,.gr small{font-size:.88rem;color:var(--gray);margin:8px 0 14px;line-height:1.45}
+.gr .grArc h1{position:relative;font-size:var(--t24);margin:0;line-height:1.4}
+.gr p,.gr small{font-size:var(--t14);color:var(--gray);margin:8px 0 14px;line-height:1.45}
 .grWords{display:flex;justify-content:center;flex-wrap:wrap;gap:0 4px;margin-top:10px}
-.grWords button{min-height:48px;background:none;border:0;padding:0 4px;font-size:clamp(1.35rem,5vw,1.75rem);font-weight:700;letter-spacing:-.025em}
+.grWords button{min-height:48px;background:none;border:0;padding:0 4px;font-size:clamp(1.35rem,5vw,1.75rem);font-weight:600;letter-spacing:-.025em}
 .grWords .gsGood,.grWords .gsMid{background:none}
 .grFocus,.grActions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .grFocus button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;color:var(--primary);background:var(--pale);border:0;border-radius:16px;padding:0 16px;font-weight:600}
-.gr figure{margin:18px 0 14px;background:linear-gradient(135deg,#242e52,#141c37);color:white;border-radius:22px;padding:18px 20px;text-align:left}
-.gr figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:1.05rem;font-weight:600}
-.gr figcaption small,.gr figure p{color:#d7def7;margin:0}
+.gr figure{margin:16px 0 12px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:16px;padding:16px 20px;text-align:left}
+.gr figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:var(--t16);font-weight:600}
+.gr figcaption small,.gr figure p{color:var(--gray);margin:0}
 .gr figure svg{display:block;width:100%;max-height:110px;margin-top:8px}
 .gr .gsRow button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px}
 .grActions{margin-top:14px}
 .grActions .btn,.gr .grActions .btn+.btn{flex:1 0 116px;margin:0;min-height:58px}
-.grActions .btn:first-child,.gs .gsMic{background:linear-gradient(115deg,#c0441b,#bb255f);color:#fff}
+.grActions .btn:first-child,.gs .gsMic{background:var(--primary);color:var(--on-primary)}
 .grDetail ul{list-style:none;padding:0;margin:12px 0}
 .grDetail li{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--border)}
-.grDetail strong{font-size:1.25rem}
+.grDetail strong{font-size:var(--t20)}
 .grDetail p{line-height:1.55}
 .grHistory{text-align:left}
-.grHistory figure h1{color:white;margin:12px 0 0;font-size:2rem}
-.grBars{display:flex;align-items:flex-end;justify-content:space-between;gap:2px;margin-top:18px;font-size:.78rem;color:#e0e5ff}
+.grHistory figure h1{color:var(--ink);margin:12px 0 0;font-size:var(--t32);font-weight:500}
+.grBars{display:flex;align-items:flex-end;justify-content:space-between;gap:2px;margin-top:16px;font-size:var(--t12);color:var(--gray)}
 .grBars div{flex:1;text-align:center;min-width:0}
-.grBars i{display:block;width:56%;max-width:28px;margin:6px auto;border-radius:6px;background:#aabaff}
-.grBars div:last-child i{background:#ff997f}
+.grBars i{display:block;width:56%;max-width:28px;margin:6px auto;border-radius:4px;background:var(--chart-track)}
+.grBars div:last-child i{background:var(--primary)}
 .grHistory .link{min-height:48px}
 .gr button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
 /* Shared offline pronunciation review */
 .pronHost .psGaugeValue{font-size:1.12rem;line-height:1.2;margin-bottom:9px}
-.pronHost .psGaugeLabel{font-size:.84rem}
+.pronHost .psGaugeLabel{font-size:var(--t13)}
 .pronHost .pronPitch{padding:0;flex-shrink:0}
 .pronHost .pronPitch figure{margin:0}
-.pronHost .pronPitch figure small{color:#d7def7}
+.pronHost .pronPitch figure small{color:var(--gray)}
 .pronHost .pronWords21{gap:3px;margin:0}
 .pronHost .pronWords21:not(.singleWord21) .pronWord21{background:transparent;border:0;display:flex;align-items:center;justify-content:center;padding:3px 5px;font-size:clamp(1.3rem,5vw,1.7rem)}
 .pronHost .pronWords21:not(.singleWord21) .pronWord21 small{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
@@ -1980,7 +1974,7 @@ main.full.pronHost {
 .pronHost .pronWord21.uncertain b{color:#885800;text-decoration:underline dashed;text-underline-offset:5px}
 :root[data-theme=dark] .pronHost .pronWord21.match b{color:#80e5b0}
 :root[data-theme=dark] .pronHost .pronWord21.uncertain b{color:#ffd674}
-.pronHost .psMicBtn:not(.is-recording){background:linear-gradient(125deg,#bd4419,#c22264);color:white}
+.pronHost .psMicBtn:not(.is-recording){background:var(--primary);color:var(--on-primary)}
 .pronHost .grFocus button{min-width:48px}
 .sheet .grHistory{padding-bottom:0}
 
@@ -2002,15 +1996,15 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .sylRow21 + .sylRow21 { border-top:1px solid var(--border) }
 .sylHead21,.sylHead21 > div,.sylParts21 { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .sylHead21 { justify-content:space-between; margin-bottom:4px }
-.sylHead21 .link { width:auto; min-width:48px; min-height:48px; padding:4px; font-size:.88rem }
+.sylHead21 .link { width:auto; min-width:48px; min-height:48px; padding:4px; font-size:var(--t14) }
 .sylHead21 svg { width:16px; height:16px }
 .sylParts21 { align-items:flex-start }
 .sylParts21 details.sylPart21 { min-width:48px; max-width:100%; background:transparent; border:0; box-shadow:none; padding:0; margin:0 }
 .sylPart21[open] { flex:1 1 100% }
-.sylParts21 .sylPart21 > summary { display:flex; justify-content:center; align-items:center; min-height:48px; padding:0 10px; border:1px solid var(--border); border-radius:10px; list-style:none; font-size:1rem; font-weight:500; cursor:pointer }
+.sylParts21 .sylPart21 > summary { display:flex; justify-content:center; align-items:center; min-height:48px; padding:0 10px; border:1px solid var(--border); border-radius:10px; list-style:none; font-size:var(--t16); font-weight:500; cursor:pointer }
 .sylParts21 .sylPart21 > summary::after,.sylPart21 summary::-webkit-details-marker { display:none }
-.sylParts21 .sylPart21 > summary.sylStrong21 { font-weight:800; border:2px solid currentColor; text-decoration:underline; text-underline-offset:4px }
-.sylPart21 > div { padding:8px 4px; line-height:1.5; font-size:.92rem }
+.sylParts21 .sylPart21 > summary.sylStrong21 { font-weight: 600; border:2px solid currentColor; text-decoration:underline; text-underline-offset:4px }
+.sylPart21 > div { padding:8px 4px; line-height:1.5; font-size:var(--t15) }
 .sylGuide21 :is(summary,button):focus-visible,.sylFold21 > summary:focus-visible { outline:2px solid currentColor; outline-offset:2px }
 
 /* BoldVoice-style hub and review cards */
@@ -2092,7 +2086,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   flex: none;
   margin-left: auto;
   font-size: var(--t14);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ps-accent);
   font-variant-numeric: tabular-nums;
 }
@@ -2138,7 +2132,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border: 1px solid var(--ps-border);
   color: var(--ps-ink);
   font-size: var(--t14);
-  font-weight: 700;
+  font-weight:600;
 }
 .pronSession .psIconBtn.psLiveMicBtn { background: var(--ps-surface-2); }
 .pronSession .psHubFoot { display: flex; justify-content: center; padding-top: 2px; }
@@ -2161,7 +2155,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   background: var(--ps-surface-2);
   color: var(--ps-ink);
   font-size: var(--t12);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 .pronSession .psBand.is-excellent { background: var(--ps-ok-bg); border-color: var(--ps-ok-border); color: var(--ps-ok-ink); }
@@ -2232,8 +2226,8 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psSheetWord { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 6px; }
 .psSheetScore { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .psSheetScore strong {
-  font-size: 2rem;
-  font-weight: 800;
+  font-size:var(--t32);
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -2249,7 +2243,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   font-weight: 600;
 }
 .psSyllPart.is-strong {
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
   border-color: var(--primary, #1b4d3e);
@@ -2277,10 +2271,10 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psBreakRow.is-match { border-color: rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.1); }
 .psBreakRow.is-practice { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.1); }
 .psBreakHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.psBreakHead b { font-size: 1.15rem; line-height: 1.3; }
+.psBreakHead b { font-size:1.15rem; line-height: 1.3; }
 .psBreakRow p { margin: 4px 0 0; font-size: var(--t13); line-height: 1.45; opacity: 0.9; }
-.psSoundScore { font-weight: 800; font-variant-numeric: tabular-nums; }
-.psScoreDelta { font-size: var(--t12); font-weight: 700; font-variant-numeric: tabular-nums; }
+.psSoundScore { font-weight: 600; font-variant-numeric: tabular-nums; }
+.psScoreDelta { font-size: var(--t12); font-weight:600; font-variant-numeric: tabular-nums; }
 .psScoreDelta.is-up { color: #15803d; }
 .psScoreDelta.is-down { color: var(--danger, #b42318); }
 :root[data-theme="dark"] .psScoreDelta.is-up { color: #4ade80; }
@@ -2296,7 +2290,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
   background: var(--surface, transparent);
 }
-.psCompareRow > span:first-child { font-weight: 700; font-size: var(--t14); }
+.psCompareRow > span:first-child { font-weight:600; font-size: var(--t14); }
 .psCompareRow > span:nth-child(2) { font-size: var(--t14); color: var(--gray, #486056); }
 .psMouthGuide {
   position: relative;
@@ -2306,7 +2300,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border-radius: 9999px;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 35% 30%, rgba(27, 77, 62, 0.16), rgba(111, 209, 173, 0.12) 55%, transparent 72%);
+  background: var(--surface);
   border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
 }
 .psMouthLips {
@@ -2351,7 +2345,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border-radius: 9999px;
   background: var(--pale, rgba(127, 127, 127, 0.14));
   font-size: var(--t12);
-  font-weight: 700;
+  font-weight:600;
   font-variant-numeric: tabular-nums;
 }
 .psScaleRow p { grid-column: 1 / -1; margin: 0; font-size: var(--t13); line-height: 1.45; color: var(--gray, #486056); }
@@ -2384,7 +2378,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   margin-bottom: 8px;
   letter-spacing: -0.02em;
 }
-.pronHost .psGaugeLabel { font-size: 0.8rem; }
+.pronHost .psGaugeLabel { font-size:var(--t13); }
 .pronHost .psGaugeArc { stroke: var(--ps-accent); }
 .pronHost .psCueStrip { border-inline-start: 3px solid var(--ps-accent); }
 
@@ -2432,7 +2426,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psSheetWord .psBreakRow {padding:0 12px;min-width:0;border-radius:12px}
 .psSheetWord .psBreakRow summary {display:flex;align-items:center;min-height:48px;cursor:pointer;gap:8px;list-style:none}
 .psSheetWord .psBreakRow summary::-webkit-details-marker {display:none}
-.psSheetWord .psBreakRow summary::after {content:'+';font-size:1.2rem}
+.psSheetWord .psBreakRow summary::after {content:'+';font-size:var(--t20)}
 .psSheetWord .psBreakRow[open] summary::after {content:'−'}
 .psSheetWord .psBreakHead {flex:1;min-width:0;flex-wrap:wrap;justify-content:flex-start;gap:6px 10px;font-size:var(--t14)}
 .psSheetWord .psBreakHead .psSoundScore {margin-inline-start:auto}
@@ -2449,7 +2443,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
  .pronHost .psPracticeBody .psTargetStage {gap:6px;padding:4px 0}
  .pronHost .psCueStrip .psCoachBubble {min-height:60px;padding:8px 12px}
  .pronHost .psPracticeBody .psGauge {width:100px;height:60px}
- .pronHost .psPracticeBody .psGaugeValue {font-size:1rem}
+ .pronHost .psPracticeBody .psGaugeValue {font-size:var(--t16)}
 }
 
 .pronMeter{display:flex;align-items:center;justify-content:center;gap:12px;font-variant-numeric:tabular-nums}.pronMeter #waveform{display:flex;align-items:center;gap:3px;height:30px;width:auto}.pronMeter #waveform i{width:3px;height:24px;background:currentColor;border-radius:3px;transform:scaleY(.08)}.psMicRow [data-a="pause"]{min-width:60px;min-height:48px;font-size:var(--t13)}
@@ -2457,9 +2451,9 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 /* Syllable breakdown & structured all-phoneme Practice Bank */
 .psSyllCard21{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:var(--white);border:1px solid var(--border)}
 .psSyllCardHead21{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.psSyllCardTitle21{font-size:var(--t16);font-weight:700;color:var(--ink)}
-.psSyllStressTag21{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--pale);color:var(--primary);font-size:var(--t12);font-weight:700}
-.psSyllScore21{font-size:var(--t13);font-weight:700;padding:2px 9px;border-radius:999px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+.psSyllCardTitle21{font-size:var(--t16);font-weight:600;color:var(--ink)}
+.psSyllStressTag21{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--pale);color:var(--primary);font-size:var(--t12);font-weight:600}
+.psSyllScore21{font-size:var(--t13);font-weight:600;padding:2px 9px;border-radius:999px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
 .psSyllCardCue21{margin:0;font-size:var(--t13);line-height:1.45;color:var(--gray)}
 .psSyllCardActs21{display:flex;flex-wrap:wrap;gap:8px}
 .psSyllCardActs21 .soft{min-height:48px;padding:8px 12px;font-size:var(--t13)}
@@ -2467,7 +2461,35 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psBreakWordList21{display:flex;flex-direction:column;gap:8px}
 .psBreakWordCard21{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;min-height:56px;padding:12px 14px;border-radius:14px;background:var(--white);border:1px solid var(--border);text-align:start;cursor:pointer;color:var(--ink)}
 .psBreakWordTop21{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
-.psBreakWordTop21 b{font-size:var(--t15);font-weight:700}
+.psBreakWordTop21 b{font-size:var(--t15);font-weight:600}
 .psBreakWordSylls21{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .psBankPreview21{display:flex;flex-wrap:wrap;gap:6px}
 .psBankSents21{margin:0;padding-left:18px;display:grid;gap:6px;font-size:var(--t14);color:var(--ink);line-height:1.45}
+
+/* Crisp editorial post-pronunciation review, verdict pill, clarity snapshot & primer */
+.pronSession .psPracticeBody.is-bvReview{gap:12px}
+.pronSession .psTargetStage.is-bvReviewStage{padding:16px 8px;border-radius:0;background:transparent;border:none;border-bottom:1px solid var(--ps-border);box-shadow:none}
+.pronSession .psVerdictPill{display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:999px;font-size:var(--t13);font-weight:600;margin:4px auto 8px}
+.pronSession .psVerdictPill.is-ok{background:var(--ps-ok-bg);color:var(--ps-ok-ink);border:1px solid var(--ps-ok-border)}
+.pronSession .psVerdictPill.is-warn{background:var(--ps-warn-bg);color:var(--ps-warn-ink);border:1px solid var(--ps-warn-border)}
+.pronSession .psVerdictPill.is-err{background:var(--ps-err-bg);color:var(--ps-err-ink);border:1px solid var(--ps-err-border)}
+.pronSession .pronWords21.is-graded{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:6px 8px;margin:8px 0 4px}
+.pronSession .pronWord21.is-gradedWord{display:inline-flex;align-items:center;justify-content:center;min-block-size:48px;min-inline-size:36px;padding:6px 10px;border:none;border-bottom:2px solid transparent;border-radius:8px;background:transparent;color:var(--ps-ink);font-size:var(--t20);font-weight:600;letter-spacing:-.01em;line-height:1.3;cursor:pointer;transition:background 120ms ease,opacity 120ms ease}
+.pronSession .pronWord21.is-gradedWord:active{opacity:.76}
+.pronSession .pronWord21.is-gradedWord.match,.pronSession .pronWord21.is-gradedWord.band-excellent,.pronSession .pronWord21.is-gradedWord.band-good{color:var(--ps-ok-ink);border-bottom-color:var(--ps-ok-border);background:color-mix(in srgb,var(--ps-ok-bg) 72%,transparent)}
+.pronSession .pronWord21.is-gradedWord.band-fair{color:var(--ps-warn-ink);border-bottom-color:var(--ps-warn-border);background:color-mix(in srgb,var(--ps-warn-bg) 82%,transparent)}
+.pronSession .pronWord21.is-gradedWord.practice,.pronSession .pronWord21.is-gradedWord.band-weak{color:var(--ps-err-ink);border-bottom-color:var(--ps-err-border);background:color-mix(in srgb,var(--ps-err-bg) 85%,transparent)}
+.pronSession .pronWords21.is-graded.singleWord21 .pronWord21.is-gradedWord{font-size:1.75rem;padding:8px 16px}
+.pronSession .psFocusWordBtn{background:var(--ps-indigo-bg);color:var(--ps-indigo-ink);border-color:var(--ps-indigo-border)}
+.pronSession .psSnapshotBar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px;border-radius:var(--ps-radius);background:var(--ps-surface);border:1px solid var(--ps-border)}
+.pronSession .psSnapCell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.pronSession .psSnapCell strong{font-size:1.15rem;font-weight: 600;color:var(--ps-ink);font-variant-numeric:tabular-nums}
+.pronSession .psSnapCell small{font-size:var(--t12);color:var(--ps-muted)}
+.pronSession .psPrimerCard{padding:14px;border-radius:var(--ps-radius);background:var(--ps-surface);border:1px solid var(--ps-border);display:grid;gap:10px}
+.pronSession .psPrimerHead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--t14);color:var(--ps-ink)}
+.pronSession .psPrimerClose{min-width:48px;min-height:48px;margin:-10px -10px -10px 0;border:none;background:transparent;color:var(--ps-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:999px}
+.pronSession .psPrimerSteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pronSession .psPrimerSteps li{padding:10px;border-radius:12px;background:var(--ps-surface-2);display:flex;flex-direction:column;gap:3px}
+.pronSession .psPrimerSteps b{font-size:var(--t13);color:var(--ps-accent)}
+.pronSession .psPrimerSteps span{font-size:var(--t12);color:var(--ps-muted);line-height:1.35}
+@media (max-width:380px){.pronSession .psPrimerSteps{grid-template-columns:1fr}}
