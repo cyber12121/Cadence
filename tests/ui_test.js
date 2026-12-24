@@ -163,8 +163,8 @@ for(const [name,expected] of Object.entries(cases)){
   assert.ok(!output.includes('Video and audio')&&!output.includes('Packs · '));
   const allItems=vm.runInContext('practiceCategories.flatMap(([id])=>categoryItems(id).map(x=>x.a+":"+x.v))',ctx);
   assert.equal(new Set(allItems).size,allItems.length,'every activity appears once across categories');
-  assert.ok(allItems.includes('mode:conversation')&&allItems.includes('lab21:')&&allItems.includes('shadow39:')&&allItems.includes('coach21:')&&allItems.includes('twisterHub21:')&&allItems.includes('bank22:')&&allItems.includes('exams:')&&allItems.includes('file10:')&&allItems.includes('journal20:'));
-  assert.ok(!allItems.includes('video21:')&&!allItems.includes('roleLab:listen')&&!allItems.includes('clip8:')&&!allItems.includes('mode:retell'));
+  assert.ok(allItems.includes('mode:conversation')&&allItems.includes('lab21:')&&allItems.includes('coach21:')&&allItems.includes('twisterHub21:')&&allItems.includes('bank22:')&&allItems.includes('exams:')&&allItems.includes('file10:')&&allItems.includes('journal20:'));
+  assert.ok(!allItems.includes('shadow39:')&&!allItems.includes('video21:')&&!allItems.includes('roleLab:listen')&&!allItems.includes('clip8:')&&!allItems.includes('mode:retell'));
  }
  if(name==='progress'){
   assert.match(output,/data-a="progressSeg"/);
