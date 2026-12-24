@@ -120,8 +120,7 @@ function recordingReview20(r){
  const audioFirst=['topic','shadow'].includes(r.mode)&&!target21(r.phone21)&&canPlay(r);
  const labels=(r.captionBy?esc(r.captionBy)+' · ':'')+(r.incomplete?'Partial · check before sharing':r.edited?'Edited':'Check before sharing');
  const content=transcriptContent22(r,words);
- const tools=!r.ai?'<div class="tools">'+btn('edit20',words?'Edit transcript':'Type or paste','soft')+
- (!audioFirst&&canPlay(r)?btn('audio20','Transcribe with Gemini','soft'):'')+'</div>':'';
+ const tools=!r.ai?'<div class="tools">'+btn('edit20',words?'Edit transcript':'Type or paste','soft')+'</div>':'';
  const view=words?'<details id="spoken20" class="card"><summary>Transcript · '+words.split(/\s+/).length+' words</summary><small>'+labels+'</small>'+content+tools+'</details>':
  audioFirst?'':box('<b>Transcript</b><small>'+(r.incomplete?'Device captions stopped. ':'')+'Add your words for text feedback and daily review.</small>'+tools);
  const coaching=!r.ai&&words&&!audioFirst?group(fold('text20','Get a coaching report',providerName(state.reportProvider)+' · Text only',reportControls(),'book')):'';
@@ -147,12 +146,13 @@ function change20(r,fields,revise=false){
 function askAudio20(){
  if(!item||item.ai||isLive20(item)||!canPlay(item))return;
  if(!googleReady)return send('googleKey');
- if(!selectedModel('transcription'))return openModels('transcription',false);
+ const model=audioCoachModel();
+ if(!model)return openModels('google',false);
  const parts=Math.ceil(item.seconds/110);
  if(allowance8(false).left<parts)return toast('Not enough requests left in your Cadence limit.');
- audioRequest20={id:item.id,model:selectedModel('transcription'),parts};
+ audioRequest20={id:item.id,model,parts};
  sheet('Transcribe with Gemini?', '<p>Send '+clock(item.seconds)+' of microphone audio to Google for a transcript and a pronunciation tip. This replaces any draft captions. No tutor history is sent.</p><b class="modelId">'+esc(audioRequest20.model)+'</b><p>Choose an audio-capable model. Up to '+parts+' requests may use paid quota.</p>',
- btn('confirmAudio20','Send recording','btn','mic')+btn('pickModel','Change transcription model','link','','transcription')+btn('dismiss','Keep offline','btn alt'));
+ btn('confirmAudio20','Send recording','btn','mic')+btn('pickModel','Change Gemini model','link','','google')+btn('dismiss','Keep offline','btn alt'));
 }
 function finishAudio20(v){
  if(!busy||requested!=='audio20'||!audioRequest20||item?.id!==v.id||v.id!==audioRequest20.id)return;
@@ -433,7 +433,7 @@ function action20(a,v){
  case 'audio20':askAudio20();break;
  case 'confirmAudio20':{
   const job=audioRequest20;
-  if(!job||!item||item.ai||item.id!==job.id||!googleReady||job.model!==selectedModel('transcription')||!canPlay(item)||job.parts>allowance8(false).left)break;
+  if(!job||!item||item.ai||item.id!==job.id||!googleReady||job.model!==audioCoachModel()||!canPlay(item)||job.parts>allowance8(false).left)break;
   clearSound();requested='audio20';showBusy('Transcribing your recording');
   send('transcribe20',{id:item.id,model:job.model});break}
  default:return false;

@@ -86,11 +86,10 @@ function historyListItem(r){
  return `<button class="histRow" data-history-id="${esc(r.id)}" data-a="history" data-v="${esc(r.id)}"><span class="grow"><b>${esc(title)}</b>${meta?'<small>'+esc(meta)+'</small>':''}</span>${trail?'<span class="histMeta">'+esc(trail)+'</span>':''}<span class="histRowArrow">${ic('right',16)}</span><span class="histRowCheck">${ic('tick',16)}</span></button>`;
 }
 function historyKind(r){
- if(target21(r.phone21))return 'pairs';
- if(r.mode==='shadow')return 'shadow';
- return 'speaking';
+ if(r.mode==='live')return 'live';
+ return 'guided';
 }
-function historyGroups(rows,now,collapseDrills=false){
+function historyGroups(rows,now){
  const groups=[];
  for(const r of rows){
   const label=historyDayLabel(r.time,now);
@@ -98,30 +97,21 @@ function historyGroups(rows,now,collapseDrills=false){
   groups[groups.length-1].rows.push(r);
  }
  return groups.map((g,index)=>{
-  const day=(body)=>`<details class="histGroup" id="historyDay-${C.dateKey(g.rows[0].time)}" ${index===0?'open':''}><summary class="histDay">${esc(g.label)} &middot; ${g.rows.length} ${g.rows.length===1?'session':'sessions'}</summary><div class="histList">${body}</div></details>`;
-  if(!collapseDrills)return day(g.rows.map(historyListItem).join(''));
-  const speaking=[],shadows=[],pairs=[];
-  for(const r of g.rows){
-   const k=historyKind(r);
-   if(k==='pairs')pairs.push(r);
-   else if(k==='shadow')shadows.push(r);
-   else speaking.push(r);
-  }
-  const foldRows=(list,name)=>!list.length?'':list.length===1?historyListItem(list[0]):
-   `<details class="histFold"><summary class="histRow"><span class="grow"><b>${name}</b><small>${list.length} takes</small></span>${ic('right',16)}</summary><div class="histFoldBody">${list.map(historyListItem).join('')}</div></details>`;
-  return day(speaking.map(historyListItem).join('')+foldRows(shadows,'Shadowing')+foldRows(pairs,'Sound pairs'));
+  const body=g.rows.map(historyListItem).join('');
+  return `<details class="histGroup" id="historyDay-${C.dateKey(g.rows[0].time)}" ${index===0?'open':''}><summary class="histDay">${esc(g.label)} &middot; ${g.rows.length} ${g.rows.length===1?'session':'sessions'}</summary><div class="histList">${body}</div></details>`;
  }).join('');
 }
 function historyPage(){
-  const historyModes=new Set(['live','topic','conversation','debate','retell','switch','shadow','placement','check','monthly','drill','review','upgrade','vocab','geminiChat','text']);
+  const speakingModes=new Set(['live','topic','conversation','debate','retell','switch','placement','check','monthly','drill','review','upgrade','vocab']);
   const q=historySearch.trim().toLowerCase();
   const matchesHistorySearch=r=>{
    if(!q)return true;
-   const hay=[r.own?.title,r.esl23?.title,r.prompt,r.heading,r.mode==='shadow'?r.text:'',r.goal,C.modes[r.mode]?.[0]].filter(Boolean).join(' ').toLowerCase();
+   const hay=[r.own?.title,r.esl23?.title,r.prompt,r.heading,r.goal,C.modes[r.mode]?.[0]].filter(Boolean).join(' ').toLowerCase();
    return hay.includes(q);
   };
-  const allLog=state.log.filter(r=>!r.noHistory&&r.mode!=='shadow'&&r.role!=='sound'&&!target21(r.phone21)&&!r.soundKey&&(historyModes.has(r.mode)||r.audioReview23||isFeedback(r)||typed28(r)));
-  const typedOrFilter=historyFilter==='all'?allLog:allLog.filter(r=>historyKind(r)===historyFilter);
+  const allLog=state.log.filter(r=>!r.noHistory&&r.mode!=='shadow'&&r.role!=='sound'&&!target21(r.phone21)&&!r.soundKey&&!typed28(r)&&!isFeedback(r)&&(speakingModes.has(r.mode)||r.audioReview23));
+  const activeFilter=(historyFilter==='live'||historyFilter==='guided')?historyFilter:'all';
+  const typedOrFilter=activeFilter==='all'?allLog:allLog.filter(r=>historyKind(r)===activeFilter);
   const mainLog=q?typedOrFilter.filter(matchesHistorySearch):typedOrFilter;
   let end=Math.min(mainLog.length,historySize);
   while(end<Math.max(50,historySize)&&end<mainLog.length&&C.dateKey(mainLog[end].time)===C.dateKey(mainLog[end-1].time))end++;

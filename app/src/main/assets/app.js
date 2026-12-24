@@ -12,11 +12,11 @@ const send=(a,x={})=>{
  if(!x.catalog&&['testNvidia','testOpencode','googleModels'].includes(a))trackUse('probe');
  D.command(a,JSON.stringify(x));
 };
-const defaults=()=>({version:1,studio:studio10(),papers:[],prefs:preferences(),grammar:bookState(),journal:journal(),sharing:defaultSharing(),level:'B1',goal:'Everyday',liveModel:LIVE_MODEL,captionModel:LIVE_MODEL,transcriptionModel:'',nvidiaModel:NV_MODEL,opencodeModel:OC_MODEL,googleText:'',reportProvider:'google',reportFallbacks:[],coaching:'natural',saveAudio:false,setup:false,myVocab:[],log:[]});
+const defaults=()=>({version:1,studio:studio10(),papers:[],prefs:preferences(),grammar:bookState(),journal:journal(),mistakeMem36:{},sharing:defaultSharing(),level:'B1',goal:'Everyday',liveModel:LIVE_MODEL,captionModel:LIVE_MODEL,transcriptionModel:'',nvidiaModel:NV_MODEL,opencodeModel:OC_MODEL,googleText:'',reportProvider:'google',reportFallbacks:[],coaching:'natural',saveAudio:false,setup:false,myVocab:[],log:[]});
 let googleReady=false,call=null,liveFrom='home',liveWord='',liveScene=0,liveLevel='B1';
 let liveKind23='topic',liveCat23='',liveTopic23='',liveQ23=0,liveBrowseCat23='',liveQuery23='';
-let state=defaults(),page='home',lesson=null,item=null,busy='',timer=null,toastTimer,started=false,paused=false,playing='',filter=7,historyFilter='speaking',showText=false,visibleHints=0,requested='',met=null,preparing=false,prepLeft=0,importData=null,theme='',hold=null;
-const ids={trash:'M4 7h16m-14 0 1 14h10l1-14M9 7V4h6v3m-5 4v6m4-6v6',search:'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14Zm5 12 4 4',palette:'M12 3a9 9 0 1 0 0 18c2.3 0 2.5-2 1.4-3.3A2 2 0 0 1 15 14h2a4 4 0 0 0 4-4c0-4-4.3-7-9-7ZM7.4 10h.2M11 7.4h.2M15.7 8.5h.2M8.5 14.3h.2',home:'M3 10l9-7 9 7v10H15v-7H9v7H3Z',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',chart:'M4 19v-6m6 6V5m6 14V9m5 11H2',settings:'M4 7h7m5 0h4M4 17h3m5 0h8M11 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',arrow:'M5 12h14m-6-6 6 6-6 6',right:'m9 6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3',shuffle:'M3 6h3c5 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',refresh:'M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6',chat:'M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2h-9l-6 4 1-4q-2 0-2-2ZM7 9h10M7 13h6',bolt:'M14 2 4 14h7l-1 8 10-13h-7Z',sound:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',up:'M5 13l7-7 7 7M5 20l7-7 7 7',scale:'M12 3v17M6 21h12M3 6h18M6 6 2 15q4 4 8 0L6 6M18 6l-4 9q4 4 8 0l-4-9',ear:'M4 10a8 8 0 1 1 15 4l-4 5c-2 4-8 3-8-2m1-7a4 4 0 1 1 7 3l-3 3',users:'M4 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M1 20q0-6 7-6t7 6m1-16a4 4 0 0 1 0 8m1 2q6 0 6 6',flag:'M5 22V4q4-3 8-1t7 0v11q-3 2-7 0t-8 1',target:'M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 12h.1',pause:'M8 5v14m8-14v14',play:'M6 4l13 8-13 8Z',tick:'m4 12 5 5L20 6',close:'M6 6l12 12M18 6 6 18',stop:'M6 6h12v12H6Z',clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3'};
+let state=defaults(),page='home',lesson=null,item=null,busy='',timer=null,toastTimer,started=false,paused=false,playing='',filter=7,historyFilter='all',showText=false,visibleHints=0,requested='',met=null,preparing=false,prepLeft=0,importData=null,theme='',hold=null;
+const ids={trash:'M4 7h16m-14 0 1 14h10l1-14M9 7V4h6v3m-5 4v6m4-6v6',search:'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14Zm5 12 4 4',palette:'M12 3a9 9 0 1 0 0 18c2.3 0 2.5-2 1.4-3.3A2 2 0 0 1 15 14h2a4 4 0 0 0 4-4c0-4-4.3-7-9-7ZM7.4 10h.2M11 7.4h.2M15.7 8.5h.2M8.5 14.3h.2',home:'M3 10l9-7 9 7v10H15v-7H9v7H3Z',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',chart:'M4 19v-6m6 6V5m6 14V9m5 11H2',settings:'M4 7h7m5 0h4M4 17h3m5 0h8M11 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',arrow:'M5 12h14m-6-6 6 6-6 6',right:'m9 6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3',shuffle:'M3 6h3c5 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',refresh:'M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6',chat:'M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2h-9l-6 4 1-4q-2 0-2-2ZM7 9h10M7 13h6',bolt:'M14 2 4 14h7l-1 8 10-13h-7Z',sound:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',up:'M5 13l7-7 7 7M5 20l7-7 7 7',scale:'M12 3v17M6 21h12M3 6h18M6 6 2 15q4 4 8 0L6 6M18 6l-4 9q4 4 8 0l-4-9',ear:'M4 10a8 8 0 1 1 15 4l-4 5c-2 4-8 3-8-2m1-7a4 4 0 1 1 7 3l-3 3',users:'M4 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M1 20q0-6 7-6t7 6m1-16a4 4 0 0 1 0 8m1 2q6 0 6 6',flag:'M5 22V4q4-3 8-1t7 0v11q-3 2-7 0t-8 1',target:'M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 12h.1',pause:'M8 5v14m8-14v14',play:'M6 4l13 8-13 8Z',tick:'m4 12 5 5L20 6',close:'M6 6l12 12M18 6 6 18',stop:'M6 6h12v12H6Z',clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l4 2',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',quiz:'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2ZM9 12l2 2 4-4'};
 const ic=(k,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ids[k]||ids.sound}"/></svg>`;
 const btn=(act,label,cls='btn',icon='',value='')=>`<button class="${cls}" data-a="${act}" data-v="${esc(value)}">${icon?ic(icon,20):''}${label}</button>`;
 const circle=(act,label,icon)=>`<button class="circle" data-a="${act}" aria-label="${esc(label)}">${ic(icon)}</button>`;
@@ -137,9 +137,9 @@ function yesterdayRevisionSessions(now){
 }
 function scheduledRevision(now){
  const p=profile('',now),day=C.dayNo(now);
- const grammar=DayPlan.selectFixes(p,day,now,3);
+ const grammar=DayPlan.selectFixes(p,day,now,6).filter(fix=>!isMistakeMastered36(mistakeItemId36('grammar',fix))).slice(0,3);
  const seen=new Set();
- const words=[...p.due,...p.personalWords22].filter(w=>w.phrase&&w.due<=day)
+ const words=[...p.due,...p.personalWords22].filter(w=>w.phrase&&w.due<=day&&!isMistakeMastered36(mistakeItemId36('word',w)))
   .sort((a,b)=>a.due-b.due||(b.lapses||0)-(a.lapses||0)).filter(w=>{
    const key=normalPhrase(w.phrase);
    if(!key||seen.has(key))return false;
@@ -304,9 +304,9 @@ function practiceCategoryView(cat){
    line('Practice my own text','Type or paste any word or sentence','book','custom39')+
    line('Tongue twisters','Practise tricky sounds offline','sound','twisterHub21'));
  }else if(cat==='grammar'){
-  const items=categoryItems('grammar'),keys=grammarKeys36(learningState().log);
+  const items=categoryItems('grammar'),keys=learningState().log.flatMap(r=>grammarMistakes36(r).map(({fix})=>fix)).filter(fix=>!isMistakeMastered36(mistakeItemId36('grammar',fix)));
   const chapters=murphyRevisionUnits(learningState().log.filter(r=>r.ai?.usable).slice(0,12)).slice(0,2);
-  const hero=keys.length?'<div class="tabHeroCard"><div class="tabHeroHead"><h3>Fix your weak spots</h3><span class="pill">'+keys.length+' saved</span></div>'+
+  const hero=keys.length?'<div class="tabHeroCard"><div class="tabHeroHead"><h3>Fix your weak spots</h3><span class="pill">'+keys.length+' active</span></div>'+
    '<p class="tabHeroSub">Drill your recent grammar mistakes offline or live.</p>'+
    '<div class="tabHeroActions">'+
    '<button type="button" class="todayRevBtn" data-a="startGrammarQuiz10">'+ic('book',17)+'<span>Quick quiz</span></button>'+
@@ -335,7 +335,8 @@ function practiceCategoryView(cat){
     '<button type="button" class="mistakeNavBtn" data-a="vocabStep10" data-v="1"'+(words.length<2?' disabled':'')+'>Next'+ic('arrow',16)+'</button></div>'+
     '<div class="tabHeroActions">'+
     '<button type="button" class="todayRevBtn" data-a="vocabFlip10">'+ic('book',17)+'<span>'+(vocabCardOpen10?'Hide':'Reveal')+'</span></button>'+
-    '<button type="button" class="todayRevBtn isLive" data-a="vocabSpeak10">'+ic('mic',17)+'<span>Use in speech</span></button></div></div>';
+    '<button type="button" class="todayRevBtn" data-a="vocabMaster10" data-v="'+esc(mistakeItemId36('word',w))+'">'+ic('tick',17)+'<span>Got it</span></button>'+
+    '<button type="button" class="todayRevBtn isLive" data-a="vocabSpeak10">'+ic('mic',17)+'<span>Speak</span></button></div></div>';
   }
   const mine=cleanMyVocab10(state.myVocab);
   const myVocabCard='<div class="tabHeroCard"><div class="tabHeroHead"><h3>My vocab</h3><span class="pill">'+mine.length+' saved</span></div>'+
@@ -768,10 +769,16 @@ function grammarKeys36(rows){
  return rows.flatMap(r=>grammarMistakes36(r).map(({index})=>'history:'+index+':'+r.id));
 }
 function buildMistakeQueue36(rows){
- const g=grammarKeys36(rows).map(key=>({kind:'grammar',key}));
- const words=dayWords36(rows);
+ const showMastered=mistakeViewMode36==='mastered';
+ const g=rows.flatMap(r=>grammarMistakes36(r).filter(({fix})=>{const m=isMistakeMastered36(mistakeItemId36('grammar',fix));return showMastered?m:!m;}).map(({index})=>({kind:'grammar',key:'history:'+index+':'+r.id})));
+ const words=dayWords36(rows).filter(w=>{const m=isMistakeMastered36(mistakeItemId36('word',w));return showMastered?m:!m;});
  const v=words.filter(w=>!/\s/.test(w.phrase.trim())).map(w=>({kind:'word',key:w.key}));
  const p=words.filter(w=>/\s/.test(w.phrase.trim())).map(w=>({kind:'word',key:w.key}));
+ if(page==='progress'&&progressTab==='mistakes'){
+  if(progressMistakeTab==='grammar')return g;
+  if(progressMistakeTab==='vocabulary')return v;
+  if(progressMistakeTab==='phrases')return p;
+ }
  return [...g,...v,...p];
 }
 function cleanMyVocab10(list){
@@ -799,7 +806,7 @@ function cleanMyVocab10(list){
 }
 function vocabDeck10(){
  const seen=new Set(),out=[];
- const add=w=>{const p=(w?.phrase||'').trim();if(!p)return;const k=normalPhrase(p);if(seen.has(k))return;seen.add(k);out.push(w);};
+ const add=w=>{const p=(w?.phrase||'').trim();if(!p)return;const k=normalPhrase(p);if(seen.has(k)||isMistakeMastered36('w:'+k))return;seen.add(k);out.push(w);};
  const prof=profile();
  for(const w of [...cleanMyVocab10(state.myVocab),...(prof.due||[]),...(prof.deck||[]),...dayWords36(learningState().log)])add(w);
  return out;
@@ -893,13 +900,14 @@ function historicalMistake36(key){
  const idx=queue.findIndex(x=>x.kind==='grammar'&&x.key===key);
  activeMistakeNav36=idx>=0?{queue,index:idx}:null;
  const [original,corrected]=mistakeComparison32(fix.said,fix.better);
+ const memId=mistakeItemId36('grammar',fix),mastered=isMistakeMastered36(memId);
  sheet('Grammar correction',mistakeNavBar36(queue,idx)+skillHint22(fix)+box('<b>Your wording</b><p>'+original+'</p><b>Corrected wording</b><p>'+corrected+'</p>'+
   (fix.why?'<small>'+esc(fix.why)+'</small>':''))+
   list(line('Try without hints','Give your own example','mic','fresh32',key)+
    line('Open source report','','right','history',fix.sessionId)+
    line('Listen to the correction','','sound','listenFix32',key)+
    line('Practise with Gemini Live','','mic','liveFix33',key)),
-  btn('choice32','Practise this mistake','btn','tick',key));
+  btn('choice32','Practise this mistake','btn','tick',key)+btn('masterMistake36',mastered?'Restore to active':'Got it','btn alt',mastered?'refresh':'tick',memId));
 }
 let mistakeDay36=null,dayRound36=null,historySearch='';
 function dayWords36(rows){
@@ -914,11 +922,12 @@ function dayWordDetail36(key){
  const queue=buildMistakeQueue36(rows);
  const idx=queue.findIndex(x=>x.kind==='word'&&x.key===key);
  activeMistakeNav36=idx>=0?{queue,index:idx}:null;
+ const memId=mistakeItemId36('word',w),mastered=isMistakeMastered36(memId);
  sheet(isPhrase?'Phrase':'Vocabulary',mistakeNavBar36(queue,idx)+'<h3>'+esc(w.phrase)+'</h3>'+
   (w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+wordDetail32({...w,usageNote:w.usageNote||w.usage})+
   (w.example&&w.example!==w.improved?'<small>Example</small><p>'+esc(w.example)+'</p>':'')+
   btn('hearDayWord36','Listen','link','sound',key),
-  btn('quizDayWord36','Multiple choice','btn','tick',key)+btn('dayWordLive36','Practise with Gemini Live','soft','mic',key));
+  btn('quizDayWord36','Multiple choice','btn','tick',key)+btn('masterMistake36',mastered?'Restore to active':'Got it','btn alt',mastered?'refresh':'tick',memId)+btn('dayWordLive36','Practise with Gemini Live','soft','mic',key));
 }
 function startDayWordLive36(key){
  const w=dayWords36(selectedMistakeRows36()).find(entry=>entry.key===key);
@@ -934,17 +943,20 @@ function dayReviewItems36(rows){
  return {grammar:rows.flatMap(r=>grammarMistakes36(r).map(({fix})=>fix)),words:dayWords36(rows)};
 }
 function dayTargets36(rows){
- return reviewTargets36(dayReviewItems36(rows));
+ return reviewTargets36(dayReviewItems36(rows),{includeMastered:mistakeViewMode36==='mastered',limit:5});
 }
-function reviewTargets36(items){
- const grammar=items.grammar.map(cleanMistake28);
- const words=items.words.map(w=>cleanMistake28({practiceType:'word',recall:true,tag:'Recall in context',better:w.phrase,why:w.meaning,practice:practiceCue32(w)}));
- const seen=new Set();
- return [...grammar,...words.filter(w=>!/\s/.test(w.better)),...words.filter(w=>/\s/.test(w.better))].filter(m=>{
-  const key=JSON.stringify([m.practiceType||'grammar',m.said,m.better]).toLowerCase();
-  if(seen.has(key))return false;
-  seen.add(key);return true;
- });
+function reviewTargets36(items,opts={}){
+ const includeMastered=!!opts.includeMastered;
+ const limit=Number.isInteger(opts.limit)&&opts.limit>0?opts.limit:5;
+ const gRaw=(items.grammar||[]).filter(fix=>includeMastered||!isMistakeMastered36(mistakeItemId36('grammar',fix)));
+ const wRaw=(items.words||[]).filter(w=>includeMastered||!isMistakeMastered36(mistakeItemId36('word',w)));
+ const counts=new Map(),unique=[];
+ const pushItem=(m)=>{const key=JSON.stringify([m.practiceType||'grammar',m.said,m.better]).toLowerCase();counts.set(key,(counts.get(key)||0)+1);if(counts.get(key)===1)unique.push({m,key});};
+ for(const fix of gRaw)pushItem(cleanMistake28(fix));
+ const words=wRaw.map(w=>cleanMistake28({practiceType:'word',recall:true,tag:'Recall in context',better:w.phrase,why:w.meaning,practice:practiceCue32(w)}));
+ for(const w of [...words.filter(x=>!/\s/.test(x.better)),...words.filter(x=>/\s/.test(x.better))])pushItem(w);
+ unique.sort((a,b)=>(counts.get(b.key)-counts.get(a.key)));
+ return unique.slice(0,limit).map(x=>x.m);
 }
 function progress(){
  const now=Date.now(),today=C.dayNo(now);
@@ -962,20 +974,20 @@ function progress(){
  learnerProfile.route=curriculum(learnerProfile);
  if(progressTab==='history'){
   historySearch='';
+  const activeHist=(historyFilter==='live'||historyFilter==='guided')?historyFilter:'all';
   const {q,visible,more}=historyPage();
-  const emptyLabel={all:'No sessions yet.',speaking:'No speaking sessions yet.',shadow:'Shadowing is tracked in the background for your daily 10 words.',pairs:'Sound checks are tracked in the background for your daily 10 words.'}[historyFilter];
-  const filterBar='<div class="histFilters" role="group" aria-label="Filter history">'+
-   [['speaking','Speaking'],['shadow','Shadowing'],['pairs','Sound pairs'],['all','All']].map(([k,label])=>
-    `<button class="histChip ${historyFilter===k?'selected':''}" data-a="histFilter" data-v="${k}" aria-pressed="${historyFilter===k}">${label}</button>`
+  const emptyLabel={all:'No speaking sessions yet.',live:'No live speaking sessions yet.',guided:'No topic or drill speaking sessions yet.'}[activeHist];
+  const filterBar='<div class="histFilters" role="group" aria-label="Filter speaking history">'+
+   [['all','All'],['live','Live'],['guided','Topics & drills']].map(([k,label])=>
+    `<button class="histChip ${activeHist===k?'selected':''}" data-a="histFilter" data-v="${k}" aria-pressed="${activeHist===k}">${label}</button>`
    ).join('')+'</div>';
   const todayJournal=dayRows20(today).length;
-  const journalStrip=(historyFilter==='speaking'||historyFilter==='all')?
-   '<button class="histJournalBar" data-a="day20"><span class="histJournalIcon">'+ic('sound',16)+'</span><span class="histJournalText"><b>Speaking journal</b><small>'+(todayJournal?todayJournal+' today · Listen &amp; daily report':'Recordings, transcripts &amp; daily reports')+'</small></span>'+ic('right',16)+'</button>':'';
+  const journalStrip='<button class="histJournalBar" data-a="day20"><span class="histJournalIcon">'+ic('sound',16)+'</span><span class="histJournalText"><b>Speaking journal</b><small>'+(todayJournal?todayJournal+' today · Listen &amp; daily report':'Recordings, transcripts &amp; daily reports')+'</small></span>'+ic('right',16)+'</button>';
   return top+'<div class="panes progressPanes"><div class="pane">'+
-   '<div id="sessionHistory">'+section('Session history',visible.length?'<div class="histActions"><span class="histSelectionStatus" role="status"></span>'+
+   '<div id="sessionHistory">'+section('Speaking history',visible.length?'<div class="histActions"><span class="histSelectionStatus" role="status"></span>'+
     '<button class="histAction histTrash" data-a="histDelete" aria-label="Delete selected sessions" hidden>'+ic('trash')+'</button>'+
     btn('histSelect','Select','histAction')+'</div>':'')+filterBar+journalStrip+
-   '<div id="histListWrap">'+(visible.length?historyGroups(visible,now,historyFilter==='all'&&!q)+more:'<p class="histEmpty">'+emptyLabel+'</p>')+'</div></div></div><div class="pane histTools">'+
+   '<div id="histListWrap">'+(visible.length?historyGroups(visible,now)+more:'<p class="histEmpty">'+emptyLabel+'</p>')+'</div></div></div><div class="pane histTools">'+
    group(fold('historyTools','Exams and reports','',line('Practice exams','Take a mock or review results','flag','exams')+
     feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile),'flag'))+'</div></div>';
  }
@@ -1095,56 +1107,43 @@ function piperCard(){
   '<small>Import any Piper voice .zip containing a .onnx model, tokens.txt, and espeak-ng-data/. Recommended female voices: Lessac (US), Amy (US), Jenny (UK).</small>','sound');
 }
 function settings(){
- const adv=!!state.prefs.advanced;
  const ver='<p class="center version">Cadence Live · Android · 30.33</p>';
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={
-   learning:['Learning',group((D.reminder31?line('Daily reminder',D.reminder31()<0?'Off':Companion31.time(D.reminder31()),'clock','remind31'):'')+line('Daily lesson',state.prefs.minutes+' minutes · '+DayFlow.config().target+' goal','clock','dayPrefs')+
+   learning:['Learning',group((D.reminder31?line('Daily reminder',D.reminder31()<0?'Off':Companion31.time(D.reminder31()),'clock','remind31'):'')+
+    line('Daily lesson',state.prefs.minutes+' minutes · '+DayFlow.config().target+' goal','clock','dayPrefs')+
     fold('preferences','Level and goal',(state.setup?state.level:'Set level')+' · '+state.goal,
-     box('<div class="row"><b>Current level</b>'+btn('chooseLevel',state.setup?state.level:'Set level','link','right')+'</div><div class="choices goals">'+options+'</div>'),'flag')+
-    options10()+line('Tutor memory','Goals, history and sharing','target','tutor'))],
-   voice:['Voice and feedback',group(line('Voice and pace',styleNames[styleKey(state.prefs.style)]+' · '+partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
+     box('<div class="row"><b>Current level</b>'+btn('chooseLevel',state.setup?state.level:'Set level','link','right')+'</div><div class="choices goals">'+options+'</div>'),'flag'))],
+   connections:['Connections',group(fold('googleSettings','Google AI Studio',(googleReady?'Key added':'No key')+' · Voice and reports',
+    '<p>Check billing and quota before testing.</p>'+
+    btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons()+modelPanel('live')+modelPanel('google'),'mic')+
+    fold('opencodeSettings','OpenCode',(opencodeReady?'Key added':'No key')+' · Text reports & vocab',
+    '<p>OpenCode Zen models for text reports and My vocab formatting. Enter your key or type <b>public</b> for free models.</p>'+
+    btn('opencodeKey',opencodeReady?'Replace OpenCode key':'Add OpenCode key','btn','lock')+
+    (opencodeReady?btn('forgetOpencode','Remove key','link'):'')+modelPanel('opencode'),'chat')+
+    fold('reportDefaults','Default text report',providerName(state.reportProvider),reportControls(true),'book'))],
+   voice:['Voice and look',group(line('Voice and pace',styleNames[styleKey(state.prefs.style)]+' · '+partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
     piperCard()+
     fold('feedbackView','Feedback detail',state.prefs.feedbackView||'Balanced',
      [['Quick','Up to three corrections'],['Balanced','Corrections, short explanations and vocabulary'],['Detailed','Full feedback, grammar and level comparisons']].map(([name,info])=>
       line(name,info,(state.prefs.feedbackView||'Balanced')===name?'tick':'book','feedbackView',name)).join(''),'chat')+
-    fold('pronunciation','Pronunciation coach',coaching[state.coaching].name,modePicker(),'sound'))],
-   connections:['Connections',group(fold('googleSettings','Google AI Studio',(googleReady?'Key added':'No key')+' · Voice and reports',
-    '<p>Check billing and quota before testing.</p>'+
-    btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons()+modelPanel('live')+modelPanel('google')+
-    fold('googleExtraModels','More Google models','Captions and saved recording overrides',modelPanel('captions')+modelPanel('transcription'),'mic'),'mic')+
-    fold('opencodeSettings','OpenCode',(opencodeReady?'Key added':'No key')+' · Text reports & vocab',
-    '<p>OpenCode Zen OpenAI-compatible models for text reports and My vocab formatting. Enter your OpenCode key or type <b>public</b> for free models.</p>'+
-    btn('opencodeKey',opencodeReady?'Replace OpenCode key':'Add OpenCode key','btn','lock')+
-    (opencodeReady?btn('forgetOpencode','Remove key','link'):'')+modelPanel('opencode'),'chat'))],
-   sound:['Sound and look',group(themeControl()+Companion31.size()+cueSettings()+appearanceControl())],
-   data:['Data and backup',group(line('Privacy and data','Storage, recovery and deletion','lock','data8')+
-    line('Saved recordings','Compare takes or remove audio','sound','files31')+
+    themeControl()+Companion31.size()+cueSettings())],
+   data:['Data and backup',group(line('Saved recordings','Compare takes or remove audio','sound','files31')+
     fold('audioOptions','Keep recordings',state.saveAudio&&state.prefs.liveTape20?'Recorded practice and Live':state.saveAudio?'Recorded practice':state.prefs.liveTape20?'Live voice only':'Off',audioOptions20(),'mic')+
-    automaticCard()+
-    fold('manualBackup','Back up and restore','Encrypted files or JSON',
-     '<p>Save your progress locally or to a cloud drive. Only the audio backup includes your kept recordings. API keys and original videos stay out of all backups.</p>'+
-     btn('withVoices21','Back up with audio','btn','lock')+btn('protectedExport','Encrypted text backup','btn alt','lock')+btn('import','Restore from backup','btn alt')+btn('verify10','Verify a backup','link','tick')+
-     '<small>Keep the passphrase separately. Restore accepts protected files and older JSON exports.</small>'+btn('plainWarning','Export plain JSON instead','link'),'lock')+
-    fold('resetOptions','Reset this profile','Remove this learner’s data',btn('reset','Clear this learner’s data','link negative'),'refresh'))],
-   'advanced-reports':['Text reports and fallbacks',group(fold('reportDefaults','Text reports',providerName(state.reportProvider)+' · Default provider',reportControls(true),'book',true))],
-   'advanced-usage':['AI usage limits',group(usagePanel())],
-   'advanced-checks':['Connection and device checks',group(diagnostics10())]
+    fold('manualBackup','Back up and restore','Encrypted backup or restore',
+     '<p>Save your progress locally or to a cloud drive. API keys stay out of all backups.</p>'+
+     btn('withVoices21','Back up with audio','btn','lock')+btn('protectedExport','Encrypted text backup','btn alt','lock')+btn('import','Restore from backup','btn alt'),'lock')+
+    fold('resetOptions','Reset this profile','Remove this learner’s data',btn('reset','Clear this learner’s data','link negative'),'refresh'))]
   };
   const [title,content]=groups[settingsGroup]||groups.learning;
-  return header(title,circle('openFind','Find','search'),'settingsHome')+content+ver;
+  return header(title,'','settingsHome')+content+ver;
  }
- return '<div class="row"><h1>Settings</h1>'+circle('openFind','Find','search')+'</div>'+
-  list(line('Learning','Daily time, level and goals','clock','settingsCat','learning')+
-   line('Voice and feedback','Partner voice and corrections','sound','settingsCat','voice')+
+ return '<div class="row"><h1>Settings</h1></div>'+
+  list(line('Learning','Daily time, level and goal','clock','settingsCat','learning')+
    line('Connections',googleReady?'Google key added':'Add Google key','mic','settingsCat','connections')+
-   line('Sound and look','Sounds, haptics and colours','palette','settingsCat','sound')+
-   line('Data and backup','Storage, backups and reset','lock','settingsCat','data'))+
-  group('<button class="switchline" role="switch" aria-checked="'+adv+'" data-a="toggleAdvanced"><span class="grow"><b>Advanced</b><small>Report fallbacks, limits and checks</small></span><span class="switch '+(adv?'yes':'')+'"></span></button>')+
-  (adv?list(line('Text reports and fallbacks',providerName(state.reportProvider)+(state.reportFallbacks.length?' · '+state.reportFallbacks.length+' fallbacks':''),'book','settingsCat','advanced-reports')+
-   line('AI usage limits','Daily and monthly caps','flag','settingsCat','advanced-usage')+
-   line('Connection and device checks','Microphone, storage and model tests','bolt','settingsCat','advanced-checks')):'')+
+   line('Voice and look','Partner voice, theme and haptics','palette','settingsCat','voice')+
+   line('Data and backup','Recordings, backup and reset','lock','settingsCat','data'))+
   ver;
 }
 function loadChapterSuggestions(){
@@ -1331,7 +1330,7 @@ function askGoogleAudio(only=false){
   if(!voiceOnly38(item))return;
   if(!googleReady)return send('googleKey');
   const model=audioCoachModel(),parts=Math.max(1,Math.ceil(item.seconds/210));
-  if(!model)return openModels('transcription',false);
+  if(!model)return openModels('google',false);
   if(allowance8(false).left<parts)return toast('Not enough requests left for this recording.');
   googleAudioConsent={only:true,id:item.id,model,seconds:item.seconds};
   return sheet('Audio-only feedback','<b class="modelId">Google · '+esc(model)+'</b><p>Send '+clock(item.seconds)+' of recorded audio for feedback on pace, pauses, pronunciation and stress. No saved transcript, questions or history will be attached. Your text review stays intact.</p><p>'+parts+' audio request(s). Charges and provider retention may apply.</p>',
@@ -1341,7 +1340,7 @@ function askGoogleAudio(only=false){
  if(!item||!canPlay(item)||(!['topic','shadow'].includes(item.mode)&&!liveAudio)||target21(item.phone21))return;
  if(!googleReady)return send('googleKey');
  const model=audioCoachModel();
- if(!model)return openModels('transcription',false);
+ if(!model)return openModels('google',false);
  if(typeof item.seconds==='number'&&item.seconds>0&&item.seconds<1)return toast('Make a longer recording (at least 1 second) before asking for audio feedback.');
  const shadow=item.mode==='shadow',parts=shadow?1:Math.ceil(item.seconds/210),calls=parts>1?parts+1:1;
  if(allowance8(false).left<calls)return toast('Not enough requests left in your Cadence limit.');
@@ -1355,7 +1354,7 @@ function askGoogleAudio(only=false){
    (parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>')+
   '<details class="preview"><summary>See the exact text sent with audio</summary><p class="transcript">'+esc(JSON.stringify(context,null,2))+'</p></details>'+
   '<small>Provider terms and quotas apply.'+(item.ai?' A usable review replaces your feedback. Reviewed words are kept.':'')+' Avoid sensitive information.</small>',
-  btn('analyseGoogle','Send audio','btn','mic')+btn('pickModel','Change audio model','link','','transcription')+btn('dismiss','Keep offline','btn alt'));
+  btn('analyseGoogle','Send audio','btn','mic')+btn('pickModel','Change Gemini model','link','','google')+btn('dismiss','Keep offline','btn alt'));
 }
 function requestGoogleAudio(){
  const q=googleAudioConsent;
@@ -1642,7 +1641,7 @@ function validateBackup(raw){
    if(Array.isArray(r.upgrades37))x.upgrades37=validUpgrades37(x,r.upgrades37);
    return x;
  }).sort((a,b)=>b.time-a.time);
- return {version:1,guidedAttempts:window.ShadowData?.history(s.guidedAttempts)||[],pronMemory21:typeof cleanPronMemory21==='function'?cleanPronMemory21(s.pronMemory21):{words:{},sounds:{}},studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:DayLanguage.reconcileSources(journal(s.journal),log),sharing:defaultSharing(),coaching:modeKey(s.coaching),setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,opencodeModel:validId('opencode',s.opencodeModel)?s.opencodeModel:OC_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,myVocab:cleanMyVocab10(s.myVocab),log};
+ return {version:1,guidedAttempts:window.ShadowData?.history(s.guidedAttempts)||[],pronMemory21:typeof cleanPronMemory21==='function'?cleanPronMemory21(s.pronMemory21):{words:{},sounds:{}},mistakeMem36:typeof cleanMistakeMem36==='function'?cleanMistakeMem36(s.mistakeMem36):{},studio:studio10(s.studio,true),papers:restorePapers(s.papers),prefs:preferences({...s.prefs,liveTape20:false}),grammar:bookState(s.grammar),journal:DayLanguage.reconcileSources(journal(s.journal),log),sharing:defaultSharing(),coaching:modeKey(s.coaching),setup:!!s.setup,goal:s.goal,level:s.level,saveAudio:!!s.saveAudio,nvidiaModel:validId('nvidia',s.nvidiaModel)?s.nvidiaModel:NV_MODEL,opencodeModel:validId('opencode',s.opencodeModel)?s.opencodeModel:OC_MODEL,reportProvider:validProvider(s.reportProvider)?s.reportProvider:s.googleText?'google':'nvidia',reportFallbacks:validFallbacks(s.reportFallbacks),googleText:validId('google',s.googleText)?s.googleText:'',...transcriptionSettings(s),liveModel:validLiveModel(s.liveModel)?s.liveModel:LIVE_MODEL,myVocab:cleanMyVocab10(s.myVocab),log};
 }
 function prune(){
  const retained=state.log.filter(x=>x.audio&&x.keep).map(x=>x.id);
@@ -2039,7 +2038,7 @@ function actSettingsAndModels(a,v){
  }
 }
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(b&&b===heldHistoryRow&&e.detail){heldHistoryRow=null;return}if(b&&!b.disabled){
- if(b.dataset.a==='speakClip'){e.preventDefault();e.stopPropagation();}
+ if(b.dataset.a==='speakClip'||b.dataset.a==='chapterQuiz36'){e.preventDefault();e.stopPropagation();}
  if(b.dataset.a!=='cuePref')feel('tap');act(b.dataset.a,b.dataset.v)}});
 document.addEventListener('input',e=>{
  if(e.target.id==='mistakeSearch'){mistakeQuery=e.target.value;filterMistakeCards();return}
@@ -2055,8 +2054,8 @@ document.addEventListener('input',e=>{
   historySearch=e.target.value;
   historySelecting=false;selectedHistoryIds.clear();
   const {q,visible,more}=historyPage(),now=Date.now();
-  const emptyLabel=q?'No sessions match “'+esc(historySearch.trim())+'”.':'No sessions yet.';
-  $('histListWrap').innerHTML=visible.length?historyGroups(visible,now,historyFilter==='all'&&!q)+more:'<p class="histEmpty">'+emptyLabel+'</p>';
+  const emptyLabel=q?'No speaking sessions match “'+esc(historySearch.trim())+'”.':'No speaking sessions yet.';
+  $('histListWrap').innerHTML=visible.length?historyGroups(visible,now)+more:'<p class="histEmpty">'+emptyLabel+'</p>';
   updateHistorySelection();
   return;
  }

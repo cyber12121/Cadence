@@ -19,7 +19,7 @@ function actHistoryAndDelete(a,v){
   if(removed.has(item))item=null;
   for(const r of removed)if(!isFeedback(r)&&(r.mode!=='live'||r.audio))send('delete',{id:r.id});
   pendingHistoryDelete=[];historySelecting=false;selectedHistoryIds.clear();hide();render(false);return true}
- case 'histFilter':historySelecting=false;selectedHistoryIds.clear();if(['speaking','shadow','pairs','all'].includes(v)){historyFilter=v;historySize=5;render(false);}return true;
+ case 'histFilter':historySelecting=false;selectedHistoryIds.clear();if(['all','live','guided'].includes(v)){historyFilter=v;historySize=5;render(false);}else if(v==='speaking'){historyFilter='all';historySize=5;render(false);}return true;
  case 'progressSeg':historySelecting=false;selectedHistoryIds.clear();if(['overview','mistakes','history'].includes(v)){progressTab=v;render(false)}return true;
  case 'allSessions':case 'seeHistory':
   if(a==='allSessions'){historyFilter='all';historySize=5;go('progress');progressTab='history';render(false)}
@@ -79,6 +79,10 @@ function actLiveAndMistakes(a,v){
  case 'hearDayWord36':{const w=dayWords36(selectedMistakeRows36()).find(w=>w.key===v);if(w)send('speak',{text:w.phrase});return true}
  case 'quizDayWord36':startDayQuiz36(v);return true;
  case 'practiceDay36':startDayQuiz36();return true;
+ case 'chapterQuiz36':{const [tab,ch]=String(v||'').split('||');if(tab&&ch)startChapterQuiz36(tab,ch);return true}
+ case 'moreDayQuiz36':startNextMistakeBatch36();return true;
+ case 'masterMistake36':{if(v){const next=!isMistakeMastered36(v);setMistakeMastered36(v,next);hide();render(false);toast(next?'Marked as mastered':'Moved back to active');}return true}
+ case 'mistakeViewMode36':if(v==='active'||v==='mastered'){mistakeViewMode36=v;render(false);}return true;
  case 'answerDay36':showDayQuestion36(Number(v));return true;
  case 'nextDayQuestion36':if(dayRound36?.answered&&dayRound36.index+1<dayRound36.questions.length){dayRound36.index++;dayRound36.answered=false;showDayQuestion36()}return true;
  case 'toggleMistakeSearch':{
@@ -113,16 +117,20 @@ function actLiveAndMistakes(a,v){
   openMistakeQueueItem36(nxt);
   return true;}
  case 'startGrammarQuiz10':{
-  const items={grammar:learningState().log.flatMap(r=>grammarMistakes36(r).map(({fix})=>fix)).slice(0,8),words:[]};
-  if(items.grammar.length)startRevisionQuiz36(items);
-  else toast('No grammar corrections saved yet.');
+  const grammar=learningState().log.flatMap(r=>grammarMistakes36(r).map(({fix})=>({...fix,time:r.time}))).filter(fix=>!isMistakeMastered36(mistakeItemId36('grammar',fix)));
+  if(grammar.length)startRevisionQuiz36({grammar,words:[]},'',{scopeLabel:'Grammar'});
+  else toast('No active grammar corrections right now.');
   return true;}
  case 'startGrammarLive10':{
-  const targets=reviewTargets36({grammar:learningState().log.flatMap(r=>grammarMistakes36(r).map(({fix})=>fix)).slice(0,6),words:[]});
+  const grammar=learningState().log.flatMap(r=>grammarMistakes36(r).map(({fix})=>fix));
+  const targets=reviewTargets36({grammar,words:[]},{limit:5});
   if(targets.length)startRound36(targets);
-  else toast('No grammar corrections saved yet.');
+  else toast('No active grammar corrections right now.');
   return true;}
  case 'vocabFlip10':vocabCardOpen10=!vocabCardOpen10;render(false);return true;
+ case 'vocabMaster10':{
+  if(v){setMistakeMastered36(v,true);vocabCardOpen10=false;render(false);toast('Marked as mastered');}
+  return true;}
  case 'vocabStep10':{
   const words=vocabDeck10();
   if(words.length){vocabCardIndex10=(vocabCardIndex10+(Number(v)||1)+words.length)%words.length;vocabCardOpen10=false;render(false);}

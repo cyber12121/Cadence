@@ -66,12 +66,10 @@ function saveStudio10(patch){
 }
 function options10(){
  const v=state.studio;
- return fold('prefs10','Tutor preferences',v.enabled?'Custom teaching preferences on':'Teaching style and practice targets',
+ return fold('prefs10','Tutor preferences',v.enabled?'Custom teaching preferences on':'Custom teaching instructions',
  '<label>Instructions for ordinary Live calls and text reviews<textarea maxlength="360" id="teaching10" rows="3" placeholder="Use examples from travel. Ask me to rephrase vague answers.">'+esc(v.prompt)+'</textarea></label>'+
  '<small>When enabled, this text is shared with approved providers even when tutor memory is off. Leave out private information. Exam prompts and marking rules stay fixed.</small>'+
  selectField('enabled10','Share these instructions',{no:'Off',yes:'On'},v.enabled?'yes':'no')+
- selectField('batch10','Pack questions per practice test',{4:'4',8:'8',12:'12',20:'20'},v.batch)+
- selectField('target10','Practice target for packs',{60:'60%',75:'75%',80:'80%',90:'90%',100:'100%'},v.target)+
  btn('preferences10','Save preferences','btn alt','tick'),'settings');
 }
 function livePreferences10(){

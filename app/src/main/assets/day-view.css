@@ -13,18 +13,18 @@
  --today-on-primary-container: #1a4d3c;
 }
 :root[data-theme=dark] {
- --today-bg: #141415;
- --today-card: #19191b;
- --today-surface: #232325;
- --today-surface-high: #2c2c2f;
- --today-nav: #141415;
- --today-border: rgba(237,237,237,.09);
- --today-ink: #ededed;
- --today-muted: #a1a1a6;
- --today-primary: #5cc498;
- --today-on-primary: #0c1f17;
- --today-primary-container: #172d23;
- --today-on-primary-container: #b8f0d6;
+ --today-bg: #131420;
+ --today-card: #1e2030;
+ --today-surface: #2a2d42;
+ --today-surface-high: #343852;
+ --today-nav: #131420;
+ --today-border: rgba(255,255,255,.10);
+ --today-ink: #f5f6fa;
+ --today-muted: #9da3ba;
+ --today-primary: #f97336;
+ --today-on-primary: #ffffff;
+ --today-primary-container: #2d1f24;
+ --today-on-primary-container: #ffd6c2;
 }
 :root[data-theme=focus] {
  --today-bg: var(--paper);
@@ -48,135 +48,150 @@ body:has(.todayEditorial) {
 
 .dayCard {
  border: 1px solid var(--today-border);
- border-radius: var(--radius);
+ border-radius: 20px;
  background: var(--today-card);
  color: var(--today-ink);
  overflow: hidden;
+ box-shadow: 0 2px 12px rgba(23,23,23,.05);
 }
-:root[data-theme=dark] .dayCard { border-color: transparent; }
+:root[data-theme=dark] .dayCard {
+ border-color: var(--today-border);
+ box-shadow: 0 8px 24px rgba(0,0,0,.28);
+}
 
 .dayHeader {
  display: flex;
  flex-wrap: nowrap;
  align-items: flex-start;
  justify-content: space-between;
- gap: 8px;
- padding: 16px 16px 12px;
+ gap: 10px;
+ padding: 18px 18px 14px;
 }
 
 .dayHeader > div:first-child { min-width: 0; flex: 1 1 auto; }
 
 .dayHeader h1 {
  margin: 0;
- font-size: var(--t20);
- line-height: 1.3;
+ font-size: var(--t24);
+ line-height: 1.25;
  font-weight: var(--w600);
- letter-spacing: -.01em;
+ letter-spacing: -.015em;
  color: var(--today-ink);
  text-wrap: balance;
 }
 
 .dayHeader p,
 .dayActivity p,
-.dayDetails p { margin: 2px 0 0; }
+.dayDetails p { margin: 4px 0 0; }
 .dayHeader p { color: var(--today-muted); font-size: var(--t13); line-height: 1.45; }
 
 .dayHeaderChips {
  display: flex;
  align-items: center;
- gap: 4px;
+ gap: 6px;
  flex: none;
 }
 
 .dayTheme {
  margin: 0;
- padding: 0 16px 12px;
+ padding: 0 18px 14px;
  color: var(--today-muted);
  font-size: var(--t13);
- line-height: 1.45;
+ line-height: 1.5;
 }
 
 .dayTheme b,
-.dayResults b { color: var(--today-ink); }
+.dayResults b { color: var(--today-ink); font-weight: var(--w600); }
 
 .dayTimeButton, .dayLevelChip, .dayTextButton { min-height: 48px; min-width: 48px; }
 .dayTimeButton {
  flex: none;
  gap: 4px;
- padding: 0 10px;
- border: 0;
- border-radius: 8px;
+ padding: 0 12px;
+ border: 1px solid var(--today-border);
+ border-radius: 12px;
  background: var(--today-surface);
- color: var(--today-muted);
+ color: var(--today-ink);
  font-family: var(--mono);
  font-size: var(--t12);
- font-weight: var(--w500);
+ font-weight: var(--w600);
  font-variant-numeric: tabular-nums;
 }
-.dayTimeButton:hover { color: var(--today-ink); }
+.dayTimeButton:hover { border-color: var(--today-primary); }
 
 .dayLevelChip {
  flex: none;
- gap: 2px;
- padding: 0 10px;
- border: 0;
- border-radius: 8px;
+ gap: 3px;
+ padding: 0 12px;
+ border: 1px solid transparent;
+ border-radius: 12px;
  background: var(--today-primary-container);
  color: var(--today-on-primary-container);
  font-size: var(--t12);
  font-weight: var(--w600);
 }
-.dayLevelChip:hover { opacity: .9; }
+:root[data-theme=dark] .dayLevelChip { border-color: rgba(249,115,54,.28); }
+.dayLevelChip:hover { opacity: .92; }
 
 .dayActivity {
  display: grid;
- gap: 10px;
- padding: 14px 16px 12px;
+ gap: 12px;
+ padding: 16px 18px 16px;
  border-top: 1px solid var(--today-border);
 }
 .dayActivityHead {
  display: flex;
  align-items: center;
  justify-content: space-between;
- gap: 8px;
+ gap: 10px;
 }
-.dayActivity h2 { margin: 0; font-size: var(--t16); line-height: 1.35; font-weight: var(--w600); color: var(--today-ink); min-width: 0; }
-.dayActivity p { margin: 0; color: var(--today-muted); font-size: var(--t13); line-height: 1.45; }
+.dayActivity h2 { margin: 0; font-size: var(--t18); line-height: 1.3; font-weight: var(--w600); color: var(--today-ink); min-width: 0; }
+.dayActivity p { margin: 0; color: var(--today-muted); font-size: var(--t14); line-height: 1.48; }
 
 .dayStepTime {
  display: inline-flex;
  align-items: center;
  gap: 4px;
  flex: none;
- color: var(--today-primary);
+ padding: 4px 10px;
+ border-radius: 999px;
+ background: var(--today-primary-container);
+ color: var(--today-on-primary-container);
  font-family: var(--mono);
  font-size: var(--t12);
- font-weight: var(--w500);
+ font-weight: var(--w600);
  font-variant-numeric: tabular-nums;
 }
 
 .dayPrimary svg { order: 1; }
 .dayActivity .dayPrimary {
- min-height: 48px;
+ min-height: 50px;
  margin: 4px 0 0;
- border-radius: 12px;
+ border-radius: 14px;
  background: var(--today-primary);
  color: var(--today-on-primary);
- font-size: var(--t14);
+ font-size: var(--t15);
  font-weight: var(--w600);
+ letter-spacing: .01em;
+}
+:root[data-theme=dark] .dayActivity .dayPrimary {
+ background: var(--brand-grad);
+ color: var(--on-brand-grad);
+ box-shadow: 0 4px 16px rgba(249,115,54,.28);
 }
 
 .dayProgress {
  display: flex;
  align-items: center;
- gap: 8px;
+ gap: 10px;
  margin-top: 2px;
  font-variant-numeric: tabular-nums;
 }
 
 .dayProgress small {
  flex: none;
- font-size: var(--t13);
+ font-size: var(--t12);
+ font-weight: var(--w600);
  color: var(--today-muted);
 }
 
@@ -184,7 +199,7 @@ body:has(.todayEditorial) {
  display: block;
  flex: 1 1 auto;
  width: 100%;
- height: 4px;
+ height: 6px;
  overflow: hidden;
  border: 0;
  border-radius: var(--pill-radius);
@@ -194,12 +209,13 @@ body:has(.todayEditorial) {
 
 .dayProgress progress::-webkit-progress-bar { background: var(--today-surface-high); }
 .dayProgress progress::-webkit-progress-value { background: var(--today-primary); border-radius: var(--pill-radius); }
+:root[data-theme=dark] .dayProgress progress::-webkit-progress-value { background: var(--brand-grad); }
 
 .dayDetails {
  display: grid;
  grid-template-columns: repeat(2, minmax(0, 1fr));
  border-top: 1px solid var(--today-border);
- padding: 4px 16px;
+ padding: 4px 18px 8px;
 }
 
 .dayDetails details {
@@ -285,7 +301,7 @@ body:has(.todayEditorial) {
 }
 
 .dayLanguageList li + li,
-.dayAgendaItem + .dayAgendaItem { border-top: 1px solid var(--border); }
+.dayAgendaItem + .dayAgendaItem { border-top: 1px solid var(--today-border); }
 
 .dayLanguageList small { display: block; margin-top: 2px; color: var(--teal); }
 .dayLanguageList .dayExample { color: var(--gray); font-size: var(--t14); }

@@ -5,7 +5,7 @@ const roles={
  captions:{field:'captionModel',label:'Live captions for practice',base:LIVE_MODEL},
  transcription:{field:'transcriptionModel',label:'Saved recording transcription',base:''},
  live:{field:'liveModel',label:'Google · Live voice',base:LIVE_MODEL},
- google:{field:'googleText',label:'Gemini · Text reports',base:''},
+ google:{field:'googleText',label:'Gemini · Text & audio reports',base:''},
  nvidia:{field:'nvidiaModel',label:'NVIDIA · Text reports',base:NV_MODEL},
  opencode:{field:'opencodeModel',label:'OpenCode · Text reports',base:OC_MODEL}
 };
@@ -23,7 +23,7 @@ const providerFor=role=>role==='nvidia'?'nvidia':role==='opencode'?'opencode':'g
 const validId=(role,id)=>typeof id==='string'&&!id.includes('..')&&!/^(sk-|nvapi-|AIza)/i.test(id)&&
  (role==='nvidia'||role==='opencode'?/^[a-zA-Z0-9][\w./:-]{1,159}$/:/^[a-zA-Z0-9][\w.-]{1,159}$/).test(id);
 const selectedModel=role=>state[roles[role].field]||roles[role].base;
-const audioCoachModel=()=>selectedModel('transcription')||selectedModel('google');
+const audioCoachModel=()=>selectedModel('google');
 const MAX_FALLBACKS=8;
 function validFallbacks(list){
  if(!Array.isArray(list))return [];
@@ -195,7 +195,7 @@ const googlePreset22={liveModel:LIVE_MODEL,captionModel:LIVE_MODEL,transcription
 let googleImported=false,testedLive='';
 function googleChoices(){
  const patch={};
- const rows=['live','captions','transcription','google'].map(k=>{
+ const rows=['live','captions','google'].map(k=>{
   const field=roles[k].field,id=googlePreset22[field];
   const available=!(googleImported||catalog.google.length)||catalog.google.some(m=>m.id===id&&(!m.known||m[capability(k)]));
   if(available)patch[field]=id;
