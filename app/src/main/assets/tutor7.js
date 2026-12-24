@@ -192,7 +192,7 @@ function tutorAction(a,v){
  }else if(a==='soundLesson7'&&soundLessons[+v]){
   startSoundLesson(+v);
  }else if(a==='hearSound7'&&item?.mode==='shadow'){
-  send('speak',{text:item.text});
+  send('speak',{text:item.text,offline31:true});
  }else if(a==='resume7')resumePreview(v);
  else if(a==='resumeSetup7'&&$('resumeNotes')){
   const row=learningState().log.find(r=>r.id===v);

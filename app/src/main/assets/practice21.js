@@ -106,12 +106,10 @@ function startTwisterOffline21(i,part=0){
 function shadowZipaCard21(r,tools=false){
  if(!r||r.mode!=='shadow'||target21(r.phone21))return '';
  const z=r.zipa21,busy=shadowZipaBusy21===r.id,alive=canPlay(r);
- const groups=z?.ipa?.split(' ')||[];
- const loops=alive&&z?.clips?.length===groups.length&&groups.length?'<details><summary>Replay sound groups</summary><small>Estimated boundaries. Each clip plays twice.</small><div class="tools playback">'+groups.map((g,i)=>btn('loop39',esc(g),'soft','play',i)).join('')+'</div></details>':'';
  const act=alive&&!busy?btn('shadowZipa21',z?.ipa?'Re-check sounds offline':'Check sounds offline','btn alt','sound',r.id):'';
- if(tools)return loops+(z?.ipa?act:'');
+ if(tools)return z?.ipa?act:'';
  if(busy)return '<p role="status" class="psCheckingNote">Checking sounds…</p>';
- if(z?.ipa)return '<div class="psHeardIpa" aria-label="Detected sounds">['+esc(z.ipa)+']</div>'+loops;
+ if(z?.ipa)return '<div class="psHeardIpa" aria-label="Detected sounds">['+esc(z.ipa)+']</div>';
  if(z?.issue)return '<p role="status" class="psCheckingNote">'+esc(z.issue)+'</p>'+act;
  return act;
 }
@@ -442,13 +440,11 @@ function pronBvGaugeHtml21(score){
 }
 function pronWordSheet21(r,w,index){
  const guided=r.guided21===true,playable=guided||canPlay(r);
- const previous=guided?null:pronPreviousTake21(r);
- const last=previous?pronAligned21(previous.row)?.words?.[index]:null;
- const prevWord=last?.word===w.word&&last.status!=='uncertain'?last:null;
  const usable=w.status!=='uncertain'&&w.phones?.length;
  const wordBand=pronBandClass21(w.score);
  const scoredSylls=Array.isArray(w.syllables)&&w.syllables.length?w.syllables:null;
  const guide=!r.syllable21&&!scoredSylls&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+ const syllList=scoredSylls||(guide?.length?guide:[{hint:w.word,strong:true,score:w.score,phones:w.phones||[]}]);
  const syllables=scoredSylls
   ?'<div class="psBvSyllables is-interactive" aria-label="Syllables — tap a syllable to practise it">'+scoredSylls.map((s,si)=>{
     const sBand=Number.isFinite(s.score)?pronBandClass21(s.score):'';
@@ -459,13 +455,22 @@ function pronWordSheet21(r,w,index){
   ?'<div class="psBvSyllables'+wordBand+'" aria-label="Syllables">'+guide.map(p=>'<span class="psBvSyll'+(p.strong?' is-strong':'')+'">'+esc(p.hint)+'</span>').join('<span class="psBvSyllSep" aria-hidden="true"></span>')+'</div>'
   :'<div class="psBvSyllables'+wordBand+'"><span class="psBvSyll is-strong">'+esc(w.word)+'</span></div>';
  const syllHint=scoredSylls&&scoredSylls.length>1?'<small class="psSyllTapHint">Tap any syllable to replay or record it separately</small>':'';
- const phoneStrip=usable?'<div class="psBvPhoneStrip" aria-label="Sounds">'+w.phones.filter(p=>p.expected).map(p=>
-  '<span class="psBvPhoneTok'+pronBandClass21(p.score)+'">'+esc(pronSoundLabel21(p.expected))+'</span>').join('<span class="psBvPhoneDot" aria-hidden="true">·</span>')+'</div>':'';
  const stress=usable&&w.stressHint?'<button class="psBvStressPill" type="button" data-a="pronStress21" data-v="'+index+'"><span class="psBvStressStar" aria-hidden="true">'+ic('bolt',15)+'</span><span>'+esc(w.stressHint.message)+'</span>'+ic('right',15)+'</button>':'';
- // An insertion must not shift the comparison with the previous target sound.
- const oldPhones=prevWord?.phones.filter(p=>p.expected)||[];
- let ordinal=0;
- const rows=usable?w.phones.map((p,i)=>pronSoundRowHtml21(p,p.expected?oldPhones[ordinal++]:null,index,i,playable,w.word,pronNeighbor21(w.phones,i,-1),pronNeighbor21(w.phones,i,1))).join(''):'';
+ const syllRows=syllList.map((s,si)=>{
+  const sc=Number.isFinite(s.score)?Math.round(s.score):null;
+  const sBand=sc!=null?pronBandClass21(sc):wordBand;
+  const weak=(s.phones||[]).find(p=>p.expected&&p.status==='practice'&&!pronUnclearPhone21(p));
+  const cue=weak&&typeof pronTipForSound21==='function'?pronTipForSound21(weak.expected,w.word):weak?'Slow down and release this syllable clearly.':sc!=null&&sc>=80?'Clear syllable.':s.strong?'Give this syllable slightly stronger stress and length.':'Keep this syllable light and steady.';
+  const badge=sc!=null?'<span class="psSyllScore21'+sBand+'">'+sc+'%</span>':'<span class="psSyllScore21">'+(pronWordStatus21[w.status]||'Syllable')+'</span>';
+  const canDrill=!!scoredSylls;
+  return '<div class="psSyllCard21'+sBand+'">'+
+   '<div class="psSyllCardHead21"><div><b class="psSyllCardTitle21">'+esc(s.hint)+'</b>'+(s.strong?' <span class="psSyllStressTag21">Stress</span>':'')+'</div>'+badge+'</div>'+
+   '<p class="psSyllCardCue21">'+esc(cue)+'</p>'+
+   '<div class="psSyllCardActs21">'+
+   (canDrill?'<button class="soft" type="button" data-a="pronSyllSheet21" data-v="'+index+'-'+si+'">'+ic('mic',16)+' Practise syllable</button>':'')+
+   '<button class="soft" type="button" data-a="sylSlow21" data-v="'+esc(w.word)+'">'+ic('sound',16)+' Hear word slowly</button>'+
+   '</div></div>';
+ }).join('');
  const saved=!!r.star20;
  const topBar='<div class="psBvTop">'+
   '<div class="psBvTopLeft">'+
@@ -483,12 +488,33 @@ function pronWordSheet21(r,w,index){
   '</div>';
  sheet(w.word,'<div class="psBvSheet">'+topBar+
   '<div class="psBvScroll">'+
-  '<div class="psBvHero">'+syllables+syllHint+phoneStrip+stress+playback+'</div>'+
-  (rows?'<div class="psBvSounds">'+rows+'</div>':'<p class="psBvEmpty">'+esc(w.reason||'No reliable sound comparison for this word.')+'</p>')+
-  '<small class="psBvFootNote">Offline ZIPA estimates. Short clips may include neighbouring sounds.</small>'+
+  '<div class="psBvHero">'+syllables+syllHint+stress+playback+'</div>'+
+  (syllRows?'<div class="psBvSounds">'+syllRows+'</div>':'<p class="psBvEmpty">'+esc(w.reason||'No reliable syllable comparison for this word.')+'</p>')+
+  '<small class="psBvFootNote">Offline ZIPA syllable estimates. Short clips may include neighbouring sounds.</small>'+
   '</div>'+
   '<div class="psBvFoot"><button class="psBvCloseBtn" type="button" data-a="dismiss">Close</button></div>'+
   '</div>');
+}
+function pronBreakdownSheet21(r,words){
+ const score=pronScore21(r);
+ const rows=words.map((w,i)=>{
+  const scoredSylls=Array.isArray(w.syllables)&&w.syllables.length?w.syllables:null;
+  const guide=!scoredSylls&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+  const parts=scoredSylls||guide||[{hint:w.word,strong:true,score:w.score}];
+  const syllHtml=parts.map(s=>{
+   const sb=Number.isFinite(s.score)?pronBandClass21(s.score):'';
+   const pct=Number.isFinite(s.score)?' <small>'+Math.round(s.score)+'%</small>':'';
+   return '<span class="psSyllChip'+(s.strong?' is-strong':'')+sb+'">'+esc(s.hint)+pct+'</span>';
+  }).join('<span class="psSyllBar" aria-hidden="true">·</span>');
+  const wBand=Number.isFinite(w.score)?pronBandClass21(w.score):'';
+  const wScore=Number.isFinite(w.score)?Math.round(w.score)+'%':(pronWordStatus21[w.status]||'Unclear');
+  return '<button class="psBreakWordCard21 '+w.status+wBand+'" type="button" data-a="pronWord21" data-v="'+i+'">'+
+   '<div class="psBreakWordTop21"><b>'+esc(w.word)+'</b><span class="psSyllScore21'+wBand+'">'+esc(wScore)+'</span></div>'+
+   '<div class="psBreakWordSylls21">'+syllHtml+'</div></button>';
+ }).join('');
+ sheet('Syllable breakdown','<div class="psBreakSheet21">'+
+  (score!=null?'<div class="psSheetScore"><strong>'+score+'%</strong><span>Overall offline match · Tap any word to practise syllables</span></div>':'<p class="psSheetEstimate">Tap any word to inspect and practise its syllables.</p>')+
+  '<div class="psBreakWordList21">'+rows+'</div></div>',btn('dismiss','Close','link'));
 }
 function pronSyllableSheet21(r,wi,si){
  const w=pronAligned21(r)?.words?.[wi];
@@ -813,11 +839,8 @@ function pronAction(a,id,el,guided=null){
  if(a==='pronBreakdown21'){
   if(usable){
    const words=pronAligned21(result)?.words;
-   if(words?.length){
-    const flagged=words.findIndex(w=>w.status==='practice'&&w.phones?.some(p=>p.status==='practice'));
-    const index=flagged>=0?flagged:Math.max(0,words.findIndex(w=>w.status!=='uncertain'));
-    pronWordSheet21(result,words[index],index);
-   }
+   if(words?.length===1)pronWordSheet21(result,words[0],0);
+   else if(words?.length>1)pronBreakdownSheet21(result,words);
   }
   return true;
  }
@@ -1087,8 +1110,61 @@ const pairLines39=[
  'Rice prices rise in summer.','Put the bag in the back.',
  'I found a seed on my seat.','Is it a sin to sing this loudly?'
 ];
+const PRON_PRACTICE_BANK_21=[
+ {id:'vowels',title:'Short & Long Vowels',sounds:'/ɪ/ /iː/ /ʊ/ /uː/ /e/ /æ/ /ʌ/ /ɑː/ /ɒ/ /ɔː/ /ɜː/ /ə/',
+  words:['ship','sheep','full','fool','bed','bad','cup','cart','cot','caught','bird','about'],
+  sentences:['The sheep slept quietly on the ship.','He felt full after swimming in the cool pool.','Put the red pen next to the black bag.','She drank a hot cup of coffee in the park.','We bought a small clock on a warm August morning.','The early bird heard a gentle murmur about work.','Leave the green seat free for three people.','A clever learner checks every syllable carefully.']},
+ {id:'diphthongs',title:'Diphthongs (Gliding Vowels)',sounds:'/eɪ/ /aɪ/ /ɔɪ/ /aʊ/ /oʊ/ /ɪə/ /eə/',
+  words:['train','rain','light','smile','voice','choice','house','cloud','phone','stone'],
+  sentences:['The morning train arrived late in the rain.','Her bright smile made the night feel lighter.','Use a clear voice to explain your choice.','Dark clouds gathered above the brown house.','Please hold the phone near the open window.','We can hear the clear ocean air from here.','They shared a quiet pair of chairs upstairs.']},
+ {id:'th',title:'TH & Dental Sounds',sounds:'/θ/ (voiceless) · /ð/ (voiced)',
+  words:['think','thank','three','thumb','healthy','both','this','that','mother','breathe'],
+  sentences:['I think three thousand people attended the marathon.','Thank you for bringing both of those thick notebooks.','This weather is much smoother than last Thursday.','My mother and brother gather together every month.','Breathe in slowly through your nose and relax your throat.','Neither path through the forest was anything like the other.']},
+ {id:'fricatives',title:'Fricatives & Sibilants',sounds:'/f/ /v/ /s/ /z/ /ʃ/ /ʒ/ /h/',
+  words:['fine','vine','safe','save','sip','zip','shoe','measure','vision','habit','hotel','voice'],
+  sentences:['Five fresh figs sat beside a bowl of sweet grapes.','Please save the safe copy before leaving the office.','The busy bees buzzed softly near the sunny fence.','She washed the shiny dishes and brushed her shoes.','It was a real pleasure to share that clear vision.','He hurried home to the quiet hotel on the hill.','A gentle breeze moved across the zebra enclosure.','Focus on smooth airflow for every fricative sound.']},
+ {id:'stops',title:'Stops & Plosives',sounds:'/p/ /b/ /t/ /d/ /k/ /g/',
+  words:['paper','baker','time','dime','cold','gold','people','bottle','ticket','doctor','kitchen','garden'],
+  sentences:['Pat packed a crisp paper bag for the picnic.','The baker brought warm bread back before breakfast.','Take ten minutes to double-check the departure time.','The doctor wrote down every detail on the pad.','Keep a clean cup of cold water in the kitchen.','The green gate opened onto a quiet garden path.']},
+ {id:'affricates',title:'Affricates (CH & J)',sounds:'/tʃ/ · /dʒ/',
+  words:['chair','check','watch','kitchen','juice','jacket','bridge','language'],
+  sentences:['Check the wooden chair beside the kitchen table.','Choose a fresh peach and a glass of orange juice.','The cheerful teacher watched each student closely.','Jack wore a dark jacket while jogging across the bridge.','Learning a new language takes patience and courage.','Which gentle joke made the whole audience chuckle?']},
+ {id:'liquids',title:'Liquids, Glides & Nasals',sounds:'/ɹ/ /l/ /w/ /j/ /m/ /n/ /ŋ/',
+  words:['right','light','really','yellow','water','window','young','music','morning','singing','strong','evening'],
+  sentences:['Turn right at the bright yellow traffic light.','Please leave a little room along the rail.','Warm water washed over the wooden window sill.','The young musician played a familiar tune yesterday.','Many neighbours met in the market this morning.','She was singing a relaxing song during the long evening.','We really enjoy walking slowly along the river.','Bring your strong running shoes for the morning trail.']},
+ {id:'clusters',title:'Consonant Clusters & Endings',sounds:'str-/spl- · -ed (/t/ /d/ /ɪd/) · -s/-z',
+  words:['street','spring','splash','helped','played','wanted','books','friends','months','clothes'],
+  sentences:['Strong spring winds swept straight down the street.','She helped her friends pack six boxes of books.','They played outside until the rain splashed the steps.','We wanted to visit three different places this month.','He folded his clean clothes and placed them on the shelf.','The crisp script explained every complex step clearly.','She asked for twelve fresh tickets at the desk.']}
+];
+function pronBankHub21(){
+ const totalW=PRON_PRACTICE_BANK_21.reduce((n,c)=>n+c.words.length,0);
+ const totalS=PRON_PRACTICE_BANK_21.reduce((n,c)=>n+c.sentences.length,0);
+ sheet('Practice bank','<p class="psSheetEstimate">'+totalW+' words & '+totalS+' sentences across all English phoneme sounds. Pick a sound group to start.</p>'+list(
+  PRON_PRACTICE_BANK_21.map(c=>line(c.title,c.sounds+' · '+c.words.length+' words, '+c.sentences.length+' sentences','sound','pronBankCat21',c.id)).join('')),
+  btn('dismiss','Close','link'));
+}
+function pronBankCat21(id){
+ const c=PRON_PRACTICE_BANK_21.find(x=>x.id===id);
+ if(!c)return;
+ const wordChips='<div class="psBankPreview21">'+c.words.map(w=>'<span class="psSyllChip">'+esc(w)+'</span>').join('')+'</div>';
+ const sentList='<ul class="psBankSents21">'+c.sentences.slice(0,3).map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>';
+ sheet(c.title,'<div class="psBankCatSheet21"><small>'+esc(c.sounds)+'</small>'+section('Sample words ('+c.words.length+')')+wordChips+section('Sample sentences ('+c.sentences.length+')')+sentList+'</div>',
+  btn('pronBankStart21','Practise mixed (words + sentences)','btn','mic',c.id+':mixed')+
+  btn('pronBankStart21','Practise words ('+c.words.length+')','btn alt','book',c.id+':words')+
+  btn('pronBankStart21','Practise sentences ('+c.sentences.length+')','btn alt','sound',c.id+':sentences')+
+  btn('pronBankHub21','All sound groups','link','back'));
+}
+function pronBankStart21(spec){
+ const [id,mode]=String(spec||'').split(':');
+ const c=PRON_PRACTICE_BANK_21.find(x=>x.id===id);
+ if(!c)return;
+ const items=mode==='words'?c.words:mode==='sentences'?c.sentences:[...c.words.slice(0,6),...c.sentences.slice(0,4)];
+ hide();clearSound();
+ startPronSet({skill:'free',targets:items.map((prompt,i)=>({id:'bank-'+c.id+'-'+mode+'-'+i,prompt}))});
+}
 function practiceBank39(){
  return section('Guided practice')+list(
+   line('Practice bank (All sounds)','86 words & 56 sentences covering every phoneme','book','pronBankHub21')+
    line('Mouth and tongue guide','Listen and practise the shape','mic','studioLesson','sound')+
    line('Word stress','Find the strong syllable','sound','studioLesson','stress')+
    line('Connected speech','Copy short groups of words','chat','studioLesson','link')+
@@ -1605,15 +1681,16 @@ function pronStage(r,phase,feedback=''){
  }
  const marked=words?.length?'<div class="pronWords21'+(words.length===1?' singleWord21':'')+'">'+words.map((w,i)=>{
   const band=Number.isFinite(w.score)&&typeof zipaBand==='function'?zipaBand(w.score):null;
-  const scoredSylls=words.length===1&&Array.isArray(w.syllables)&&w.syllables.length?w.syllables:null;
-  const guide=!r.syllable21&&words.length===1&&!scoredSylls&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
-  const syllStrip=words.length===1?(!pair&&(scoredSylls||guide?.length)
-   ?'<span class="psSyllStrip21">'+(scoredSylls||guide).map(s=>{
+  const scoredSylls=Array.isArray(w.syllables)&&w.syllables.length?w.syllables:null;
+  const guide=!r.syllable21&&!scoredSylls&&typeof syllableGuide21==='function'?syllableGuide21(w.word):null;
+  const parts=scoredSylls||guide;
+  const syllStrip=!pair&&parts?.length
+   ?'<span class="psSyllStrip21">'+parts.map(s=>{
     const sBand=Number.isFinite(s.score)?pronBandClass21(s.score):'';
-    const sPct=Number.isFinite(s.score)?' <em class="psSyllPct">'+Math.round(s.score)+'%</em>':'';
+    const sPct=words.length===1&&Number.isFinite(s.score)?' <em class="psSyllPct">'+Math.round(s.score)+'%</em>':'';
     return '<span class="psSyllChip'+(s.strong?' is-strong':'')+sBand+'">'+esc(s.hint)+sPct+'</span>';
-   }).join('<span class="psSyllBar" aria-hidden="true"></span>')+'</span>'
-   :'<span class="soundStrip21">'+w.phones.filter(p=>p.expected).map(p=>'<span class="'+p.status+pronBandClass21(p.score)+'">'+esc(pair?p.expected:pronSoundLabel21(p.expected))+'</span>').join('')+'</span>'):'';
+   }).join('<span class="psSyllBar" aria-hidden="true">·</span>')+'</span>'
+   :'';
   return '<button class="pronWord21 '+w.status+(band?' band-'+band.id:'')+'" data-a="pronWord21" data-v="'+i+'" aria-haspopup="dialog"><b>'+esc(w.word)+'</b>'+syllStrip+
    '<small>'+(pronWordStatus21[w.status]||'Unclear')+'</small></button>';
  }).join('')+'</div>':'';
@@ -1682,6 +1759,9 @@ function advancePronSet(){
 }
 function pronHostAction(a,v){
  if(playSyllableWord21(a,v))return true;
+ if(a==='pronBankHub21'){pronBankHub21();return true}
+ if(a==='pronBankCat21'){pronBankCat21(v);return true}
+ if(a==='pronBankStart21'){pronBankStart21(v);return true}
  if(a==='pronSaveTip21'||a==='pronMark21'){
   if(page==='report'&&item?.mode==='shadow'&&change20(item,{star20:!item.star20})){
    render(false);
@@ -1721,8 +1801,9 @@ function pronHostAction(a,v){
   const guided=ShadowData.history(state.guidedAttempts);
   const entries=[...attempts,...guided].sort((a,b)=>b.time-a.time);
   const names={tea:'Ordering tea',train:'At the station',meeting:'Changing plans'};
-  const recent=entries.slice(0,12).map(r=>!r.id&&names[r.lesson]?
-   line(names[r.lesson],fmt(r.time)+' · Guided','sound','shadow39'):
+  try{for(const l of ShadowData.lessons(D.shadowLessons?.()||''))if(l?.id&&l?.title)names[l.id]=l.title}catch{}
+  const recent=entries.slice(0,12).map(r=>!r.id&&r.lesson?
+   line(names[r.lesson]||'Guided shadowing',fmt(r.time)+' · Guided','sound','shadow39'):
    line(target21(r.phone21)?phoneLabel21(r.phone21):r.heading||r.title20||'Pronunciation',fmt(r.time),'mic','history',r.id)).join('');
   const focus=pronRecommendations21().slice(0,3);
   const charts=pronHistoryCharts21(attempts);
@@ -1763,7 +1844,7 @@ function pronHostAction(a,v){
    }
   }
   if(a==='pronPaste'){
-   const input=$('pronFreeInput');input.focus();
+   const input=$('pronFreeInput');if(!input)return true;input.focus();
    const fallback=()=>toast('Touch and hold the text field to paste.');
    if(navigator.clipboard?.readText)navigator.clipboard.readText().then(text=>{
     if(input===$('pronFreeInput')){input.value=text.slice(0,1600);input.dispatchEvent(new Event('input',{bubbles:true}))}
@@ -1782,8 +1863,10 @@ function pronHostAction(a,v){
    pronPanel={...window.PronSession.view(s),screen:'focus',cue:'Choose a sound to practise.'};render();
   }else if(pronPanel?.focusOptions?.some(option=>option.id===v))startPronSet({skill:'daily',focusId:v.slice('pron-focus:'.length)});
   else if(pronPanel?.screen==='free'){
-   const lines=readPronLines($('pronFreeInput').value.slice(0,1600));
-   if(!lines.length||lines.some(l=>l.length>145))toast('Enter English words separated by spaces.');
+   const input=$('pronFreeInput');
+   const lines=readPronLines((input?.value||'').slice(0,1600));
+   if(!lines.length)toast('Enter English words separated by spaces.');
+   else if(lines.some(l=>l.length>145))toast('Keep each line under 145 characters.');
    else startPronSet({skill:'free',targets:lines.map((prompt,i)=>({id:'line-'+i,prompt}))});
   }
   return true;

@@ -63,6 +63,7 @@ function categoryItems(cat){
  ];
  if(cat==='pron'||cat==='listen')return [
   {title:'Pronunciation coach',sub:'Today\u2019s plan, challenge words and offline ZIPA scoring',icon:'mic',a:'coach21',v:''},
+  {title:'Practice bank (All sounds)',sub:'Words and sentences grouped across all English phonemes',icon:'book',a:'pronBankHub21',v:''},
   {title:'Sound pairs',sub:'Compare 18 word pairs offline',icon:'sound',a:'lab21',v:''},
   {title:'Mouth and tongue guide',sub:'See the shape, listen and try a sound',icon:'mic',a:'studioLesson',v:'sound'},
   {title:'Word stress',sub:'Find the strong syllable, then shadow',icon:'sound',a:'studioLesson',v:'stress'},

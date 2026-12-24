@@ -169,7 +169,7 @@ const Studio=(()=>{
    btn('studioIsolate','Practise just this word','btn alt','mic',i)+
    btn('studioWordOffline','Practise this word','link','sound',i)+btn('dismiss','Back to words','link'));
  }
- function say(text){clearSound();send('speak',{text})}
+ function say(text){clearSound();send('speak',{text,offline31:true})}
  function action(a,v){
   if(!a.startsWith('studio'))return false;
   if(a==='studioResume'){
