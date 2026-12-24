@@ -401,5 +401,51 @@ test('commitState() rolls back mutations and surfaces auth_failed storage errors
  })()`,ctx);
 });
 
+test('BridgeGuard allows all JS commit actions and commands, and invalid_commit avoids misleading storage message',()=>{
+ const repoRoot=path.join(__dirname,'..');
+ const bg=fs.readFileSync(path.join(repoRoot,'app/src/main/java/app/cadence/coach/BridgeGuard.java'),'utf8');
+ const extractSet=name=>{
+  const m=bg.match(new RegExp(name+'\\s*=\\s*Collections\\.unmodifiableSet\\(new HashSet<>\\(Arrays\\.asList\\(([\\s\\S]*?)\\)\\)\\)'));
+  assert.ok(m,'found '+name+' in BridgeGuard.java');
+  return new Set([...m[1].matchAll(/"([^"]*)"/g)].map(x=>x[1]));
+ };
+ const allowedCommits=extractSet('ALLOWED_COMMIT_ACTIONS');
+ const allowedCommands=extractSet('ALLOWED_COMMANDS');
+ const allowedCues=extractSet('ALLOWED_CUE_EVENTS');
+ assert.ok(allowedCommits.has('change'),'BridgeGuard.ALLOWED_COMMIT_ACTIONS must allow default "change" action');
+ const assetsDir=path.join(repoRoot,'app/src/main/assets');
+ for(const fn of fs.readdirSync(assetsDir)){
+  if(!fn.endsWith('.js')||fn==='murphy.js'||fn==='zipadictionary.js')continue;
+  const src=fs.readFileSync(path.join(assetsDir,fn),'utf8');
+  for(const m of src.matchAll(/\b(?:persist|saveJournal)\(\s*['"]([A-Za-z0-9_-]*)['"]/g)){
+   assert.ok(allowedCommits.has(m[1]),`BridgeGuard blocks commit action "${m[1]}" used in ${fn}`);
+  }
+  for(const m of src.matchAll(/\bsend\(\s*['"]([A-Za-z0-9_]+)['"]/g)){
+   assert.ok(allowedCommands.has(m[1]),`BridgeGuard blocks send("${m[1]}") used in ${fn}`);
+  }
+  for(const m of src.matchAll(/\bfeel\(\s*['"]([A-Za-z0-9_]+)['"]/g)){
+   assert.ok(allowedCues.has(m[1]),`BridgeGuard blocks feel("${m[1]}") used in ${fn}`);
+  }
+ }
+ const ctx=makeCtx();
+ attachIndexedStore(ctx);
+ vm.runInContext(`(()=>{
+  __store.failCommit=true;
+  D.lastStorageError=()=>'invalid_commit';
+  act('goal','Work');
+  assert.ok(!$('toast').textContent.includes('Check device storage'),'invalid_commit must not blame device storage');
+  assert.ok($('toast').textContent.includes('Reopen Cadence'),'invalid_commit must show recovery message');
+  __store.failCommit=false;
+  D.autoStatus=()=>JSON.stringify({enabled:true,error:true,errorCode:'permission'});
+  assert.ok(backupAlert().includes('Backup folder permission was lost'),'backupAlert must read D.autoStatus()');
+  const sid='f'.repeat(32);
+  state.log.push({id:sid,time:Date.now(),mode:'topic',level:'B1',prompt:'Test',seconds:30,voice:20,pauses:0,audio:true});
+  queuePendingReview(sid);
+  assert.deepEqual(readPendingReviews(),[sid],'queuePendingReview persists in state.journal without localStorage');
+  clearPendingReview(sid);
+  assert.deepEqual(readPendingReviews(),[],'clearPendingReview removes queued id');
+ })()`,ctx);
+});
+
 if(failures)process.exit(1);
 console.log('ALL PHASE 1 TESTS PASSED');

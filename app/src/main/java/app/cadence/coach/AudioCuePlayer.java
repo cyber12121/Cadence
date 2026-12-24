@@ -53,7 +53,8 @@ final class AudioCuePlayer {
         switch (event) {
             case "connected": pcm = CONNECTED; break;
             case "ended": pcm = ENDED; break;
-            case "correct": pcm = CORRECT; break;
+            case "correct":
+            case "success": pcm = CORRECT; break;
             case "step": pcm = STEP; break;
             case "done": pcm = DONE; break;
             default: return;

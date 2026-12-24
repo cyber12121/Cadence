@@ -142,9 +142,9 @@ window.GuidedShadow=(()=>{
    if(source==='a')play('a');
   }else if(a==='gsPlay'){
    if(source===v)silence();else if(v==='a'||take)play(v);
-  }else if(a==='gsRecord'){
-   if(phase==='record'){stop();return true}
-   silence();phase='wait';send('record',{seconds:30,captions:false,autoFinish:false,captureVad:'shadowing'});
+  }else if(a==='gsRecord'||a==='gsRetry'){
+   if(a==='gsRecord'&&phase==='record'){stop();return true}
+   hide();silence();phase='wait';send('record',{seconds:30,captions:false,autoFinish:false,captureVad:'shadowing'});
   }else if(a==='gsCheck'&&take){
    silence();check();
   }

@@ -35,7 +35,7 @@ const fmt=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'
 const next=()=>C.pretty(C.levels.indexOf(state.level)+1);
 const pil=(s)=>`<span class="pill">${esc(s)}</span>`;
 function feel(event){
- const sound=state.prefs.sounds!==false&&['connected','ended','correct','step','done'].includes(event);
+ const sound=state.prefs.sounds!==false&&['connected','ended','correct','success','step','done'].includes(event);
  const touch=state.prefs.haptics!==false;
  if(sound||touch)D.feel?.(event,sound,touch);
 }
@@ -46,6 +46,7 @@ function toast(s,win=''){$('toast').classList.remove('stepWin','lessonWin');if(w
 function storageErrorMessage(fallback){
  const code=D?.lastStorageError?.()||'';
  if(code==='auth_failed')return 'Unable to unlock saved data. Reopen Cadence or restore an encrypted backup.';
+ if(code==='invalid_commit')return 'Unable to save changes. Reopen Cadence and try again.';
  return fallback;
 }
 function persist(action='change'){
@@ -193,17 +194,19 @@ function todayRevision(now=Date.now()){
   chapters.length?chapters.length+(chapters.length===1?' Murphy chapter':' Murphy chapters'):''].filter(Boolean).join(' · ');
  return fold('dayRevision','More revision',meta,body,'book',true);
 }
-const PENDING_REVIEWS_KEY='cadence_pending_reviews_v1';
 function readPendingReviews(){
  try{
-  const raw=typeof localStorage!=='undefined'?localStorage.getItem(PENDING_REVIEWS_KEY):'';
-  const ids=JSON.parse(raw||'[]');
-  if(!Array.isArray(ids))return [];
+  const ids=Array.isArray(state?.journal?.pendingReviews)?state.journal.pendingReviews:[];
   return ids.filter(id=>typeof id==='string'&&state.log.some(r=>r.id===id&&r.audio&&!r.ai?.usable));
  }catch{return [];}
 }
 function writePendingReviews(ids){
- try{if(typeof localStorage!=='undefined')localStorage.setItem(PENDING_REVIEWS_KEY,JSON.stringify([...new Set(ids)].slice(-8)));}catch{}
+ if(!state?.journal)return;
+ const next=[...new Set(ids.filter(id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)))].slice(-8);
+ const prev=Array.isArray(state.journal.pendingReviews)?state.journal.pendingReviews:[];
+ if(prev.length===next.length&&prev.every((v,i)=>v===next[i]))return;
+ state.journal.pendingReviews=next;
+ persist();
 }
 function queuePendingReview(id){
  if(!id)return;
@@ -223,8 +226,9 @@ function pendingReviewAlert(){
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('online',()=>{if(page==='home'&&readPendingReviews().length)render(false);});
 function backupAlert(){
  try{
-  if(typeof D==='undefined'||typeof D.backupStatus!=='function')return '';
-  const s=JSON.parse(D.backupStatus()||'{}');
+  const statusFn=typeof D!=='undefined'?(typeof D.autoStatus==='function'?D.autoStatus:typeof D.backupStatus==='function'?D.backupStatus:null):null;
+  if(!statusFn)return '';
+  const s=JSON.parse(statusFn.call(D)||'{}');
   if(!s.enabled||!s.error)return '';
   const reason=s.errorCode==='permission'?'Backup folder permission was lost.':s.errorCode==='space'?'Not enough storage space for automatic backup.':'Automatic backup could not finish.';
   return group('<div id="backupAlert" class="foldBody"><b>Automatic backup needs attention</b><small>'+esc(reason)+'</small>'+btn('go','Open backup settings','btn alt','settings','settings')+'</div>');
@@ -1419,7 +1423,7 @@ function startRecord(){
  clearInterval(timer);preparing=false;paused=false;met=null;
  if(started)return;started=true;
  caption20='';partial20=false;closing20=false;
- if(lesson===cloudChoice20?.lesson){
+ if(!lesson.syllable21&&lesson===cloudChoice20?.lesson){
   const {model}=cloudChoice20;cloudChoice20=null;
   if(!googleReady||model!==selectedModel('captions')){
    started=false;page='setup';render();toast('Caption settings changed. Confirm the model again.');return;
@@ -1427,9 +1431,9 @@ function startRecord(){
   if(!requestAllowed8(true)){started=false;page='setup';render();return}
   new Dictation20(model).start();return;
  }
- const request={seconds:lesson.seconds,captions:!target21(lesson.phone21)&&device20()};
+ const request={seconds:lesson.seconds,captions:!lesson.syllable21&&!target21(lesson.phone21)&&device20()};
  if(lesson.mode==='shadow'){
-  request.captureVad=target21(lesson.phone21)?'pronunciation':'shadowing';
+  request.captureVad=(lesson.syllable21||target21(lesson.phone21))?'pronunciation':'shadowing';
   request.autoFinish=autoFinishPron;
  }
  send('record',request);
@@ -1527,7 +1531,7 @@ function completed(data){
 }
 function retry(instant=false){
  let r=item;
- begin(r.mode,{override:{...(r.transfer40?{transfer40:true,hint:[]}:{}),prompt:r.prompt,unit:r.unit,twisterIdx21:r.twisterIdx21,twisterPart21:r.twisterPart21,video21:r.video21,title20:r.video21?r.title20:undefined,listening:r.listening?{index:r.listening.index}:undefined,own:r.own,esl23:cleanEsl23(r.esl23),soundKey:r.soundKey,heading:guidedFix22(r)?r.heading:'Retry',text:r.text,question:r.question,context:r.context,seconds:r.planned||C.modes[r.mode][3],parent:r.id,prep:0,slot:r.slot??-1,repair:r.repair}}); if(instant&&!started)startRecord();
+ begin(r.mode,{override:{...(r.transfer40?{transfer40:true,hint:[]}:{}),prompt:r.prompt,unit:r.unit,...(r.syllable21?{syllable21:r.syllable21}:{}),twisterIdx21:r.twisterIdx21,twisterPart21:r.twisterPart21,video21:r.video21,title20:r.video21?r.title20:undefined,listening:r.listening?{index:r.listening.index}:undefined,own:r.own,esl23:cleanEsl23(r.esl23),soundKey:r.soundKey,heading:guidedFix22(r)?r.heading:'Retry',text:r.text,question:r.question,context:r.context,seconds:r.planned||C.modes[r.mode][3],parent:r.id,prep:0,slot:r.slot??-1,repair:r.repair}}); if(instant&&!started)startRecord();
 }
 function answer(){
  let r=item;
@@ -1592,6 +1596,10 @@ function validateBackup(raw){
     x.usedHint=true;x.slot=-1;x.pauses=0;x.captionBy='Typed';x.sound20='';
    }
    if(x.mode==='shadow'&&!target21(r.phone21)){
+    if(r.syllable21!=null){
+     if(typeof r.syllable21!=='string'||!/^\d{1,3}:\d{1,3}$/.test(r.syllable21))throw Error();
+     x.syllable21=r.syllable21;
+    }
     if(validPitch39(r.pitch39))x.pitch39=r.pitch39;
     if(id20(r.pronCheck21?.run)&&/^assessment-[1-5]$/.test(r.pronCheck21.target))
      x.pronCheck21={run:r.pronCheck21.run,target:r.pronCheck21.target};

@@ -358,7 +358,7 @@ public final class MainActivity extends CadenceHost {
     }
     private void applyTheme(){
         boolean dark=nightMode();
-        int color=dark?Color.rgb(15,21,20):Color.rgb(245,247,245);
+        int color=dark?Color.rgb(18,20,30):Color.rgb(248,249,252);
         holder.setBackgroundColor(color);
         web.setBackgroundColor(color);
         if(Build.VERSION.SDK_INT>=30){
@@ -465,7 +465,7 @@ public final class MainActivity extends CadenceHost {
         String payload=object instanceof String?JSONObject.quote((String)object):String.valueOf(object);
         String script=("window.nativeEvent && window.nativeEvent("+JSONObject.quote(event)+","+payload+")")
             .replace("\u2028","\\u2028").replace("\u2029","\\u2029");
-        runOnUiThread(()->{if(!dead)web.evaluateJavascript(script,null);});
+        runOnUiThread(()->{if(!dead&&web!=null)web.evaluateJavascript(script,null);});
     }
     void warn(String text){send("error",text);}
     private volatile String voiceSet="";
@@ -1359,7 +1359,8 @@ public final class MainActivity extends CadenceHost {
             if(!BridgeGuard.isSafeId(id))return null;
             try{return store.session(id);}catch(Exception e){return null;}
         }
-        @JavascriptInterface public String lastStorageError(){return store.lastError();}
+        private volatile String lastBridgeError="";
+        @JavascriptInterface public String lastStorageError(){return !lastBridgeError.isEmpty()?lastBridgeError:store.lastError();}
         @JavascriptInterface public boolean stage(String rows,boolean first){
             if(rows==null||rows.length()>BridgeGuard.MAX_STAGE_CHARS)return false;
             return store.stage(rows,first);
@@ -1387,13 +1388,14 @@ public final class MainActivity extends CadenceHost {
             catch(JSONException invalid){return "";}
         }
         @JavascriptInterface public boolean commit(String meta,String changes,String removed,int count,String action){
-            if(meta==null||changes==null||removed==null||count<0||!BridgeGuard.isAllowedCommitAction(action))return false;
+            if(meta==null||changes==null||removed==null||count<0||!BridgeGuard.isAllowedCommitAction(action)){lastBridgeError="invalid_commit";return false;}
             boolean replacing="replace".equals(action);
             String next="";
             if(replacing){
-                try{next=new JSONObject(meta).optString("voiceSet21","");}catch(Exception e){return false;}
-                if(!next.isEmpty()&&(stagedVoices==null||!next.equals(stagedVoices.dir.getName())))return false;
+                try{next=new JSONObject(meta).optString("voiceSet21","");}catch(Exception e){lastBridgeError="invalid_commit";return false;}
+                if(!next.isEmpty()&&(stagedVoices==null||!next.equals(stagedVoices.dir.getName()))){lastBridgeError="invalid_commit";return false;}
             }
+            lastBridgeError="";
             if(!automatic.commit(meta,changes,removed,count,action))return false;
             if(replacing){voiceSet=next;forgetStagedVoices();}
             return true;
@@ -1442,7 +1444,15 @@ public final class MainActivity extends CadenceHost {
         }
         @JavascriptInterface public boolean exists(String id){return BridgeGuard.isVoiceId(id)&&audio(id).isFile();}
         @JavascriptInterface public void command(String action,String payload){
-            if(!BridgeGuard.isAllowedCommand(action)||!BridgeGuard.isAllowedPayload(payload))return;
+            if(!BridgeGuard.isAllowedCommand(action))return;
+            if(!BridgeGuard.isAllowedPayload(payload)){
+                runOnUiThread(()->{
+                    if(dead)return;
+                    if(action.startsWith("live")){endLive();send("liveFailure",true);}
+                    else warn("This request is too large to send. Try a shorter transcript or smaller selection.");
+                });
+                return;
+            }
             final String safePayload=payload==null?"{}":payload;
             runOnUiThread(()->{
                 if(dead)return;
@@ -1466,7 +1476,7 @@ public final class MainActivity extends CadenceHost {
                             themePref=next;
                             prefs().edit().putString("theme",next).apply();
                             applyTheme();
-                            web.evaluateJavascript("window.setNight && window.setNight("+nightMode()+")",null);
+                            if(web!=null)web.evaluateJavascript("window.setNight && window.setNight("+nightMode()+")",null);
                             break;
                         }
                         case "exit":finish();break;
@@ -1687,7 +1697,7 @@ public final class MainActivity extends CadenceHost {
         }
     }
     private void navigateBack(){
-        if(!dead)web.evaluateJavascript("window.goBack ? window.goBack() : Device.command('exit','{}')",null);
+        if(!dead&&web!=null)web.evaluateJavascript("window.goBack ? window.goBack() : Device.command('exit','{}')",null);
     }
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed(){navigateBack();} // Android 8–12 and legacy dispatch.

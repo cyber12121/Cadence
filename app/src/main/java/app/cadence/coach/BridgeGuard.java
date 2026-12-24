@@ -9,7 +9,7 @@ import java.util.Set;
 final class BridgeGuard {
     private BridgeGuard() {}
 
-    static final int MAX_COMMAND_PAYLOAD = 262_144;
+    static final int MAX_COMMAND_PAYLOAD = 1_048_576;
     static final int MAX_STAGE_CHARS = 4 * 1024 * 1024;
     static final int MAX_PRUNE_IDS = 10_000;
     static final int MAX_BUNDLE_IDS = 500;
@@ -39,11 +39,11 @@ final class BridgeGuard {
     )));
 
     static final Set<String> ALLOWED_COMMIT_ACTIONS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-        "", "boot", "save", "merge", "replace"
+        "", "boot", "change", "save", "merge", "replace"
     )));
 
     static final Set<String> ALLOWED_CUE_EVENTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-        "tap", "connected", "ended", "correct", "step", "done", "warn"
+        "tap", "connected", "ended", "correct", "success", "step", "done", "warn"
     )));
 
     static boolean isAllowedCommand(String action) {
@@ -72,7 +72,7 @@ final class BridgeGuard {
     }
 
     static int clampSeconds(int seconds) {
-        return Math.max(1, Math.min(600, seconds));
+        return Math.max(1, Math.min(1800, seconds));
     }
 
     static int clampMinute(int minute) {
