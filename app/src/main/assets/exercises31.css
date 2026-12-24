@@ -3,4 +3,4 @@
 .sheet .ex31Tools{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}
 .sheet .ex31Tools .soft{flex:1 1 auto;min-height:48px;min-width:48px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .sheet .ex31Tools .ex31Selected{background:var(--teal);color:var(--on-primary)}
-#ex31Input{display:block;width:100%;margin:8px 0;font-size:1rem;line-height:1.5}
+#ex31Input{display:block;width:100%;margin:8px 0;font-size:var(--t16);line-height:1.5}

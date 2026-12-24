@@ -77,6 +77,7 @@ window.GuidedShadow=(()=>{
    if(phase!=='check')return true;
    phase='';
    result={id:take,guided21:true,text:current.text,zipa21:cleanZipa39(v)||{issue:clean20(v.issue,180)||'Unable to analyse this take.'}};
+   if(typeof recordPronBackground21==='function')recordPronBackground21(result,true);
   }else if(name==='started'&&phase==='wait'){phase='record';tick=setInterval(meterTick,120)}
   else if(name==='stopped'&&phase==='wait'){
    phase='';

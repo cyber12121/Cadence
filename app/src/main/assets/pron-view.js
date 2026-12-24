@@ -582,17 +582,22 @@
       '</p><button ' + btnAttr('pronStart', 'assessment', 'class="psSoftBtn"') + '>' + (assessScore !== null ? 'Retake sound check' : 'Start sound check') + '</button></div></details></div>';
 
     var challengeWords = Array.isArray(model.challengeWords)
-      ? model.challengeWords.filter(function (w) { return typeof w === 'string' && /^[\p{L}'’-]{1,40}$/u.test(w); }).slice(0, 8)
+      ? model.challengeWords.filter(function (w) { return typeof w === 'string' && /^[\p{L}'’-]{1,40}$/u.test(w); }).slice(0, 10)
       : [];
+    var focusSounds = Array.isArray(model.dailyFocusSounds) ? model.dailyFocusSounds.filter(Boolean).slice(0, 3) : [];
+    var challengeSub = focusSounds.length
+      ? 'Prioritising earlier mistakes &amp; ' + focusSounds.map(function (s) { return '/' + esc(s) + '/'; }).join(', ')
+      : '10 daily words adapted from your pronunciation history';
     var challengeCard = '<div class="psRailStep is-plan"><span class="psRailDot" aria-hidden="true"></span>' +
       '<section class="psCard psChallengeCard psBvChallenge">' +
-      '<div class="psChips psBvPreviewChips" role="group" aria-label="Challenge words">' +
+      '<div class="psChips psBvPreviewChips" role="group" aria-label="Today\u2019s 10 words">' +
       challengeWords.map(function (w) {
         return '<button ' + btnAttr('pronDrillWord21', w, 'class="psExChip"') + '>' + esc(w) + '</button>';
       }).join('') + '</div>' +
-      '<span class="psEyebrow">Practice Set</span>' +
-      '<h2 class="psHeroTitle">Challenge Words</h2>' +
-      '<button ' + btnAttr(challengeWords.length ? 'pronChallenges21' : 'pronStart', challengeWords.length ? 'set' : recId, 'class="psCtaBtn psBvCta"') + '>Continue</button>' +
+      '<span class="psEyebrow">Daily Practice · 10 Words</span>' +
+      '<h2 class="psHeroTitle">Today\u2019s 10 Words</h2>' +
+      '<small class="psCardSub">' + challengeSub + '</small>' +
+      '<button ' + btnAttr(challengeWords.length ? 'pronChallenges21' : 'pronStart', challengeWords.length ? 'set' : recId, 'class="psCtaBtn psBvCta"') + '>Start 10-word drill</button>' +
       '</section></div>';
 
     var snap = model.snapshot && typeof model.snapshot === 'object' ? model.snapshot : null;
@@ -609,6 +614,10 @@
         '<ol class="psPrimerSteps"><li><b>1. Listen</b><span>Hear Coach at normal or slow speed.</span></li><li><b>2. Speak</b><span>Record clearly and naturally.</span></li><li><b>3. Tap words</b><span>Tap highlighted words to drill syllables.</span></li></ol>' +
         '</section>'
       : '';
+    var bankRow = '<button ' + btnAttr('pronBankHub21', 'bank', 'class="psAltRow is-bankRow" role="listitem"') + '>' +
+      '<span class="psAltIcon">' + icon('book', 18) + '</span>' +
+      '<span class="psAltText"><strong>Practice bank (All sounds)</strong><small>86 words &amp; 56 sentences grouped by phoneme category</small></span>' +
+      icon('right', 18) + '</button>';
     var weakRow = snap && snap.weakCount > 0
       ? '<button ' + btnAttr('pronWeakDrill21', 'weak', 'class="psAltRow is-weakRow" role="listitem"') + '>' +
         '<span class="psAltIcon">' + icon('mic', 18) + '</span>' +
@@ -623,7 +632,7 @@
       '<h2 class="psPlanHeading">Today\u2019s Plan</h2>' +
       hubCoach +
       '<div class="psPlanRail">' + assessRow + challengeCard + '</div>' +
-      '<div class="psAltList psBvAlts" role="list" aria-label="More pronunciation practice">' + weakRow + altRows + '</div>' +
+      '<div class="psAltList psBvAlts" role="list" aria-label="More pronunciation practice">' + bankRow + weakRow + altRows + '</div>' +
       '<div class="psHubFoot"><button ' + btnAttr('pronScale21', 'scale', 'class="psSoftBtn"') + '>' +
       icon('scale', 18) + '<span>Scoring scale</span></button></div>' +
       '</div>';
@@ -929,6 +938,7 @@
   }
 
   function renderPracticeScreen(model, guard, progress, phase, prompt, itemId, ev, hostControls, markedTarget, matchGauge) {
+    var isHosted = Boolean(hostControls || model.hosted);
     var skill = str(model.skill || 'pronunciation').toLowerCase();
     var skillLabel = SKILL_LABELS[skill] || 'Practice';
     var checking = phase === 'checking';
@@ -945,8 +955,8 @@
     var header = '<header class="psHeader psHeader--compact">' +
       '<button ' + btnAttr('pronDone', itemId, 'class="psIconBtn" aria-label="Close practice"') + '>' + icon('close', 22) + '</button>' +
       (progress.hasTotal ? renderProgressBar(progress) : '<span class="psHeaderLabel">' + esc(skillLabel) + '</span>') +
-      (hostControls && review ? '<button ' + btnAttr('pronMark21',itemId,'class="psIconBtn psBookmark" aria-label="Bookmark take" aria-pressed="'+!!model.bookmarked+'"') + '>' + icon('bookmark',20) + '</button>' : '') +
-      (hostControls && !recording && !checking && !review ? '<button ' + btnAttr('pronScale21','scale','class="psIconBtn" aria-label="Scoring scale"') + '>' + icon('scale',20) + '</button>' : '') +
+      (isHosted && review ? '<button ' + btnAttr('pronMark21',itemId,'class="psIconBtn psBookmark" aria-label="Bookmark take" aria-pressed="'+!!model.bookmarked+'"') + '>' + icon('bookmark',20) + '</button>' : '') +
+      (isHosted && !recording && !checking && !review ? '<button ' + btnAttr('pronScale21','scale','class="psIconBtn" aria-label="Scoring scale"') + '>' + icon('scale',20) + '</button>' : '') +
       '</header>';
 
     if (model.complete) {
@@ -974,7 +984,7 @@
     if (skill === 'video' || skill === 'shadowing') {
       extraParts.push(renderVideoClipList(model.items, itemId));
     }
-    if (skill === 'twisters' && !hostControls) {
+    if (skill === 'twisters' && !isHosted) {
       extraParts.push('<div class="psBadge is-neutral">Clarity focus \u00b7 one phrase at a time</div>');
     }
     if (prompt.contrast) {
@@ -993,7 +1003,7 @@
     var feedbackBlock;
     if (ev.valid && (ev.hasScore || ev.observations.length)) {
       feedbackBlock = '<div class="psFeedback">' +
-        (hostControls ? '' : renderGauge(ev)) +
+        (isHosted ? '' : renderGauge(ev)) +
         renderObservations(ev) +
         '<button ' + btnAttr('pronTip', itemId, 'class="psTipTrigger"') + '>' +
         icon('info', 18) + '<span>Coach tip</span></button>' +
@@ -1019,36 +1029,38 @@
     else if (phase === 'error') coachState = 'That take did not come through. Try again.';
     else if (review) coachState = str(model.coachMessage || model.cue) || 'Compare your take with Coach, then try again.';
     else coachState = cueText;
-    var coachBubble = hostControls ? '<div class="psCoachBubble' + (recording && !model.paused ? ' is-listening' : '') + '" role="status" aria-live="polite">' +
+    var coachBubble = isHosted ? '<div class="psCoachBubble" role="status" aria-live="polite">' +
       '<span class="psCoachAvatar" aria-hidden="true">' + icon('coach', 18) + '</span>' +
       '<span class="psCoachBubbleText">' + esc(coachState) + '</span></div>' : '';
-    var verdictPill = '';
-    if (hostControls && review && model.verdict && model.verdict.label) {
-      verdictPill = '<div class="psVerdictPill is-' + esc(model.verdict.tone || 'neutral') + '">' + esc(model.verdict.label) + '</div>';
-    }
+    var respellingHtml = isHosted && review && model.respellingHtml ? model.respellingHtml : '';
     var reviewCards = '';
-    if (hostControls && review) {
-      var focusBtn = model.focusWord && model.focusWord.word
-        ? '<button ' + btnAttr('pronWord21', String(model.focusWord.index), 'class="psTipTrigger psFocusWordBtn"') + '>' + icon('coach',16) + '<span>Focus: “' + esc(model.focusWord.word) + '”</span></button>'
-        : '<button ' + btnAttr('pronTip',itemId,'class="psTipTrigger"') + '>' + icon('info',16) + '<span>' + (model.hasStress ? 'Stress tip' : 'Coach tip') + '</span></button>';
+    var wordDrillBtn = (isHosted && model.canDrillWords && !recording && !checking)
+      ? '<button ' + btnAttr('pronSentenceWords21', itemId, 'class="psSoftBtn"') + '>' + icon('grid', 16) + '<span>Practice each word' + (model.sentenceWordCount > 1 ? ' (' + model.sentenceWordCount + ')' : '') + '</span></button>'
+      : '';
+    if (isHosted && review) {
+      var tipLabel = model.hasStress ? 'Stress tip' : 'Coach tip';
       reviewCards = '<div class="psInlineTips">' +
-        focusBtn +
-        (model.hasBreakdown ? '<button ' + btnAttr('pronBreakdown21',itemId,'class="psSoftBtn"') + '>Breakdown ' + icon('right',16) + '</button>' : '') +
+        '<button ' + btnAttr('pronTip', itemId, 'class="psTipTrigger psCoachTipBtn"') + '>' + icon('coach', 16) + '<span>' + esc(tipLabel) + '</span></button>' +
+        wordDrillBtn +
         '</div>';
+    } else if (wordDrillBtn) {
+      reviewCards = '<div class="psInlineTips">' + wordDrillBtn + '</div>';
     }
 
     var body = '<div class="psBody psPracticeBody' + (review ? ' is-bvReview' : '') + '">' +
       '<div class="psCueStrip">' + (coachBubble || '<p class="psCue">' + esc(cueText) + '</p>') + '</div>' +
       extraParts.join('') +
       (targetText ? '<div class="psTargetStage' + (review ? ' is-bvReviewStage' : '') + '">' +
-        (hostControls ? (matchGauge || renderGauge(ev)) + verdictPill : '') + (markedTarget || '<div class="psTarget ' + (isWord ? 'is-word' : 'is-phrase') + '">' + esc(targetText) + '</div>') +
+        (isHosted ? (matchGauge || renderGauge(ev)) : '') +
+        (markedTarget || '<div class="psTarget ' + (isWord ? 'is-word' : 'is-phrase') + '">' + esc(targetText) + '</div>') +
+        respellingHtml +
         reviewCards +
-        (prompt.ipa ? '<div class="psIpa">' + esc(prompt.ipa) + '</div>' : '') +
+        (prompt.ipa && !respellingHtml ? '<div class="psIpa">' + esc(prompt.ipa) + '</div>' : '') +
         '</div>' : '') +
       patternHtml +
       mouthCue +
-      (hostControls ? '' : feedbackBlock) +
-      (hostControls || renderPhaseStatus(phase, model.error || model.errorMessage, skill)) +
+      (isHosted ? '' : feedbackBlock) +
+      (isHosted ? (hostControls || '') : renderPhaseStatus(phase, model.error || model.errorMessage, skill)) +
       '</div>';
 
     var playbackRow = '<div class="psPlaybackRow">' +
@@ -1056,11 +1068,11 @@
       icon('coach', 20) + '<span>Coach</span></button>' +
       '<button ' + btnAttr('pronYou', itemId, 'class="psPillBtn"' + (canReplay ? '' : ' disabled')) + '>' +
       icon('you', 20) + '<span>You</span></button>' +
-      (hostControls ? '<button ' + btnAttr('pronSpeed21',itemId,'class="psPillBtn psSpeed" aria-label="Playback speed '+esc(model.speed||1)+' times"'+(checking?' disabled':'')) + '>' + esc(model.speed||1) + '×</button>' : '') +
+      (isHosted ? '<button ' + btnAttr('pronSpeed21',itemId,'class="psPillBtn psSpeed" aria-label="Playback speed '+esc(model.speed||1)+' times"'+(checking?' disabled':'')) + '>' + esc(model.speed||1) + '×</button>' : '') +
       '</div>';
 
     if (recording) {
-      playbackRow = '<div class="psListenPill" role="status"><span class="psListenDot" aria-hidden="true"></span><strong>'+(model.paused?'Paused':'Listening\u2026')+'</strong><small id="vadHint">'+(model.paused?'Tap Resume to continue':'Listening for your voice')+'</small></div>';
+      playbackRow = '<div class="psListenPill is-minimal" role="status"><span class="psListenDot" aria-hidden="true"></span><strong>'+(model.paused?'Paused':'Listening\u2026')+'</strong></div>';
     }
     var actionRow;
     if (recording) {
@@ -1227,11 +1239,12 @@
     gaugeModel.agreementOnly = !!m.agreementOnly;
     if (m.band && typeof m.band === 'object') gaugeModel.band = m.band;
     if (m.delta && typeof m.delta === 'object') gaugeModel.delta = m.delta;
-    var matchGauge = hostControls && phase === 'review' && Number.isFinite(zipaScore)
+    var isHosted = Boolean(hostControls || m.hosted);
+    var matchGauge = isHosted && phase === 'review' && Number.isFinite(zipaScore)
       ? renderGauge(gaugeModel) : '';
 
     var inner = '';
-    if (screen === 'assessment' && !hostControls) {
+    if (screen === 'assessment' && !isHosted) {
       inner = renderAssessmentScreen(m, guard, progress, phase, prompt, itemId, hostControls, markedTarget, matchGauge);
     } else if (screen === 'strengths' || screen === 'focus') {
       inner = renderStrengthsOrFocus(screen, m, guard, progress);

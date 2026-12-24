@@ -62,7 +62,8 @@ function categoryItems(cat){
   ...thinking10.map(([t],i)=>({title:t,sub:'Think in English · Unprepared',icon:'mic',a:'think10',v:String(i)}))
  ];
  if(cat==='pron'||cat==='listen')return [
-  {title:'Pronunciation coach',sub:'Today\u2019s plan, challenge words and offline ZIPA scoring',icon:'mic',a:'coach21',v:''},
+  {title:'Today\u2019s 10 words',sub:'Daily drill from earlier mistakes and repeated weak sounds',icon:'target',a:'pronDaily10Start21',v:''},
+  {title:'Pronunciation coach',sub:'Today\u2019s plan, daily 10 words and offline ZIPA scoring',icon:'mic',a:'coach21',v:''},
   {title:'Practice bank (All sounds)',sub:'Words and sentences grouped across all English phonemes',icon:'book',a:'pronBankHub21',v:''},
   {title:'Retry weak words',sub:'Drill words that scored below 70%',icon:'target',a:'pronWeakDrill21',v:''},
   {title:'Just speak (30s)',sub:'Talk freely for 30 seconds and review your clarity',icon:'chat',a:'pronJustSpeak21',v:''},

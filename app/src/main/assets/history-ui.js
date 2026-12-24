@@ -120,7 +120,7 @@ function historyPage(){
    const hay=[r.own?.title,r.esl23?.title,r.prompt,r.heading,r.mode==='shadow'?r.text:'',r.goal,C.modes[r.mode]?.[0]].filter(Boolean).join(' ').toLowerCase();
    return hay.includes(q);
   };
-  const allLog=state.log.filter(r=>!r.noHistory&&(historyModes.has(r.mode)||r.audioReview23||isFeedback(r)||typed28(r)));
+  const allLog=state.log.filter(r=>!r.noHistory&&r.mode!=='shadow'&&r.role!=='sound'&&!target21(r.phone21)&&!r.soundKey&&(historyModes.has(r.mode)||r.audioReview23||isFeedback(r)||typed28(r)));
   const typedOrFilter=historyFilter==='all'?allLog:allLog.filter(r=>historyKind(r)===historyFilter);
   const mainLog=q?typedOrFilter.filter(matchesHistorySearch):typedOrFilter;
   let end=Math.min(mainLog.length,historySize);

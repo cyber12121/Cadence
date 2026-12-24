@@ -59,6 +59,7 @@ final class PiperTts {
 
     private static final String PREFS = "cadence_piper_tts";
     private static final String KEY_ACTIVE = "active_voice";
+    private static final String KEY_USER_SYSTEM = "user_chose_system_tts";
     static final String BUNDLED_VOICE_ID = "en_US-lessac-medium";
     static final String BUNDLED_ASSET = "piper/en_US-lessac-medium.zip";
     private static final String KEY_BUNDLED_EXTRACTED = "bundled_extracted_" + BUNDLED_VOICE_ID;
@@ -119,23 +120,25 @@ final class PiperTts {
     }
 
     /**
-     * One-time background extraction of the bundled Piper voice pack asset.
-     * Turns it on automatically on first install, while respecting later removal
-     * or switching back to Android system voice.
+     * One-time background extraction of the bundled Piper female voice pack asset.
+     * Activates en_US-lessac-medium automatically on install/upgrade unless the user
+     * explicitly switched back to Android system voice in Settings.
      */
     void ensureBundledVoiceAsync() {
         if (released || !engineBundled || installing) return;
+        boolean userChoseSystem = prefs.getBoolean(KEY_USER_SYSTEM, false);
+        String current = prefs.getString(KEY_ACTIVE, "");
         if (isVoiceInstalled(BUNDLED_VOICE_ID)) {
             if (!prefs.getBoolean(KEY_BUNDLED_EXTRACTED, false)) {
                 prefs.edit().putBoolean(KEY_BUNDLED_EXTRACTED, true).apply();
             }
-            if (!prefs.contains(KEY_ACTIVE)) {
+            if ((current == null || current.isEmpty()) && !userChoseSystem) {
                 prefs.edit().putString(KEY_ACTIVE, BUNDLED_VOICE_ID).apply();
                 notifyStateChanged();
             }
             return;
         }
-        if (prefs.getBoolean(KEY_BUNDLED_EXTRACTED, false)) return;
+        if (prefs.getBoolean(KEY_BUNDLED_EXTRACTED, false) && userChoseSystem) return;
         installing = true;
         Thread t = new Thread(() -> {
             boolean changed = false;
@@ -143,7 +146,8 @@ final class PiperTts {
                 if (released) return;
                 String id = importZip(in, BUNDLED_VOICE_ID + ".zip");
                 SharedPreferences.Editor ed = prefs.edit().putBoolean(KEY_BUNDLED_EXTRACTED, true);
-                if (!prefs.contains(KEY_ACTIVE) || BUNDLED_VOICE_ID.equals(prefs.getString(KEY_ACTIVE, ""))) {
+                String activeNow = prefs.getString(KEY_ACTIVE, "");
+                if (!userChoseSystem && (activeNow == null || activeNow.isEmpty() || BUNDLED_VOICE_ID.equals(activeNow))) {
                     ed.putString(KEY_ACTIVE, id);
                 }
                 ed.apply();
@@ -189,11 +193,11 @@ final class PiperTts {
     boolean setActiveVoice(String voiceId) {
         String clean = voiceId == null ? "" : voiceId.trim();
         if (clean.isEmpty()) {
-            prefs.edit().putString(KEY_ACTIVE, "").apply();
+            prefs.edit().putString(KEY_ACTIVE, "").putBoolean(KEY_USER_SYSTEM, true).apply();
             return true;
         }
         if (!isValidVoiceId(clean) || !isVoiceInstalled(clean)) return false;
-        prefs.edit().putString(KEY_ACTIVE, clean).apply();
+        prefs.edit().putString(KEY_ACTIVE, clean).putBoolean(KEY_USER_SYSTEM, false).apply();
         return true;
     }
 
