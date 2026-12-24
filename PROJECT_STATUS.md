@@ -9,6 +9,8 @@
 
 ## Recent log
 
+- 2026-12-24 07:08 main | Simplified Review screen (`coach22.js`, `review.js`): merged duplicate `Compare answers` blocks into a single next-level rewrite, removed Focus/Strengths truncation accordions, `takeawayDiff`, `Other examples` A1–C2 dump, `coachEvidence28`/`progressSince22`/`turnEvidence28`/`episodeReport10` bloat, flattened Fix cards from 3 nested accordions to 1, and streamlined Practice + bottom `Session details and actions` | Gemini | `node --check`, 9/9 Node suites (`ui_test.js`, `live_test.js`, `memory_test.js`, `feedback_test.js`, `grammar_test.js`, `p0_overhaul_test.js` 23/23, `phase11_feedback_bench.js`, `roadmap_test.js`, `test.js`), `git diff --check` PASS
+
 - 2026-12-24 05:22 main | Schema-locked Grammar `chapter` (9-value `enum`) and Vocab/Phrases `category` (12-value `enum`) in `Coach.java`, added anti-subject/topic rule to `PATTERNS` & `ERROR_CHECK`, and added both fields to `LEARNING_FIELDS` | Gemini | `javac` 35/35 PASS
 
 - 2026-12-24 05:12 main | Category-wise Vocabulary & Phrases grouping in Mistakes (AI `category` field in `Coach.java` + offline `C.vocabChapter()`/`C.phraseChapter()` fallbacks in `course.js` + collapsed category accordions in `mistakes-ui.js`) | Gemini | `javac` 35/35 PASS, `node --check`, unit assertions PASS, `ui_test.js`, `feedback_test.js`, `p0_overhaul_test.js` (23/23), `phase11_feedback_bench.js`, `test.js`, `git diff --check` PASS

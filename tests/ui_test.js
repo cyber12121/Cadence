@@ -23,7 +23,7 @@ const cases={
  examRead:'translation',examUsage:'Use of English',examWrite:'Your answer',examWritten:'Self-review',
  examHub:'Mini mocks',examPaper:'What disappointed',examScore:'Listening review',examTalk:'speakMicBtn',
  voiceSetup:'Conversation voice',challenges:'Negotiation',listening:'Listen first',quiz:'Listening check',skillMap:'Speaking and listening',weekly:'speakStage',longPlan:'todayRevision',deepGrammar:'Grammar in conversation',usage:'Live previews',checkReport:'Fluency · audio',
- coachPreview:'phrases · 5',coachReport:'No recurring mistakes',coachPlan:'4 exercises',coachRewrites:'C2 example',coachWords:'call ahead',coachPatterns:'2 reports',coachSounds:'2 targets',
+ coachPreview:'phrases · 5',coachReport:'No recurring mistakes',coachPlan:'4 exercises',coachRewrites:'B2 example',coachWords:'call ahead',coachPatterns:'2 reports',coachSounds:'2 targets',
  geminiReport:'Review for Gemini',geminiConsent:'Send to Gemini',feedbackForm:'Copy prompt',feedbackPreview:'Save and use for practice',feedbackSaved:'Study unit 5',feedbackNote:'Saved in Progress',
  shadow:'Shadowing',debate:'Defend a position',check:'B2 challenge',placement:'Starting point',review:'Try a new situation',retell:'Retell it without reading',switch:'Informal to formal',vocab:'Use new phrases',upgrade:'Rephrase',
  noKey:'Add Google API key',soloReport:'Try again',providers:'Test connection',voiceTest:'Test prompt',catalog:'Search models',

@@ -219,7 +219,7 @@ vm.runInContext('('+function(){
  assert.ok(!isDraft());assert.equal(item.ai.corrections.length,1);assert.equal(item.ai.levels.clarity,null);
  assert.equal(item.ai.levels.fluency,null);assert.equal(item.ai.levels.accuracy,'B1');
  assert.equal(item.ai.confidence,'medium');assert.equal(C.estimate(item),'');assert.equal(C.errors(state).length,1);
- assert.match($('app').innerHTML,/Your practice plan/);assert.match($('app').innerHTML,/C1 example/);
+ assert.match($('app').innerHTML,/Your practice plan/);assert.match($('app').innerHTML,/B2 example/);
  assert.equal(item.ai.promptVersion,REVIEW_PROMPT_VERSION);
  const reportHtml=$('app').innerHTML;
  assert.ok(reportHtml.indexOf('id="facts22"')>=0&&reportHtml.indexOf(item.ai.promptVersion)>reportHtml.indexOf('id="facts22"'));

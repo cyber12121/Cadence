@@ -1,137 +1,274 @@
-.dayCard {
- border: 1px solid var(--border);
- border-radius: var(--radius);
- background: var(--white);
+:root {
+ --today-bg: #f8f9fc;
+ --today-card: #f1f3f9;
+ --today-surface: #e9ecf5;
+ --today-surface-high: #e0e4f0;
+ --today-nav: #ffffff;
+ --today-border: #d0d5e3;
+ --today-ink: #161822;
+ --today-muted: #52586e;
+ --today-primary: #a13b4e;
+ --today-on-primary: #ffffff;
+ --today-primary-container: #fce8ec;
+ --today-on-primary-container: #6b1628;
 }
+:root[data-theme=dark] {
+ --today-bg: #12141e;
+ --today-card: #181b28;
+ --today-surface: #1e2232;
+ --today-surface-high: #262b3e;
+ --today-nav: #0c0e16;
+ --today-border: #272c3f;
+ --today-ink: #f0f2f8;
+ --today-muted: #9ba2b8;
+ --today-primary: #f47c8e;
+ --today-on-primary: #2b0810;
+ --today-primary-container: #382029;
+ --today-on-primary-container: #ffb2bb;
+}
+:root[data-theme=focus] {
+ --today-bg: var(--paper);
+ --today-card: var(--white);
+ --today-surface: var(--surface);
+ --today-surface-high: var(--surface-2);
+ --today-nav: var(--white);
+ --today-border: var(--border);
+ --today-ink: var(--ink);
+ --today-muted: var(--gray);
+ --today-primary: var(--primary);
+ --today-on-primary: var(--on-primary);
+ --today-primary-container: var(--pale);
+ --today-on-primary-container: var(--primary);
+}
+
+body:has(.todayEditorial) {
+ background: var(--today-bg);
+ color: var(--today-ink);
+}
+
+.dayCard {
+ border: 1px solid var(--today-border);
+ border-radius: var(--radius);
+ background: var(--today-card);
+ color: var(--today-ink);
+ overflow: hidden;
+}
+:root[data-theme=dark] .dayCard { border-color: transparent; }
 
 .dayHeader {
  display: flex;
  flex-wrap: nowrap;
- align-items: center;
+ align-items: flex-start;
  justify-content: space-between;
- gap: 12px;
- padding: 16px 16px 14px;
+ gap: 8px;
+ padding: 16px 16px 12px;
 }
 
-.dayHeader > div { min-width: 0; flex: 1 1 auto; }
+.dayHeader > div:first-child { min-width: 0; flex: 1 1 auto; }
 
 .dayHeader h1 {
  margin: 0;
- font-size: 1.5rem;
- line-height: 1.25;
+ font-size: var(--t20);
+ line-height: 1.3;
+ font-weight: var(--w600);
+ letter-spacing: -.01em;
+ color: var(--today-ink);
  text-wrap: balance;
 }
 
 .dayHeader p,
 .dayActivity p,
-.dayDetails p { margin: 4px 0 0; }
-.dayHeader p { color: var(--gray); font-size: var(--t14); line-height: 1.45; }
+.dayDetails p { margin: 2px 0 0; }
+.dayHeader p { color: var(--today-muted); font-size: var(--t13); line-height: 1.45; }
+
+.dayHeaderChips {
+ display: flex;
+ align-items: center;
+ gap: 4px;
+ flex: none;
+}
 
 .dayTheme {
  margin: 0;
- padding: 0 16px 16px;
- color: var(--gray);
- font-size: var(--t14);
- line-height: 1.5;
+ padding: 0 16px 12px;
+ color: var(--today-muted);
+ font-size: var(--t13);
+ line-height: 1.45;
 }
 
 .dayTheme b,
-.dayResults b { color: var(--ink); }
+.dayResults b { color: var(--today-ink); }
 
-.dayTimeButton, .dayTextButton { min-height: 48px; min-width: 48px; }
+.dayTimeButton, .dayLevelChip, .dayTextButton { min-height: 48px; min-width: 48px; }
 .dayTimeButton {
  flex: none;
- padding: 0 14px;
- border: 1px solid var(--border);
- border-radius: var(--control-radius);
- background: var(--paper);
- color: var(--ink);
- font-size: var(--t14);
- font-weight: var(--w600);
+ gap: 4px;
+ padding: 0 10px;
+ border: 0;
+ border-radius: 8px;
+ background: var(--today-surface);
+ color: var(--today-muted);
+ font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
+ font-size: var(--t12);
+ font-weight: var(--w500);
  font-variant-numeric: tabular-nums;
 }
+.dayTimeButton:hover { color: var(--today-ink); }
+
+.dayLevelChip {
+ flex: none;
+ gap: 2px;
+ padding: 0 10px;
+ border: 0;
+ border-radius: 8px;
+ background: var(--today-primary-container);
+ color: var(--today-on-primary-container);
+ font-size: var(--t12);
+ font-weight: var(--w600);
+}
+.dayLevelChip:hover { opacity: .9; }
 
 .dayActivity {
  display: grid;
- gap: 14px;
- padding: 18px 16px;
- border-top: 1px solid var(--border);
+ gap: 10px;
+ padding: 14px 16px 12px;
+ border-top: 1px solid var(--today-border);
 }
-.dayActivity h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
-.dayActivity p { margin: 0; color: var(--gray); font-size: var(--t15); line-height: 1.55; }
-
-.dayStepTime {
+.dayActivityHead {
  display: flex;
  align-items: center;
- gap: 6px;
- color: var(--teal);
+ justify-content: space-between;
+ gap: 8px;
+}
+.dayActivity h2 { margin: 0; font-size: var(--t16); line-height: 1.35; font-weight: var(--w600); color: var(--today-ink); min-width: 0; }
+.dayActivity p { margin: 0; color: var(--today-muted); font-size: var(--t13); line-height: 1.45; }
+
+.dayStepTime {
+ display: inline-flex;
+ align-items: center;
+ gap: 4px;
+ flex: none;
+ color: var(--today-primary);
+ font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
+ font-size: var(--t12);
+ font-weight: var(--w500);
+ font-variant-numeric: tabular-nums;
 }
 
 .dayPrimary svg { order: 1; }
-.dayActivity .dayPrimary { min-height: 48px; margin: 2px 0 0; border-radius: 6px; }
+.dayActivity .dayPrimary {
+ min-height: 48px;
+ margin: 4px 0 0;
+ border-radius: 12px;
+ background: var(--today-primary);
+ color: var(--today-on-primary);
+ font-size: var(--t14);
+ font-weight: var(--w600);
+}
 
 .dayProgress {
- display: grid;
- gap: 6px;
+ display: flex;
+ align-items: center;
+ gap: 8px;
  margin-top: 2px;
  font-variant-numeric: tabular-nums;
 }
 
+.dayProgress small {
+ flex: none;
+ font-size: var(--t13);
+ color: var(--today-muted);
+}
+
 .dayProgress progress {
  display: block;
+ flex: 1 1 auto;
  width: 100%;
- height: 6px;
+ height: 4px;
  overflow: hidden;
  border: 0;
  border-radius: var(--pill-radius);
- accent-color: var(--primary);
- background: var(--chart-track);
+ accent-color: var(--today-primary);
+ background: var(--today-surface-high);
 }
 
-.dayProgress progress::-webkit-progress-bar { background: var(--chart-track); }
-.dayProgress progress::-webkit-progress-value { background: var(--primary); }
+.dayProgress progress::-webkit-progress-bar { background: var(--today-surface-high); }
+.dayProgress progress::-webkit-progress-value { background: var(--today-primary); border-radius: var(--pill-radius); }
+
+.dayDetails {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ border-top: 1px solid var(--today-border);
+ padding: 4px 16px;
+}
 
 .dayDetails details {
  margin: 0;
  padding: 0;
  border: 0;
- border-top: 1px solid var(--border);
  border-radius: 0;
  background: transparent;
  box-shadow: none;
+ min-width: 0;
+}
+
+.dayDetails details:only-child,
+.dayDetails details[open] {
+ grid-column: 1 / -1;
+}
+
+.dayDetails details:not([open]) + details:not([open]) {
+ border-inline-start: 1px solid var(--today-border);
+ padding-inline-start: 12px;
+}
+
+.dayDetails details:first-child:not(:only-child):not([open]) {
+ padding-inline-end: 12px;
+}
+
+.dayDetails details[open] + details {
+ border-top: 1px solid var(--today-border);
 }
 
 .dayDetails summary {
  display: flex;
  min-height: 48px;
- padding: 0 16px;
- border-radius: var(--control-radius);
+ padding: 0;
+ border-radius: 8px;
  justify-content: space-between;
  align-items: center;
- gap: 8px;
- color: var(--teal);
- font-size: var(--t14);
- font-weight: var(--w700);
+ gap: 6px;
+ color: var(--today-primary);
+ font-size: var(--t12);
+ font-weight: var(--w600);
  cursor: pointer;
  list-style: none;
+}
+
+.dayDetails summary > span {
+ min-width: 0;
+ overflow: hidden;
+ text-overflow: ellipsis;
+ white-space: nowrap;
 }
 
 .dayDetails summary:focus-visible,
 .dayDifficulty button:focus-visible,
 .dayTimeButton:focus-visible,
+.dayLevelChip:focus-visible,
 .dayTextButton:focus-visible {
  outline: 2px solid var(--focus);
  outline-offset: -2px;
 }
 
 .dayDetails summary::-webkit-details-marker { display: none; }
-.dayDetails summary svg { flex: none; }
+.dayDetails summary svg { flex: none; color: var(--today-primary); }
 @media (prefers-reduced-motion: no-preference) {
  .dayDetails summary svg { transition: transform .16s ease; }
 }
 .dayDetails details[open] > summary svg { transform: rotate(90deg); }
-.dayDetails details > p { margin: 0 16px 12px; color: var(--gray); font-size: var(--t14); line-height: 1.5; }
-.dayDetails details > :is(ol,ul,small) { margin-inline: 16px; }
+.dayDetails details > p { margin: 0 0 12px; color: var(--today-muted); font-size: var(--t13); line-height: 1.5; }
+.dayDetails details > :is(ol,ul,small) { margin-inline: 0; }
 
 .dayAgendaList,
 .dayLanguageList {

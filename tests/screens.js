@@ -213,12 +213,12 @@ function snap(){
    if(view==='coachSounds'){go('progress');act('tutor')}
    const sectionId={coachPlan:'reportPlan',coachRewrites:'rewrites',coachWords:'studyPhrases',coachPatterns:'patterns',coachSounds:'tracker'}[view];
    if(sectionId){
-    if(view==='coachPlan'||view==='coachRewrites')$('analysis22').open=true;
-    const section=$(sectionId);section.open=true;
+     if(view==='coachPlan'||view==='coachRewrites')$('analysis22')&&($('analysis22').open=true);
+     const section=$(sectionId);section&&(section.open=true);
     if(view==='coachSounds'){
      const first=section.querySelector?.('.soundRecord');if(first)first.open=true;
     }
-    section.scrollIntoView?.();
+     section?.scrollIntoView?.();
    }
  }
  if(['feedbackForm','feedbackPreview','feedbackSaved','feedbackNote'].includes(view)){

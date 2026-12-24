@@ -31,9 +31,9 @@ const DayView = (() => {
 
  function language(pack, stats, active) {
   if (!pack?.length) return '';
-  const label=active?'Words and expressions':'Today’s language';
+  const label=active?'Words & expressions':'Today’s language';
   return `<details id="dayLanguage">
-   <summary><span>${esc(label)}</span> ${ic('right', 18)}</summary>
+   <summary><span>${esc(label)}</span> ${ic('right', 16)}</summary>
    <ul class="dayLanguageList" role="list">${pack.map((item,i) => {
     const info = [item.kind, item.due ? 'Due for review' : item.stage].filter(Boolean).join(' · ');
     const actions = item.id ? `<div class="dayLangActions">${btn('say','Listen','dayTextButton','sound',item.term)}${btn('dayWord','Practise','dayTextButton','arrow',item.id)}</div>` : '';
@@ -71,18 +71,21 @@ const DayView = (() => {
   const done = steps.filter(step => step.status === 'done').length;
   const skipped = steps.filter(step => step.status === 'skipped').length;
   const heading = current ? current.title : skipped ? 'No activities left today' : 'Lesson complete';
-  const progress = `${done} of ${steps.length} completed${skipped ? ` · ${skipped} skipped` : ''}`;
-  const time = `<span>${esc(plan.minutes)} min</span><span class="dayVisuallyHidden"> · Change lesson preferences</span>${ic('settings', 18)}`;
+  const progress = `${done} of ${steps.length}${skipped ? ` · ${skipped} skipped` : ''}`;
+  const time = `<span>${esc(plan.minutes)} min</span><span class="dayVisuallyHidden"> · Change lesson preferences</span>${ic('settings', 16)}`;
+  const levelChip = typeof state !== 'undefined' && state.level ? btn('chooseLevel', `<span>${esc(state.level)}</span>${ic('right', 14)}`, 'dayLevelChip') : '';
 
   return `<section class="dayCard" aria-labelledby="dayHeading">
    <div class="dayHeader">
     <div><h1 id="dayHeading">Today’s lesson</h1><p>${esc(plan.singleFocus?'Speaking':focusNames[plan.focus])} · ${esc(plan.target)} goal</p></div>
-    ${btn('dayPrefs', time, 'dayTimeButton')}
+    <div class="dayHeaderChips">${btn('dayPrefs', time, 'dayTimeButton')}${levelChip}</div>
    </div>
    ${!plan.singleFocus && plan.theme ? `<p class="dayTheme">${esc(plan.theme)}</p>` : ''}
    <div class="dayActivity">
-    ${current ? `<small class="dayStepTime">${ic('clock', 16)} ${esc(current.minutes)} min</small>` : ''}
-    <h2>${current?.key==='learn'&&plan.singleFocus?btn('dayStart',esc(heading),'dayLearnTitle','','learn'):esc(heading)}</h2>
+    <div class="dayActivityHead">
+     <h2>${current?.key==='learn'&&plan.singleFocus?btn('dayStart',esc(heading),'dayLearnTitle','','learn'):esc(heading)}</h2>
+     ${current ? `<small class="dayStepTime">${ic('clock', 15)} <span>${esc(current.minutes)} min</span></small>` : ''}
+    </div>
     ${current?.detail ? `<p>${esc(current.detail)}</p>` : ''}
     ${current ? btn('dayStart', done || skipped ? 'Continue lesson' : 'Start lesson', 'btn dayPrimary', 'arrow', current.key) : ''}
     <div class="dayProgress">
@@ -95,7 +98,7 @@ const DayView = (() => {
    <div class="dayDetails">
     ${plan.singleFocus && current && steps[0]?.key!=='review' ? language(plan.pack,plan.ledgerSummary,true) : ''}
     ${steps.length ? `<details id="dayAgenda"${!current ? ' open' : ''}>
-     <summary>${!current && done ? 'Revisit lesson plan' : 'Lesson plan'} ${ic('right', 18)}</summary>
+     <summary><span>${!current && done ? 'Revisit lesson plan' : 'Lesson plan'}</span> ${ic('right', 16)}</summary>
      <ol class="dayAgendaList" role="list">${agenda(steps, current)}</ol>
     </details>` : ''}
     ${!plan.singleFocus || !current ? language(plan.pack,plan.ledgerSummary) : ''}

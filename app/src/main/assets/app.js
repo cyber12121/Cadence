@@ -152,10 +152,15 @@ function todayRevisionItems(scope,now=Date.now()){
  return session?dayReviewItems36([session]):{grammar:[],words:[]};
 }
 function todayRevisionRow(label,detail,scope,count,murphy=false){
+ if(murphy){
+  return '<button type="button" class="todayRevRow isMurphy" data-a="murphyReview" data-v="'+esc(scope)+
+   '" aria-label="'+esc('Practise chapter · '+label)+'"><span class="todayRevName">'+esc(label)+
+   '</span><span class="todayRevMurphyEnd"><small>'+esc(detail)+'</small>'+ic('right',16)+'</span></button>';
+ }
  const action=(name,title,icon,chip='',style='')=>'<button class="todayRevBtn'+style+'" data-a="'+name+
-  '" data-v="'+esc(scope)+'" aria-label="'+esc(title+' · '+label)+'" title="'+esc(title)+'">'+ic(icon,18)+(chip?'<span>'+esc(chip)+'</span>':'')+'</button>';
- const multi=!murphy&&count>0;
- const actions=murphy?action('murphyReview','Practise chapter','book','Practise'):multi?action('todayRevQuiz','Practice now','book','Quiz')+
+  '" data-v="'+esc(scope)+'" aria-label="'+esc(title+' · '+label)+'" title="'+esc(title)+'">'+ic(icon,16)+(chip?'<span>'+esc(chip)+'</span>':'')+'</button>';
+ const multi=count>0;
+ const actions=multi?action('todayRevQuiz','Practice now','book','Quiz')+
   action('todayRevLive','Practise with Gemini Live','mic','Speak',' isLive'):action('history','Open session','right','Open');
  return '<div class="todayRevRow'+(multi?' isMulti':'')+'"><div class="todayRevMeta"><b class="todayRevName">'+esc(label)+
   '</b><small>'+esc(detail)+'</small></div><div class="todayRevActions">'+actions+'</div></div>';
@@ -174,7 +179,7 @@ function todayRevision(now=Date.now()){
  };
  const chapterRows=chapters.map(({id,count})=>{
   const exercises=(murphyUnits()[id-1]?.parts[1]?.match(/class="mu-exercise[\s"]/g)||[]).length;
-  const detail=exercises?exercises+(exercises===1?' exercise':' exercises'):'Recommended '+count+(count===1?' time':' times');
+  const detail=exercises?exercises+' ex.':'Recommended '+count+(count===1?' time':' times');
   return todayRevisionRow('Unit '+id+' · '+murphyTitle(id),detail,id,0,true);
  }).join('');
  const body='<section class="todayRevision" id="todayRevision" aria-label="Revision">'+practice+
@@ -242,8 +247,7 @@ function home(){
  ${startGuide8()}
  <div class="group" id="daily">${fold('moreToday','More from today','Lesson length, 30-day plan and memory',moreBody,'book')}</div></div></div>`;
  }
- return `<header class="brand"><span class="wordmark"><span class="mark">${ic('sound',23)}</span>Cadence</span><span class="rowHead">${circle('openFind','Find','search')}${btn('chooseLevel',state.level+ic('right',16),'levelchip')}</span></header>
- <div class="panes todayEditorial"><div class="pane">${recovery}${DayView.card(DayFlow.plan())}</div>
+ return `<div class="panes todayEditorial"><div class="pane">${recovery}${DayView.card(DayFlow.plan())}</div>
  <div class="pane">${todayRevision()}</div></div>${Companion31.quota()}`;
 }
 function shortcuts(){
@@ -260,7 +264,7 @@ function practiceHomeBody(){
  return practiceLaunchers()+
   '<div class="tools nbQuickChips">'+btn('coach21','Pronunciation','soft','mic')+
   (due>=0?btn('recall','Review a word','soft','book',due):'')+'</div>'+section('Practice by skill')+'<div class="catGrid nbSkillList">'+cards+'</div>'+
-  (resumeHtml?'<div class="practiceContinue">'+section('Continue')+resumeHtml+'</div>':'')+
+  (resumeHtml?'<div class="practiceContinue">'+section('Continue')+'<div class="practiceContinueCard">'+resumeHtml+'</div></div>':'')+
   (state.log.length?more22('recentPractice','Recent activities',recentActivities()):'');
 }
 function latestGrammarDrill(rows){
@@ -342,7 +346,7 @@ function practiceCategoryView(cat){
 }
 function practice(){
  if(practiceCat)return practiceCategoryView(practiceCat);
- return '<div class="nbPractice"><div class="nbMasthead"><div class="nbTitleWrap"><h1>Practice</h1></div></div>'+
+ return '<div class="nbPractice"><h1 class="dayVisuallyHidden">Practice</h1>'+
   '<div class="searchPill">'+ic('search',20)+'<input type="search" id="findInput" aria-label="Find activities and settings" placeholder="Search activities and settings" value="'+esc(findQuery)+'"></div>'+
   '<div id="practiceBody">'+(findQuery.trim()?findMarkup(findQuery):practiceHomeBody())+'</div></div>';
 }
