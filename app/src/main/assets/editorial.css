@@ -1236,7 +1236,7 @@ main:has(.todayEditorial)~#nav .navbtn.active::before,
 body:has(main[data-page=practice] .nbPractice) #nav .navbtn.active::before { background:var(--today-primary); }
 
 /* Practice page Stitch-aligned layout */
-main[data-page=practice]:has(.nbPractice) { max-width:448px; }
+@media(max-width:599px){ main[data-page=practice]:has(.nbPractice) { max-width:448px; } }
 main[data-page=practice]:has(.nbPractice) .nbPractice { display:flex; flex-direction:column; gap:12px; }
 main[data-page=practice]:has(.nbPractice) .searchPill {
  background:var(--today-card); border:1px solid var(--today-border); border-radius:12px; min-height:48px; padding:0 12px; gap:8px; color:var(--today-muted);
@@ -1331,7 +1331,7 @@ body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active { color:var(-
 body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active svg { background:transparent; }
 body:has(main[data-page=progress] .nbMasthead) #nav .navbtn.active::before { background:var(--today-primary); }
 
-main[data-page=progress]:has(.nbMasthead) { max-width:448px; }
+@media(max-width:599px){ main[data-page=progress]:has(.nbMasthead) { max-width:448px; } }
 main[data-page=progress]:has(.nbMasthead) .nbMasthead { margin:0; padding:0; border:0; min-height:0; justify-content:flex-end; }
 main[data-page=progress]:has(.nbMasthead) .nbMasthead .nbTitleWrap {
  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
