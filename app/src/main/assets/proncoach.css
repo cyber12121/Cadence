@@ -232,11 +232,11 @@
   width: 72px;
   height: 72px;
   border-radius: 99px;
-  border: 3px solid rgba(255,255,255,.35);
-  background: linear-gradient(135deg, #ec4899, #f97316);
-  color: #fff;
+  border: 3px solid rgba(255,255,255,.28);
+  background: var(--primary, #1b4d3e);
+  color: var(--on-primary, #ffffff);
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(236,72,153,.32);
+  box-shadow: 0 6px 20px rgba(27,77,62,.24);
 }
 .pronMicBig21:focus-visible,
 .pronNext21:focus-visible,
@@ -292,37 +292,37 @@
    ========================================================================== */
 
 .pronSession {
-  --ps-bg: #f5f7fb;
-  --ps-surface: #ffffff;
-  --ps-surface-2: #edf0f7;
-  --ps-border: #cfd6e8;
-  --ps-ink: #141625;
-  --ps-muted: #4b5068;
-  --ps-accent: #c2410c;
-  --ps-grad: linear-gradient(135deg, #f97316, #ec4899);
-  --ps-on-grad: #12131b;
-  --ps-focus: var(--focus, #b55013);
-  --ps-scrim: rgba(15, 18, 30, 0.56);
-  --ps-glow-green: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(22, 163, 74, 0.2), transparent 72%);
-  --ps-glow-indigo: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(79, 70, 229, 0.22), transparent 72%);
-  --ps-ok-bg: #eefaf2;
+  --ps-bg: var(--paper, #f3f7f4);
+  --ps-surface: var(--white, #f9fbf9);
+  --ps-surface-2: var(--surface, #e6efe9);
+  --ps-border: var(--border, #cfdcd4);
+  --ps-ink: var(--ink, #132a22);
+  --ps-muted: var(--gray, #486056);
+  --ps-accent: var(--primary, #1b4d3e);
+  --ps-grad: linear-gradient(135deg, #1b4d3e, #2b6b57);
+  --ps-on-grad: #ffffff;
+  --ps-focus: var(--focus, #1b4d3e);
+  --ps-scrim: rgba(14, 21, 18, 0.56);
+  --ps-glow-green: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(27, 77, 62, 0.14), transparent 72%);
+  --ps-glow-indigo: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(43, 107, 87, 0.12), transparent 72%);
+  --ps-ok-bg: #e6f2ec;
   --ps-ok-ink: #14532d;
-  --ps-ok-border: #86efac;
-  --ps-warn-bg: #fff7ed;
+  --ps-ok-border: #86c9a5;
+  --ps-warn-bg: #fef6e7;
   --ps-warn-ink: #9a3412;
-  --ps-warn-border: #fdba74;
+  --ps-warn-border: #f0b86c;
   --ps-err-bg: #fef2f2;
   --ps-err-ink: #991b1b;
   --ps-err-border: #fca5a5;
-  --ps-indigo-bg: #eef0ff;
-  --ps-indigo-ink: #312e81;
-  --ps-indigo-border: #a5b4fc;
-  --ps-track: #d9dfed;
-  --ps-radius: 20px;
+  --ps-indigo-bg: #dcebe2;
+  --ps-indigo-ink: #1b4d3e;
+  --ps-indigo-border: #9fc5b3;
+  --ps-track: #d1e0d7;
+  --ps-radius: 18px;
   --ps-radius-sm: 14px;
   --ps-gutter: 16px;
-  --ps-shadow: 0 4px 18px rgba(18, 19, 27, 0.08);
-  --ps-mic-shadow: 0 8px 24px rgba(236, 72, 153, 0.34);
+  --ps-shadow: 0 4px 16px rgba(19, 42, 34, 0.06);
+  --ps-mic-shadow: 0 8px 24px rgba(27, 77, 62, 0.26);
 
   position: relative;
   display: flex;
@@ -345,53 +345,21 @@
   box-sizing: border-box;
 }
 
-:root[data-theme="focus"] .pronSession,
-.pronSession[data-theme="focus"] {
-  --ps-bg: #f8f6f1;
-  --ps-surface: #fffdf9;
-  --ps-surface-2: #f2efe8;
-  --ps-border: #dfd8cb;
-  --ps-ink: #262925;
-  --ps-muted: #565b54;
-  --ps-accent: #2f6f5e;
-  --ps-grad: linear-gradient(135deg, #2f6f5e, #3f8471);
-  --ps-on-grad: #ffffff;
-  --ps-focus: #2f6f5e;
-  --ps-scrim: rgba(38, 41, 37, 0.48);
-  --ps-glow-green: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(47, 111, 94, 0.14), transparent 72%);
-  --ps-glow-indigo: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(86, 91, 84, 0.12), transparent 72%);
-  --ps-ok-bg: #e6f0ec;
-  --ps-ok-ink: #1f4d40;
-  --ps-ok-border: #9fc5b8;
-  --ps-warn-bg: #fef9e7;
-  --ps-warn-ink: #7a4c09;
-  --ps-warn-border: #e9c46a;
-  --ps-err-bg: #fef3e8;
-  --ps-err-ink: #9a3412;
-  --ps-err-border: #e6b89c;
-  --ps-indigo-bg: #eff2ee;
-  --ps-indigo-ink: #2f4238;
-  --ps-indigo-border: #b8c4bc;
-  --ps-track: #dfd8cb;
-  --ps-shadow: none;
-  --ps-mic-shadow: none;
-}
-
 :root[data-theme="dark"] .pronSession,
 .pronSession[data-theme="dark"] {
-  --ps-bg: #12131b;
-  --ps-surface: #222638;
-  --ps-surface-2: #2b3047;
-  --ps-border: #3d4360;
-  --ps-ink: #ffffff;
-  --ps-muted: #c2c6e0;
-  --ps-accent: #fb923c;
-  --ps-grad: linear-gradient(135deg, #f97316, #ec4899);
-  --ps-on-grad: #12131b;
-  --ps-focus: var(--focus, #ffd0c0);
-  --ps-scrim: rgba(7, 8, 14, 0.72);
-  --ps-glow-green: radial-gradient(ellipse 90% 58% at 50% 0%, rgba(34, 197, 94, 0.3), transparent 72%);
-  --ps-glow-indigo: radial-gradient(ellipse 90% 58% at 50% 0%, rgba(99, 102, 241, 0.34), transparent 72%);
+  --ps-bg: var(--paper, #0e1512);
+  --ps-surface: var(--white, #15201c);
+  --ps-surface-2: var(--surface, #1c2b25);
+  --ps-border: var(--border, #2a3f36);
+  --ps-ink: var(--ink, #edf5f0);
+  --ps-muted: var(--gray, #9db4a9);
+  --ps-accent: var(--primary, #6fd1ad);
+  --ps-grad: linear-gradient(135deg, #6fd1ad, #3ca882);
+  --ps-on-grad: #0b241b;
+  --ps-focus: var(--focus, #6fd1ad);
+  --ps-scrim: rgba(7, 12, 10, 0.72);
+  --ps-glow-green: radial-gradient(ellipse 90% 58% at 50% 0%, rgba(111, 209, 173, 0.2), transparent 72%);
+  --ps-glow-indigo: radial-gradient(ellipse 90% 58% at 50% 0%, rgba(60, 168, 130, 0.18), transparent 72%);
   --ps-ok-bg: #183026;
   --ps-ok-ink: #bbf7d0;
   --ps-ok-border: #4ade80;
@@ -401,12 +369,12 @@
   --ps-err-bg: #3c1e26;
   --ps-err-ink: #fecaca;
   --ps-err-border: #f87171;
-  --ps-indigo-bg: #26254a;
-  --ps-indigo-ink: #c7d2fe;
-  --ps-indigo-border: #818cf8;
-  --ps-track: #343a55;
+  --ps-indigo-bg: #1d382e;
+  --ps-indigo-ink: #a7e8cf;
+  --ps-indigo-border: #488c72;
+  --ps-track: #24362f;
   --ps-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-  --ps-mic-shadow: 0 10px 28px rgba(236, 72, 153, 0.4);
+  --ps-mic-shadow: 0 10px 28px rgba(111, 209, 173, 0.28);
 }
 
 .pronSession *,
@@ -1143,7 +1111,7 @@
 }
 
 .pronSession .psGaugeTrack { stroke: var(--ps-track); }
-.pronSession .psGaugeArc { stroke: #f97316; transition: stroke-dashoffset 280ms ease-out; }
+.pronSession .psGaugeArc { stroke: var(--ps-accent, var(--primary, #1b4d3e)); transition: stroke-dashoffset 280ms ease-out; }
 
 .pronSession .psGaugeValue {
   position: relative;
@@ -2270,7 +2238,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.psSheetScore span { font-size: var(--t13); color: var(--gray, #5b6577); }
+.psSheetScore span { font-size: var(--t13); color: var(--gray, #486056); }
 .psSheetSyllables { display: flex; flex-wrap: wrap; gap: 6px; }
 .psSyllPart {
   padding: 5px 10px;
@@ -2298,7 +2266,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   font-size: var(--t14);
   line-height: 1.45;
 }
-.psStressTip small { font-size: var(--t12); color: var(--gray, #5b6577); }
+.psStressTip small { font-size: var(--t12); color: var(--gray, #486056); }
 .psBreakList { display: flex; flex-direction: column; gap: 8px; }
 .psBreakRow {
   padding: 10px 12px;
@@ -2329,7 +2297,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   background: var(--surface, transparent);
 }
 .psCompareRow > span:first-child { font-weight: 700; font-size: var(--t14); }
-.psCompareRow > span:nth-child(2) { font-size: var(--t14); color: var(--gray, #5b6577); }
+.psCompareRow > span:nth-child(2) { font-size: var(--t14); color: var(--gray, #486056); }
 .psMouthGuide {
   position: relative;
   width: 104px;
@@ -2338,7 +2306,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border-radius: 9999px;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 35% 30%, rgba(251, 146, 60, 0.3), rgba(236, 72, 153, 0.16) 55%, transparent 72%);
+  background: radial-gradient(circle at 35% 30%, rgba(27, 77, 62, 0.16), rgba(111, 209, 173, 0.12) 55%, transparent 72%);
   border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
 }
 .psMouthLips {
@@ -2365,8 +2333,8 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   background: #1c0710;
 }
 .psScaleSheet { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 6px; }
-.psScaleSheet > p { margin: 0; font-size: var(--t14); line-height: 1.5; color: var(--gray, #5b6577); }
-.psScaleSheet > small { font-size: var(--t12); line-height: 1.5; color: var(--gray, #5b6577); }
+.psScaleSheet > p { margin: 0; font-size: var(--t14); line-height: 1.5; color: var(--gray, #486056); }
+.psScaleSheet > small { font-size: var(--t12); line-height: 1.5; color: var(--gray, #486056); }
 .psScaleRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2386,7 +2354,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.psScaleRow p { grid-column: 1 / -1; margin: 0; font-size: var(--t13); line-height: 1.45; color: var(--gray, #5b6577); }
+.psScaleRow p { grid-column: 1 / -1; margin: 0; font-size: var(--t13); line-height: 1.45; color: var(--gray, #486056); }
 .psTipSheet { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 6px; }
 .psTipHero { display: flex; align-items: center; gap: 10px; }
 .psTipBadge {
@@ -2396,16 +2364,16 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border-radius: 9999px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #f97316, #ec4899);
-  color: #12131b;
+  background: var(--primary, #1b4d3e);
+  color: var(--on-primary, #ffffff);
 }
 .psTipHeroText { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .psTipHeroText b { font-size: var(--t15); line-height: 1.35; }
-.psTipHeroText small { font-size: var(--t12); color: var(--gray, #5b6577); }
+.psTipHeroText small { font-size: var(--t12); color: var(--gray, #486056); }
 .psTipBody { display: flex; flex-direction: column; gap: 8px; font-size: var(--t14); line-height: 1.5; }
 .psTipBody p { margin: 0; }
 .psTipActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.psTipFoot { display: block; font-size: var(--t12); line-height: 1.45; color: var(--gray, #5b6577); }
+.psTipFoot { display: block; font-size: var(--t12); line-height: 1.45; color: var(--gray, #486056); }
 .sheet :is(.psSheetWord, .psTipSheet, .psScaleSheet) button { min-height: 48px; min-width: 48px; }
 .sheet :is(.psSheetWord, .psTipSheet, .psScaleSheet) button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 

@@ -3,6 +3,7 @@ package app.cadence.coach;
 import ai.onnxruntime.*;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.AssetManager;
+import android.util.Log;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -200,15 +201,15 @@ final class ZipaReader {
             cachedStream=input;
             return cachedSession;
         }catch(Exception|LinkageError e){
-            if(input!=null)try{input.close();}catch(Exception ignored){}
-            try{fd.close();}catch(Exception ignored){}
+            if(input!=null)try{input.close();}catch(Exception ex){Log.w("ZipaReader","Failed to close model stream",ex);}
+            try{fd.close();}catch(Exception ex){Log.w("ZipaReader","Failed to close model fd",ex);}
             throw e;
         }
     }
     static synchronized void release(){
-        if(cachedSession!=null){try{cachedSession.close();}catch(Exception ignored){} cachedSession=null;}
-        if(cachedStream!=null){try{cachedStream.close();}catch(Exception ignored){} cachedStream=null;}
-        if(cachedFd!=null){try{cachedFd.close();}catch(Exception ignored){} cachedFd=null;}
+        if(cachedSession!=null){try{cachedSession.close();}catch(Exception ex){Log.w("ZipaReader","Failed to close ORT session",ex);} cachedSession=null;}
+        if(cachedStream!=null){try{cachedStream.close();}catch(Exception ex){Log.w("ZipaReader","Failed to close cached stream",ex);} cachedStream=null;}
+        if(cachedFd!=null){try{cachedFd.close();}catch(Exception ex){Log.w("ZipaReader","Failed to close cached fd",ex);} cachedFd=null;}
     }
     private static ZipaFeatures.Decoded runRange(AssetManager assets,byte[] pcm,int start,int end,int maxChars,
                                                List<int[]> clips,ZipaFeatures.TokenSink emitted)throws Exception{

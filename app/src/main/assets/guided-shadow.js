@@ -61,10 +61,11 @@ window.GuidedShadow=(()=>{
  function stop(){clearInterval(tick);phase='wait';send('stop');render(false)}
  function meterTick(){
   const raw=D.meter();if(!raw)return;
-  const m=JSON.parse(raw);
-  if(m.done||m.failed||m.paused)return stop();
-  $('gsMeter').value=m.amp;
-  $('gsTime').textContent=Math.max(0,Math.ceil(30-m.seconds))+' s left';
+  let m;try{m=JSON.parse(raw)}catch{return}
+  if(!m||m.done||m.failed||m.paused)return stop();
+  const meter=$('gsMeter'),time=$('gsTime');
+  if(meter)meter.value=m.amp;
+  if(time)time.textContent=Math.max(0,Math.ceil(30-m.seconds))+' s left';
  }
  function check(){
   phase='check';result=null;send('shadowZipa',{id:take});
@@ -110,11 +111,11 @@ window.GuidedShadow=(()=>{
    }
    if(a==='gsConfirmClear'){if(saveAttempts([])){hide();render()}return true}
    if(a==='gsRepeat'){
-    const next=rows.find(r=>r.id===v);
+    const next=(rows||[]).find(r=>r.id===v);
     if(next&&leave()){current=next;render()}return true;
    }
   }
-  if(a==='gsLesson'&&!current){current=rows.find(r=>r.id===v);render();return true}
+  if(a==='gsLesson'&&!current){const next=(rows||[]).find(r=>r.id===v);if(next){current=next;render()}return true}
   if(current&&(a==='sylSlow21'||a==='sylHear21')){
    if(!phase){
     if(source){source='';render(false)}

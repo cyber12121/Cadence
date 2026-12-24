@@ -964,12 +964,6 @@ function finishPhone21(v){
  change20(r,{match21:match});
  if(page==='report'&&item===r)render(false);
 }
-function showVideo21(){
- sheet('Video immersion','<p>Open a video you can use. Mark a short section to repeat, or add matching SRT or WebVTT captions.</p>'+
- '<p>Shadow the speaker or summarise the clip in your own words. Only your practice recording and any line you choose to shadow enter the journal.</p>'+
- '<small>Playback stays in Android. The video file is never attached to an AI request.</small>',
- btn('pickVideo21','Choose a video','btn','play')+(videoAvailable21?btn('resumeVideo21','Return to video','btn alt'):''));
-}
 function videoLesson21(v){
  if(!v||typeof v.shadow!=='boolean'||![v.start,v.end].every(t=>/^\d{2,6}:\d{2}$/.test(t)))return;
  videoAvailable21=true;

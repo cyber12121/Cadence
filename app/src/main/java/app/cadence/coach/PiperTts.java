@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
+import android.util.Log;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -113,7 +114,7 @@ final class PiperTts {
 
     private void notifyStateChanged() {
         if (onStateChanged != null && !released) {
-            try { onStateChanged.run(); } catch (Throwable ignored) {}
+            try { onStateChanged.run(); } catch (Throwable ex) { Log.w("PiperTts", "State change callback failed", ex); }
         }
     }
 
@@ -432,10 +433,10 @@ final class PiperTts {
         AudioTrack t = activeTrack;
         activeTrack = null;
         if (t != null) {
-            try { t.pause(); } catch (Exception ignored) {}
-            try { t.flush(); } catch (Exception ignored) {}
-            try { t.stop(); } catch (Exception ignored) {}
-            try { t.release(); } catch (Exception ignored) {}
+            try { t.pause(); } catch (Exception ex) { Log.w("PiperTts", "AudioTrack pause failed", ex); }
+            try { t.flush(); } catch (Exception ex) { Log.w("PiperTts", "AudioTrack flush failed", ex); }
+            try { t.stop(); } catch (Exception ex) { Log.w("PiperTts", "AudioTrack stop failed", ex); }
+            try { t.release(); } catch (Exception ex) { Log.w("PiperTts", "AudioTrack release failed", ex); }
         }
     }
 
@@ -459,7 +460,7 @@ final class PiperTts {
             .build();
         if (track.getState() != AudioTrack.STATE_INITIALIZED) {
             lastError = "AudioTrack failed to initialize.";
-            try { track.release(); } catch (Exception ignored) {}
+            try { track.release(); } catch (Exception ex) { Log.w("PiperTts", "Uninitialized AudioTrack release failed", ex); }
             return false;
         }
         activeTrack = track;
@@ -490,8 +491,8 @@ final class PiperTts {
             return false;
         } finally {
             if (activeTrack == track) activeTrack = null;
-            try { track.stop(); } catch (Exception ignored) {}
-            try { track.release(); } catch (Exception ignored) {}
+            try { track.stop(); } catch (Exception ex) { Log.w("PiperTts", "AudioTrack stop failed", ex); }
+            try { track.release(); } catch (Exception ex) { Log.w("PiperTts", "AudioTrack release failed", ex); }
         }
     }
 
@@ -606,7 +607,7 @@ final class PiperTts {
             try {
                 Method m = loadedEngine.getClass().getMethod("release");
                 m.invoke(loadedEngine);
-            } catch (Throwable ignored) {}
+            } catch (Throwable ex) { Log.w("PiperTts", "Failed to release Piper engine", ex); }
             loadedEngine = null;
             loadedVoiceId = "";
         }
