@@ -640,31 +640,20 @@ function correctionPanel(r,view='Balanced'){
   return '<div class="fix"><details class="reviewFix"'+(view==='Detailed'?' open':'')+'><summary><span class="speakRow"><span class="fixPreview grow">'+
    '<small>'+esc(meta)+'</small><b>'+corrected+'</b></span>'+spk(c.better,'Listen to '+(c.tag||'correction'))+'</span></summary>'+
    '<div class="fixBody"><small>You said</small><p class="said">'+original+'</p>'+
-   shortReason32(C.simpleCorrectionWhy(c),view)+
-   '<details><summary>Examples from '+examples.size+' '+unit+(examples.size===1?'':'s')+'</summary>'+
-   [...examples].sort(([a],[b])=>a-b).map(([n,q])=>'<p>'+unit+' '+(n+1)+' · “'+esc(q)+'”</p>').join('')+'</details>'+
-   '<div class="tools">'+btn('choice32','Practise this mistake','btn alt','tick','report:'+i)+btn('correct','Hear it','link','sound',i)+'</div>'+
-   '<details class="why22"><summary>Practice options &amp; feedback</summary><div class="tools">'+
-   btn('liveFix33','Gemini Live','soft','mic','report:'+i)+
-   (id?btn('unit','Study Unit '+id,'soft','book',id):'')+
-   (state.log.includes(r)?btn('dismissCorrection',"That's not what I said.",'link','',i):'')+'</div>'+
-   '<p>'+esc(c.practice||'Say the idea in a different situation.')+'</p>'+
-   '<div class="tools">'+(state.log.includes(r)?btn('dismissUnhelpful22','This suggestion is not helpful.','link','',i):'')+
-   '</div></details></div></details></div>';
+   '<p>'+esc(C.simpleCorrectionWhy(c))+'</p>'+
+   '<div class="tools">'+btn('choice32','Practise this mistake','btn alt','tick','report:'+i)+btn('correct','Hear it','link','sound',i)+
+   btn('liveFix33','Gemini Live','soft','mic','report:'+i)+(id?btn('unit','Study Unit '+id,'soft','book',id):'')+'</div>'+
+   (state.log.includes(r)?'<div class="tools">'+btn('dismissCorrection','Dismiss','link','',i)+'</div>':'')+
+   '</div></details></div>';
  });
  const allBetter=fixes.map(({index:i})=>rawFixes[i].better).filter(Boolean).join('. ');
  return note+section('Recurring mistakes','<span class="rowHead">'+pil(cards.length)+spk(allBetter,'Listen to all recurring mistakes')+'</span>')+box(cards.join(''))+crossBlock+optionalBlock;
 }
 function studyPanel(r,prev){
  const a=r.ai;
- const rewrites=C.rewriteKeys.filter(k=>a[k]&&!rewriteLevels31(r.level).includes(k));
- const row=k=>'<div class="studyLine"><span class="grow"><b>'+k.toUpperCase()+' example</b><small>'+esc(a[k])+'</small></span>'+btn('read','Listen','link','sound',k)+'</div>';
- const rewritesPanel=rewrites.length?fold('rewrites','Other examples',rewrites.map(k=>k.toUpperCase()).join(' · '),
-  rewrites.slice(0,3).map(row).join('')+more22('extraExamples','More examples',rewrites.slice(3).map(row).join(''))+
-  '<small>Practice examples do not set your level.</small>','chat'):'';
  const data=isFeedback(r)||deviceEsl31(r)?'':fold('estimates',r.mode==='live'?'Language profile':'Speaking profile','Skill estimates for this sample',
   skills(r,prev)+Object.entries(a.usage||{}).map(([key,point])=>dataLine(focusLabels[key],point.level)+'<p class="quote">'+esc(point.quote)+'</p>').join('')+(a.evidence?'<p>'+esc(a.evidence)+'</p>':''),'chart');
- return (a.phrases.length>1?btn('useWords','Use these phrases','link','book'):'')+(rewritesPanel||data?group(rewritesPanel+data):'');
+ return data?group(data):'';
 }
 function liveReport(r){
  const draft=isDraft(),a=r.ai,words=C.stats({transcript:learnerText(r)},r.seconds).words;

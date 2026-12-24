@@ -331,7 +331,7 @@ main[data-page=progress] .ovStats .ovStat {
 }
 main[data-page=progress] .ovStats .ovStat:nth-child(2n) { border-right:0 }
 main[data-page=progress] .ovStats .ovStat:nth-last-child(-n+2) { border-bottom:0 }
-@media(min-width:560px){
+@media(min-width:600px){
  main[data-page=progress] .ovStats .ovStat { border-bottom:0; border-right:1px solid var(--border) }
  main[data-page=progress] .ovStats .ovStat:nth-child(2n) { border-right:1px solid var(--border) }
  main[data-page=progress] .ovStats .ovStat:last-child { border-right:0 }
@@ -424,7 +424,7 @@ main[data-page=progress]:has(.nbMistakes) #skillsLive22 > summary {
 
 #nav .navbtn { position:relative }
 #nav .navbtn svg { border-radius:var(--control-radius) }
-@media(max-width:899px){ #nav .navbtn svg { width:56px } }
+@media(max-width:839px){ #nav .navbtn svg { width:56px } }
 #nav .navbtn.active svg { background:var(--pale) }
 @media(max-width:599px){
  #nav .navbtn.active::before {
@@ -564,7 +564,7 @@ main[data-page=progress] .nbMasthead { border:0; padding:0; margin-bottom:12px }
 }
 :root[data-theme=focus] .choiceResult33.selected:not(.correct) small { color:#9a3412 }
 
-@media(max-width:359px){
+@media(max-width:360px){
  .nbMistakes .mistakeActions { gap:6px }
  .nbMistakes .nbPracticeLink { padding-inline:8px; font-size:var(--t12) }
  .nbMistakes .nbPracticeLink svg { display:none }
@@ -654,7 +654,7 @@ main[data-page=progress]:has(.nbMasthead) #sessionHistory .histGroup { border-ra
 
 /* 13. Decluttered Session Report hierarchy */
 main[data-page=report] .reportTitle {
- font-size:22px;
+ font-size:1.375rem;
  font-weight:600;
  letter-spacing:-.015em;
  line-height:1.3;
@@ -707,7 +707,7 @@ details.sylFold21,
  background:var(--white);
 }
 #reader .unitTitle {
- font-size:24px;
+ font-size:var(--t24);
  font-weight:600;
  letter-spacing:-.02em;
  line-height:1.25;
@@ -892,7 +892,7 @@ main[data-page=progress]:has(.nbMasthead) .segControl button[aria-pressed=true] 
  background:var(--white);
  margin-bottom:10px;
 }
-.psSheetScore strong { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums }
+.psSheetScore strong { font-size:var(--t24); font-weight:700; font-variant-numeric:tabular-nums }
 .psSoundScore.band-excellent,
 .psSheetScore.band-excellent,
 .soundStrip21 > span.band-excellent { background:#ecfdf3; border-color:#16a34a; color:#14532d }
@@ -975,7 +975,7 @@ main[data-page=progress] .histTools .fold > summary {
 .psScanDay.is-active .psScanBar { background:var(--primary) }
 .psScanDay small { font-size:var(--t12); color:var(--gray); font-weight:600 }
 .psScanDay.is-active small { color:var(--ink) }
-.psPlanHeading { margin:2px 0 -6px; font-size:24px; line-height:1.15; letter-spacing:-.02em; font-weight:800; color:var(--ink) }
+.psPlanHeading { margin:2px 0 -6px; font-size:var(--t24); line-height:1.15; letter-spacing:-.02em; font-weight:800; color:var(--ink) }
 .psHubCoachBv { display:flex; align-items:flex-start; gap:12px; padding:4px 0 }
 .psHubCoachBv .psCoachAvatar { flex:0 0 38px; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:var(--surface-2,var(--surface)); border:1px solid var(--border); color:var(--primary) }
 .psHubCoachBv p { margin:0; font-size:var(--t14); line-height:1.45; color:var(--ink) }
@@ -1014,7 +1014,7 @@ main[data-page=progress] .histTools .fold > summary {
 .psBvTopRight { display:flex; align-items:center; gap:8px; justify-self:end }
 .psBvIconBtn { min-width:48px; min-height:48px; width:48px; height:48px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--ink); display:grid; place-items:center; cursor:pointer; padding:0 }
 .psBvIconBtn.is-saved { border-color:var(--primary); color:var(--primary) }
-.psBvTopTitle { font-size:18px; font-weight:800; color:var(--ink) }
+.psBvTopTitle { font-size:1.125rem; font-weight:800; color:var(--ink) }
 .psBvGauge { position:relative; width:124px; height:70px; display:grid; place-items:center }
 .psBvGauge svg { width:124px; height:70px; display:block }
 .psBvGaugeTrack { stroke:var(--border) }
@@ -1023,10 +1023,10 @@ main[data-page=progress] .histTools .fold > summary {
 .psBvGauge.band-good .psBvGaugeArc { stroke:#2f6f5e }
 .psBvGauge.band-fair .psBvGaugeArc { stroke:#d97706 }
 .psBvGauge.band-weak .psBvGaugeArc { stroke:#dc2626 }
-.psBvGauge strong { position:absolute; bottom:8px; font-size:22px; font-weight:800; letter-spacing:-.02em; color:var(--ink) }
+.psBvGauge strong { position:absolute; bottom:8px; font-size:1.375rem; font-weight:800; letter-spacing:-.02em; color:var(--ink) }
 .psBvScroll { flex:1 1 auto; overflow-y:auto; padding:6px 18px 20px; display:grid; gap:16px; align-content:start }
 .psBvHero { display:grid; justify-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border) }
-.psBvSyllables { display:inline-flex; align-items:baseline; gap:8px; font-size:34px; font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--ink) }
+.psBvSyllables { display:inline-flex; align-items:baseline; gap:8px; font-size:2.125rem; font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--ink) }
 .psBvSyllables.band-excellent { color:#16a34a }
 .psBvSyllables.band-good { color:#2f6f5e }
 .psBvSyllables.band-fair { color:#d97706 }
@@ -1108,7 +1108,7 @@ main[data-page=progress] .histTools .fold > summary {
 .psSyllBar { width:1px; height:16px; background:var(--border) }
 .psStressSheet { display:grid; gap:14px; text-align:center; padding-top:4px }
 .psStressHead { display:inline-flex; align-items:center; justify-content:center; gap:6px; color:#10b981; font-size:var(--t15,15px) }
-.psStressTitle { margin:0; font-size:20px; font-weight:700; color:var(--ink); line-height:1.3 }
+.psStressTitle { margin:0; font-size:var(--t20); font-weight:700; color:var(--ink); line-height:1.3 }
 .psStressCompare { border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); overflow:hidden; text-align:left }
 .psStressRow { display:flex; align-items:center; gap:12px; padding:14px 16px }
 .psStressRow + .psStressRow { border-top:1px solid var(--border) }
@@ -1117,7 +1117,7 @@ main[data-page=progress] .histTools .fold > summary {
 .psStressMark.is-good { background:#16a34a }
 .psStressText { flex:1 1 auto; display:grid; gap:2px }
 .psStressText small { font-size:var(--t12); color:var(--gray) }
-.psStressWord { font-size:22px; color:var(--ink); letter-spacing:-.01em }
+.psStressWord { font-size:1.375rem; color:var(--ink); letter-spacing:-.01em }
 .psStressWord span { font-weight:400; opacity:.75 }
 .psStressWord strong { font-weight:800 }
 .psStressDot { margin:0 2px; opacity:.5 }
@@ -1126,7 +1126,7 @@ main[data-page=progress] .histTools .fold > summary {
 
 /* ===== Phase 12 Pronunciation Coaching Roadmap (P0/P1/P2) ===== */
 .psBvSyllables.is-interactive { flex-wrap:wrap; justify-content:center; gap:6px }
-.psBvSyllBtn { display:inline-flex; flex-direction:column; align-items:center; gap:2px; min-width:54px; min-height:52px; padding:6px 12px; border-radius:12px; border:1.5px solid var(--border); background:var(--surface); color:var(--ink); font-size:24px; font-weight:800; line-height:1.1; cursor:pointer }
+.psBvSyllBtn { display:inline-flex; flex-direction:column; align-items:center; gap:2px; min-width:54px; min-height:52px; padding:6px 12px; border-radius:12px; border:1.5px solid var(--border); background:var(--surface); color:var(--ink); font-size:var(--t24); font-weight:800; line-height:1.1; cursor:pointer }
 .psBvSyllBtn.is-strong { border-bottom-width:4px }
 .psBvSyllBtn.band-excellent { color:#16a34a; border-color:#16a34a }
 .psBvSyllBtn.band-good { color:#2f6f5e; border-color:#2f6f5e }

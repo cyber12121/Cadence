@@ -9,6 +9,12 @@
 
 ## Recent log
 
+- 2026-12-24 05:22 main | Schema-locked Grammar `chapter` (9-value `enum`) and Vocab/Phrases `category` (12-value `enum`) in `Coach.java`, added anti-subject/topic rule to `PATTERNS` & `ERROR_CHECK`, and added both fields to `LEARNING_FIELDS` | Gemini | `javac` 35/35 PASS
+
+- 2026-12-24 05:12 main | Category-wise Vocabulary & Phrases grouping in Mistakes (AI `category` field in `Coach.java` + offline `C.vocabChapter()`/`C.phraseChapter()` fallbacks in `course.js` + collapsed category accordions in `mistakes-ui.js`) | Gemini | `javac` 35/35 PASS, `node --check`, unit assertions PASS, `ui_test.js`, `feedback_test.js`, `p0_overhaul_test.js` (23/23), `phase11_feedback_bench.js`, `test.js`, `git diff --check` PASS
+
+- 2026-12-24 05:06 main | Chapter-wise Grammar mistake grouping (AI `chapter` field in `Coach.java` + 3-step offline `C.grammarChapter()` fallback in `course.js` + collapsed chapter accordions in `mistakes-ui.js`) | Gemini | `javac` 35/35 PASS, `grammarChapter` 11/11 PASS, `ui_test.js`, `feedback_test.js`, `p0_overhaul_test.js` (23/23), `phase11_feedback_bench.js`, `test.js` PASS
+
 - 2026-12-24 04:40 main | Modularized `app.js` (2,821 -> 2,141 lines across 4 new feature modules) and `MainActivity.java` (1,890 -> 1,737 lines across `AudioCuePlayer`, `MaterialPaletteHelper`, `CoachDispatcher`, `BridgeGuard`), narrowed `Device` bridge to least-privilege allowlists/caps, added `window.__coldStartMetrics` + `tests/cold_start_bench.py` (no premature bundling before Redmi measurement), and archived `HANDOFF.md`/`PROJECT_STATUS.md` chronology | Gemini | `javac` 35/35 PASS, 13/13 Node suites PASS, `py_compile` & `git diff --check` PASS; Redmi ADB measurement pending reconnect
 
 - 2026-12-24 04:32 main | Security audit & hardening (`innerHTML` sinks + `ACTION_SEND` intent sanitization/null guards), single build path (`build_apk.py` + `version.json`, 4 Gradle files retired), and `README.md` refresh to `30.33 (70)` | Gemini | `py_compile`, `git diff --check`, `ui_test.js` (162 fixtures), `roadmap_test.js`, `phase8_piper_tts_test.js` (5/5), `feedback_test.js` PASS; `javac` on `MainActivity.java` and on-device share-sheet QA pending next build

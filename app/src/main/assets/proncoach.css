@@ -86,11 +86,11 @@
   display: block;
   margin: 0 0 2px;
   color: var(--gray);
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 600;
 }
 .pronCoachCard21 b {
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
   color: var(--ink);
 }
@@ -121,7 +121,7 @@
 }
 .pronGauge21 strong {
   position: relative;
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 800;
   line-height: 1;
   margin-bottom: 6px;
@@ -146,10 +146,13 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
-.pronTarget21 .pm { color: #16a34a; }
-.pronTarget21 .ps { color: #f59e0b; }
-.pronTarget21 .pd { color: #ef4444; font-weight: 800; }
-.pronTarget21 .pi { color: #6366f1; }
+:root { --pron-match: #14532d; --pron-sub: #9a3412; --pron-del: #991b1b; --pron-ins: #312e81; }
+:root[data-theme="dark"] { --pron-match: #bbf7d0; --pron-sub: #fde68a; --pron-del: #fecaca; --pron-ins: #c7d2fe; }
+:root[data-theme="focus"] { --pron-match: #1f4d40; --pron-sub: #7a4c09; --pron-del: #9a3412; --pron-ins: #2f4238; }
+.pronTarget21 .pm { color: var(--pron-match); }
+.pronTarget21 .ps { color: var(--pron-sub); }
+.pronTarget21 .pd { color: var(--pron-del); font-weight: 800; }
+.pronTarget21 .pi { color: var(--pron-ins); }
 .pronPill21 {
   display: inline-flex;
   flex-wrap: wrap;
@@ -161,15 +164,15 @@
   background: var(--bg);
   border: 1px solid var(--border);
   font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
   letter-spacing: .04em;
   overflow-wrap: anywhere;
 }
-.pronPill21 .pm { color: #16a34a; }
-.pronPill21 .ps { color: #f59e0b; }
-.pronPill21 .pd { color: #ef4444; }
-.pronPill21 .pi { color: #6366f1; }
+.pronPill21 .pm { color: var(--pron-match); }
+.pronPill21 .ps { color: var(--pron-sub); }
+.pronPill21 .pd { color: var(--pron-del); }
+.pronPill21 .pi { color: var(--pron-ins); }
 .pronLike21 {
   display: inline-flex;
   align-items: center;
@@ -178,8 +181,8 @@
   padding: 8px 14px;
   border-radius: 99px;
   background: var(--teal);
-  color: #fff;
-  font-size: 13px;
+  color: var(--on-primary, #fff);
+  font-size: var(--t13);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -210,7 +213,7 @@
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--t13);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -334,7 +337,7 @@
   background: var(--ps-bg);
   color: var(--ps-ink);
   font-family: var(--font, Roboto, "Noto Sans", "Segoe UI", system-ui, sans-serif);
-  font-size: 16px;
+  font-size: var(--t16);
   line-height: 1.5;
   overflow-wrap: anywhere;
   overflow-x: clip;
@@ -498,7 +501,7 @@
 }
 
 .pronSession .psHeaderLabel {
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
   color: var(--ps-muted);
 }
@@ -532,7 +535,7 @@
   background: var(--ps-surface);
   border: 1px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 13px;
+  font-size: var(--t13);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -564,7 +567,7 @@
 
 .pronSession .psProgressText {
   flex: none;
-  font-size: 13px;
+  font-size: var(--t13);
   font-weight: 700;
   color: var(--ps-muted);
   font-variant-numeric: tabular-nums;
@@ -584,7 +587,7 @@
 
 .pronSession .psEyebrow {
   display: inline-block;
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -595,7 +598,7 @@
 .pronSession .psCardCue,
 .pronSession .psCoachNote {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--t15);
   line-height: 1.5;
   color: var(--ps-muted);
 }
@@ -641,7 +644,7 @@
 
 .pronSession .psSectionTitle {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
   color: var(--ps-muted);
   letter-spacing: 0.02em;
@@ -661,7 +664,7 @@
   border-radius: 9999px;
   background: var(--ps-grad);
   color: var(--ps-on-grad);
-  font-size: 16px;
+  font-size: var(--t16);
   font-weight: 700;
   box-shadow: var(--ps-mic-shadow);
 }
@@ -678,7 +681,7 @@
   background: var(--ps-surface-2);
   border: 1px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
 }
 
@@ -727,14 +730,14 @@
 }
 
 .pronSession .psAltText strong {
-  font-size: 15px;
+  font-size: var(--t15);
   font-weight: 700;
   color: var(--ps-ink);
 }
 
 .pronSession .psAltText small {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t13);
   color: var(--ps-muted);
 }
 
@@ -758,13 +761,13 @@
 
 .pronSession .psOfferText strong {
   display: block;
-  font-size: 15px;
+  font-size: var(--t15);
   color: var(--ps-indigo-ink);
 }
 
 .pronSession .psOfferText small {
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: var(--t13);
   color: var(--ps-indigo-ink);
 }
 
@@ -782,7 +785,7 @@
   background: var(--ps-surface);
   border: 1px solid var(--ps-border);
   color: var(--ps-muted);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
 }
 
@@ -857,12 +860,12 @@
 }
 
 .pronSession .psStepLabel {
-  font-size: 15px;
+  font-size: var(--t15);
   font-weight: 600;
 }
 
 .pronSession .psStepMeta {
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
   color: var(--ps-muted);
 }
@@ -891,7 +894,7 @@
 }
 
 .pronSession .psCoachCardText strong {
-  font-size: 15px;
+  font-size: var(--t15);
   font-weight: 600;
   color: var(--ps-ink);
 }
@@ -963,7 +966,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 9999px;
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
   line-height: 1.3;
 }
@@ -981,7 +984,7 @@
 }
 
 .pronSession .psMeta {
-  font-size: 13px;
+  font-size: var(--t13);
   color: var(--ps-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -999,7 +1002,7 @@
   background: var(--ps-surface-2);
   border: 1px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 15px;
+  font-size: var(--t15);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1017,7 +1020,7 @@
 .pronSession .psInlineDetail summary {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
   color: var(--ps-ink);
   cursor: pointer;
@@ -1053,13 +1056,13 @@
   background: var(--ps-surface-2);
   border: 1px solid var(--ps-border);
   color: var(--ps-muted);
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
 }
 
 .pronSession .psCue {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--t14);
   color: var(--ps-muted);
   max-width: 44ch;
 }
@@ -1095,7 +1098,7 @@
 
 .pronSession .psIpa {
   font-family: ui-monospace, "SFMono-Regular", "Segoe UI", monospace;
-  font-size: 15px;
+  font-size: var(--t15);
   color: var(--ps-muted);
 }
 
@@ -1144,7 +1147,7 @@
 
 .pronSession .psGaugeValue {
   position: relative;
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 800;
   line-height: 1;
   margin-bottom: 6px;
@@ -1153,7 +1156,7 @@
 }
 
 .pronSession .psGaugeLabel {
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
   color: var(--ps-muted);
 }
@@ -1161,7 +1164,7 @@
 .pronSession .psDelta {
   padding: 3px 10px;
   border-radius: 9999px;
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: var(--ps-surface-2);
@@ -1186,7 +1189,7 @@
   border: 1.5px solid var(--ps-border);
   background: var(--ps-surface-2);
   color: var(--ps-ink);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
   gap: 6px;
 }
@@ -1217,7 +1220,7 @@
 }
 
 .pronSession .psSoundState {
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 600;
 }
 
@@ -1228,7 +1231,7 @@
   background: var(--ps-surface-2);
   border: 1px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
 }
 
@@ -1243,13 +1246,13 @@
   border-radius: var(--ps-radius-sm);
   background: var(--ps-surface);
   border: 1px solid var(--ps-border);
-  font-size: 14px;
+  font-size: var(--t14);
   color: var(--ps-ink);
 }
 
 .pronSession .psExampleTag {
   align-self: flex-start;
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1262,7 +1265,7 @@
   justify-content: center;
   align-items: center;
   gap: 6px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .pronSession .psSyllable.is-strong {
@@ -1308,7 +1311,7 @@
 }
 
 .pronSession .psContrastSelect strong {
-  font-size: 18px;
+  font-size: 1.125rem;
   color: var(--ps-ink);
 }
 
@@ -1342,7 +1345,7 @@
 
 .pronSession .psQuizNote {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--t12);
   color: var(--ps-muted);
 }
 
@@ -1360,7 +1363,7 @@
   background: var(--ps-surface);
   border: 1.5px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 13px;
+  font-size: var(--t13);
   font-weight: 600;
 }
 
@@ -1382,7 +1385,7 @@
   gap: 10px;
   padding: 10px 14px;
   border-radius: var(--ps-radius-sm);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
   text-align: left;
   background: var(--ps-surface);
@@ -1457,14 +1460,14 @@
 }
 
 .pronSession .psDockLabel {
-  font-size: 13px;
+  font-size: var(--t13);
   font-weight: 700;
   color: var(--ps-muted);
 }
 
 .pronSession .psDockHint {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t13);
   color: var(--ps-muted);
   text-align: center;
 }
@@ -1485,7 +1488,7 @@
   background: var(--ps-surface);
   border: 1.5px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 15px;
+  font-size: var(--t15);
   font-weight: 700;
 }
 
@@ -1532,7 +1535,7 @@
   background: var(--ps-surface);
   border: 1.5px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
 }
 
@@ -1547,7 +1550,7 @@
 
 /* Free practice */
 .pronSession .psLabel {
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
   color: var(--ps-ink);
 }
@@ -1560,7 +1563,7 @@
   background: var(--ps-surface);
   border: 1.5px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.5;
   resize: vertical;
 }
@@ -1614,12 +1617,12 @@
   place-items: center;
   background: var(--ps-surface-2);
   color: var(--ps-ink);
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
 }
 
 .pronSession .psPreviewText {
-  font-size: 15px;
+  font-size: var(--t15);
   line-height: 1.4;
 }
 
@@ -1648,7 +1651,7 @@
 .pronSession .psSheetVeil {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-sheet, 30);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1690,7 +1693,7 @@
 
 .pronSession .psSheetTitle {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--t20);
   font-weight: 700;
   color: var(--ps-ink);
 }
@@ -1702,7 +1705,7 @@
   align-self: flex-start;
   padding: 6px 12px;
   border-radius: 9999px;
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
 }
 
@@ -1720,7 +1723,7 @@
 
 .pronSession .psTipText {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--t15);
   line-height: 1.55;
   color: var(--ps-ink);
 }
@@ -1739,7 +1742,7 @@
 }
 
 /* Narrow phones (320px) & short landscape (667x375) */
-@media (max-width: 359px) {
+@media (max-width:360px) {
   .pronSession { --ps-gutter: 12px; }
   .pronSession .psHistoryBtn span { display: none; }
   .pronSession .psHistoryBtn { padding: 0; width: 48px; }
@@ -1773,7 +1776,7 @@
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width:840px) {
   .pronSession {
     --ps-gutter: 20px;
   }
@@ -1871,7 +1874,7 @@ main.full.pronHost {
 }
 .pronHost .psCaptureMeter #time {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--t16);
   font-weight: 700;
   color: var(--ps-ink);
 }
@@ -1907,7 +1910,7 @@ main.full.pronHost {
 .pronHost .psKeepRow small { margin: 0; color: var(--ps-muted); }
 .pronHost .psNextBtn:disabled { visibility: hidden; }
 .pronHost .psPracticeBody > details { border-radius: 16px; box-shadow: none; }
-.pronHost .psPracticeBody > details > summary { font-size: 15px; font-weight: 600; }
+.pronHost .psPracticeBody > details > summary { font-size: var(--t15); font-weight: 600; }
 
 /* Let long review details scroll independently of the recording controls. */
 .pronHost .pronSession:is([data-screen="practice"],[data-screen="assessment"]) {
@@ -2074,7 +2077,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   min-width: 0;
   min-height: 48px;
   padding: 0;
-  font-size: 12px;
+  font-size: var(--t12);
   line-height: 1;
 }
 .pronSession .psDayStrip--plan .psDayPill.is-done {
@@ -2100,7 +2103,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   padding: 12px 16px;
   cursor: pointer;
   list-style: none;
-  font-size: 15px;
+  font-size: var(--t15);
   font-weight: 600;
   color: var(--ps-ink);
 }
@@ -2120,14 +2123,14 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .pronSession .psAssessScore {
   flex: none;
   margin-left: auto;
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 800;
   color: var(--ps-accent);
   font-variant-numeric: tabular-nums;
 }
 .pronSession .psAssessDetail {
   padding: 0 16px 14px;
-  font-size: 14px;
+  font-size: var(--t14);
   line-height: 1.5;
   color: var(--ps-muted);
 }
@@ -2142,7 +2145,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   background: var(--ps-surface-2);
   border: 1px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
 }
 
@@ -2166,7 +2169,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   background: var(--ps-surface-2);
   border: 1px solid var(--ps-border);
   color: var(--ps-ink);
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 700;
 }
 .pronSession .psIconBtn.psLiveMicBtn { background: var(--ps-surface-2); }
@@ -2189,7 +2192,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border: 1px solid var(--ps-border);
   background: var(--ps-surface-2);
   color: var(--ps-ink);
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 800;
   letter-spacing: 0.01em;
 }
@@ -2197,7 +2200,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .pronSession .psBand.is-good { background: var(--ps-indigo-bg); border-color: var(--ps-indigo-border); color: var(--ps-indigo-ink); }
 .pronSession .psBand.is-fair { background: var(--ps-warn-bg); border-color: var(--ps-warn-border); color: var(--ps-warn-ink); }
 .pronSession .psBand.is-weak { background: var(--ps-err-bg); border-color: var(--ps-err-border); color: var(--ps-err-ink); }
-.pronSession .psDelta.psDeltaPill { padding: 5px 12px; font-size: 13px; }
+.pronSession .psDelta.psDeltaPill { padding: 5px 12px; font-size: var(--t13); }
 .pronSession .psDelta.is-flat { background: var(--ps-surface-2); color: var(--ps-muted); }
 
 .pronSession .psCoachBubble {
@@ -2215,7 +2218,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .pronSession .psCoachBubble .psCoachAvatar { width: 32px; height: 32px; }
 .pronSession .psCoachBubbleText {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 500;
   line-height: 1.4;
   color: var(--ps-ink);
@@ -2248,13 +2251,13 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--t14);
   line-height: 1.45;
   color: var(--ps-ink);
 }
 .pronSession .psCoachTipText .psIcon { color: var(--ps-accent); margin-top: 1px; }
 .pronSession .psTipActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.pronSession .psTipActions .psSoftBtn { min-height: 48px; padding: 8px 12px; font-size: 13px; gap: 6px; }
+.pronSession .psTipActions .psSoftBtn { min-height: 48px; padding: 8px 12px; font-size: var(--t13); gap: 6px; }
 
 /* Review sheets opened from the take (global .sheet dialog) */
 .psSheetWord, .psTipSheet, .psScaleSheet { min-width: 0; overflow-wrap: anywhere; }
@@ -2267,14 +2270,14 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.psSheetScore span { font-size: 13px; color: var(--gray, #5b6577); }
+.psSheetScore span { font-size: var(--t13); color: var(--gray, #5b6577); }
 .psSheetSyllables { display: flex; flex-wrap: wrap; gap: 6px; }
 .psSyllPart {
   padding: 5px 10px;
   border-radius: 10px;
   background: var(--surface, rgba(127, 127, 127, 0.12));
   border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
-  font-size: 14px;
+  font-size: var(--t14);
   font-weight: 600;
 }
 .psSyllPart.is-strong {
@@ -2292,10 +2295,10 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 14px;
+  font-size: var(--t14);
   line-height: 1.45;
 }
-.psStressTip small { font-size: 12px; color: var(--gray, #5b6577); }
+.psStressTip small { font-size: var(--t12); color: var(--gray, #5b6577); }
 .psBreakList { display: flex; flex-direction: column; gap: 8px; }
 .psBreakRow {
   padding: 10px 12px;
@@ -2307,14 +2310,14 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psBreakRow.is-practice { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.1); }
 .psBreakHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .psBreakHead b { font-size: 1.15rem; line-height: 1.3; }
-.psBreakRow p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; opacity: 0.9; }
+.psBreakRow p { margin: 4px 0 0; font-size: var(--t13); line-height: 1.45; opacity: 0.9; }
 .psSoundScore { font-weight: 800; font-variant-numeric: tabular-nums; }
-.psScoreDelta { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.psScoreDelta { font-size: var(--t12); font-weight: 700; font-variant-numeric: tabular-nums; }
 .psScoreDelta.is-up { color: #15803d; }
 .psScoreDelta.is-down { color: var(--danger, #b42318); }
 :root[data-theme="dark"] .psScoreDelta.is-up { color: #4ade80; }
 .psBreakActions, .psToolRow { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }
-.psSheetEstimate { margin: 0; font-size: 14px; }
+.psSheetEstimate { margin: 0; font-size: var(--t14); }
 .psCompareList { display: flex; flex-direction: column; gap: 8px; }
 .psCompareRow {
   display: flex;
@@ -2325,8 +2328,8 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
   background: var(--surface, transparent);
 }
-.psCompareRow > span:first-child { font-weight: 700; font-size: 14px; }
-.psCompareRow > span:nth-child(2) { font-size: 14px; color: var(--gray, #5b6577); }
+.psCompareRow > span:first-child { font-weight: 700; font-size: var(--t14); }
+.psCompareRow > span:nth-child(2) { font-size: var(--t14); color: var(--gray, #5b6577); }
 .psMouthGuide {
   position: relative;
   width: 104px;
@@ -2362,8 +2365,8 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   background: #1c0710;
 }
 .psScaleSheet { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 6px; }
-.psScaleSheet > p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--gray, #5b6577); }
-.psScaleSheet > small { font-size: 12px; line-height: 1.5; color: var(--gray, #5b6577); }
+.psScaleSheet > p { margin: 0; font-size: var(--t14); line-height: 1.5; color: var(--gray, #5b6577); }
+.psScaleSheet > small { font-size: var(--t12); line-height: 1.5; color: var(--gray, #5b6577); }
 .psScaleRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2374,16 +2377,16 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border: 1px solid var(--border, rgba(127, 127, 127, 0.28));
   background: var(--surface, transparent);
 }
-.psScaleRow b { font-size: 15px; }
+.psScaleRow b { font-size: var(--t15); }
 .psScaleRow span {
   padding: 2px 9px;
   border-radius: 9999px;
   background: var(--pale, rgba(127, 127, 127, 0.14));
-  font-size: 12px;
+  font-size: var(--t12);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.psScaleRow p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--gray, #5b6577); }
+.psScaleRow p { grid-column: 1 / -1; margin: 0; font-size: var(--t13); line-height: 1.45; color: var(--gray, #5b6577); }
 .psTipSheet { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 6px; }
 .psTipHero { display: flex; align-items: center; gap: 10px; }
 .psTipBadge {
@@ -2397,12 +2400,12 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   color: #12131b;
 }
 .psTipHeroText { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.psTipHeroText b { font-size: 15px; line-height: 1.35; }
-.psTipHeroText small { font-size: 12px; color: var(--gray, #5b6577); }
-.psTipBody { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; }
+.psTipHeroText b { font-size: var(--t15); line-height: 1.35; }
+.psTipHeroText small { font-size: var(--t12); color: var(--gray, #5b6577); }
+.psTipBody { display: flex; flex-direction: column; gap: 8px; font-size: var(--t14); line-height: 1.5; }
 .psTipBody p { margin: 0; }
 .psTipActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.psTipFoot { display: block; font-size: 12px; line-height: 1.45; color: var(--gray, #5b6577); }
+.psTipFoot { display: block; font-size: var(--t12); line-height: 1.45; color: var(--gray, #5b6577); }
 .sheet :is(.psSheetWord, .psTipSheet, .psScaleSheet) button { min-height: 48px; min-width: 48px; }
 .sheet :is(.psSheetWord, .psTipSheet, .psScaleSheet) button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
@@ -2481,4 +2484,4 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
  .pronHost .psPracticeBody .psGaugeValue {font-size:1rem}
 }
 
-.pronMeter{display:flex;align-items:center;justify-content:center;gap:12px;font-variant-numeric:tabular-nums}.pronMeter #waveform{display:flex;align-items:center;gap:3px;height:30px;width:auto}.pronMeter #waveform i{width:3px;height:24px;background:currentColor;border-radius:3px;transform:scaleY(.08)}.psMicRow [data-a="pause"]{min-width:60px;min-height:48px;font-size:13px}
+.pronMeter{display:flex;align-items:center;justify-content:center;gap:12px;font-variant-numeric:tabular-nums}.pronMeter #waveform{display:flex;align-items:center;gap:3px;height:30px;width:auto}.pronMeter #waveform i{width:3px;height:24px;background:currentColor;border-radius:3px;transform:scaleY(.08)}.psMicRow [data-a="pause"]{min-width:60px;min-height:48px;font-size:var(--t13)}

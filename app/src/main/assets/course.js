@@ -97,6 +97,143 @@ function skillTag(value){
  if(/^(?:verb )?tense consistency$/.test(key))return 'tense consistency';
  return key;
 }
+const GRAMMAR_CHAPTERS=[
+ 'Tenses & Verbs',
+ 'Articles & Determiners',
+ 'Nouns & Plurals',
+ 'Pronouns',
+ 'Adjectives & Adverbs',
+ 'Prepositions',
+ 'Modals & Conditionals',
+ 'Sentences & Clauses',
+ 'General Grammar'
+];
+const GRAMMAR_CHAPTER_LOOKUP=Object.fromEntries(GRAMMAR_CHAPTERS.map(c=>[c.toLowerCase(),c]));
+function normalizeGrammarChapter(value){
+ const k=tagKey(value).replace(/\band\b/g,'&');
+ return GRAMMAR_CHAPTER_LOOKUP[k]||'';
+}
+function grammarChapterFromText(text){
+ const t=tagKey(text);
+ if(!t)return '';
+ if(/\b(?:articles?|a\s*\/\s*an|definite|indefinite|determiners?|quantifiers?|much\s*\/\s*many|few\s*\/\s*little|some\s*\/\s*any|this\s*\/\s*that)\b/.test(t))return 'Articles & Determiners';
+ if(/\b(?:prepositions?|for and since|for\s*\/\s*since|in\s*\/\s*on\s*\/\s*at)\b/.test(t))return 'Prepositions';
+ if(/\b(?:modals?|modal verbs?|conditionals?|if[- ]clauses?|hypothetical|would\s*\/\s*could|should|must|might)\b/.test(t))return 'Modals & Conditionals';
+ if(/\b(?:pronouns?|reflexive|possessive pronoun|subject pronoun|object pronoun|who\s*\/\s*which|him\s*\/\s*her)\b/.test(t))return 'Pronouns';
+ if(/\b(?:adjectives?|adverbs?|comparatives?|superlatives?|-ed\s*\/\s*-ing)\b/.test(t))return 'Adjectives & Adverbs';
+ if(/\b(?:nouns?|plurals?|singular\s*\/\s*plural|countable|uncountable|possessive\s*'s)\b/.test(t))return 'Nouns & Plurals';
+ if(/\b(?:word order|relative clauses?|reported speech|indirect speech|clauses?|conjunctions?|connectors?|question form|question order|sentence structure|inversion)\b/.test(t))return 'Sentences & Clauses';
+ if(/\b(?:past tense|present perfect|tense consistency|tenses?|subject[- ]verb agreement|verb agreement|agreement|passive voice|verb patterns?|gerunds?|infinitives?|phrasal verbs?|participles?|irregular verb|auxiliary|verb form|verbs?)\b/.test(t))return 'Tenses & Verbs';
+ return '';
+}
+function grammarChapter(fix){
+ const explicit=normalizeGrammarChapter(fix?.chapter);
+ if(explicit)return explicit;
+ const tag=skillTag(fix?.tag||'');
+ const byTag=grammarChapterFromText(tag);
+ if(byTag)return byTag;
+ const byWhy=grammarChapterFromText(fix?.why||'');
+ if(byWhy)return byWhy;
+ const sWords=cleanPhrase(fix?.said||'').split(' ').filter(Boolean);
+ const bWords=cleanPhrase(fix?.better||'').split(' ').filter(Boolean);
+ if(sWords.length&&bWords.length){
+  const sSet=new Set(sWords),bSet=new Set(bWords);
+  const diff=[...sWords.filter(w=>!bSet.has(w)),...bWords.filter(w=>!sSet.has(w))];
+  if(diff.length){
+   const articles=new Set(['a','an','the']);
+   const preps=new Set(['in','on','at','to','for','since','of','with','by','from','into','onto','about','over','under','between','among','during','through','at']);
+   const modals=new Set(['can','could','will','would','shall','should','may','might','must']);
+   const pronouns=new Set(['i','me','my','mine','myself','he','him','his','himself','she','her','hers','herself','they','them','their','theirs','themselves','we','us','our','ours','ourselves','who','whom','whose','which']);
+   if(diff.every(w=>articles.has(w)))return 'Articles & Determiners';
+   if(diff.every(w=>preps.has(w)))return 'Prepositions';
+   if(diff.every(w=>modals.has(w)))return 'Modals & Conditionals';
+   if(diff.some(w=>pronouns.has(w))&&diff.length<=3)return 'Pronouns';
+   if(diff.some(w=>/(?:ly|er|est)$/.test(w)||w==='more'||w==='most'))return 'Adjectives & Adverbs';
+   const sOnly=sWords.filter(w=>!bSet.has(w)),bOnly=bWords.filter(w=>!sSet.has(w));
+   if(sOnly.length===1&&bOnly.length===1&&(sOnly[0]+'s'===bOnly[0]||bOnly[0]+'s'===sOnly[0]||sOnly[0]+'es'===bOnly[0]||bOnly[0]+'es'===sOnly[0]))return 'Nouns & Plurals';
+  }
+ }
+ return 'General Grammar';
+}
+const VOCAB_CHAPTERS=[
+ 'Action Verbs',
+ 'Descriptive Adjectives',
+ 'Key Nouns',
+ 'Adverbs & Modifiers',
+ 'Connectors & Transitions',
+ 'General Vocabulary'
+];
+const PHRASE_CHAPTERS=[
+ 'Phrasal Verbs',
+ 'Collocations',
+ 'Connectors & Signposts',
+ 'Opinions & Stance',
+ 'Everyday Idioms',
+ 'Everyday Expressions'
+];
+function normalizeVocabChapter(raw){
+ const k=tagKey(raw);
+ if(!k)return '';
+ if(k.includes('verb'))return 'Action Verbs';
+ if(k.includes('adj'))return 'Descriptive Adjectives';
+ if(k.includes('noun'))return 'Key Nouns';
+ if(k.includes('adverb')||k.includes('modifier'))return 'Adverbs & Modifiers';
+ if(k.includes('connector')||k.includes('transition')||k.includes('conjunction')||k.includes('linking'))return 'Connectors & Transitions';
+ if(k.includes('general'))return 'General Vocabulary';
+ return '';
+}
+function normalizePhraseChapter(raw){
+ const k=tagKey(raw);
+ if(!k)return '';
+ if(k.includes('phrasal'))return 'Phrasal Verbs';
+ if(k.includes('collocat'))return 'Collocations';
+ if(k.includes('connector')||k.includes('signpost')||k.includes('transition')||k.includes('linking'))return 'Connectors & Signposts';
+ if(k.includes('opinion')||k.includes('stance')||k.includes('hedg'))return 'Opinions & Stance';
+ if(k.includes('idiom')||k.includes('figurative'))return 'Everyday Idioms';
+ if(k.includes('everyday')||k.includes('general')||k.includes('expression'))return 'Everyday Expressions';
+ return '';
+}
+const VOCAB_CONNECTORS=new Set(['however','therefore','moreover','furthermore','nevertheless','nonetheless','although','though','whereas','meanwhile','consequently','besides','instead','otherwise','hence','thus','accordingly','additionally','alternatively','similarly','likewise','overall','ultimately','conversely','admittedly','specifically','namely','notably','indeed','unless','until','while','since','because','despite']);
+const VOCAB_ADVERBS=new Set(['already','almost','always','barely','certainly','clearly','constantly','currently','deeply','definitely','directly','easily','effectively','efficiently','entirely','eventually','evidently','fairly','finally','firmly','frequently','fully','generally','genuinely','gradually','hardly','heavily','highly','honestly','immediately','initially','instantly','largely','literally','mainly','merely','mostly','naturally','nearly','never','obviously','occasionally','often','originally','partially','partly','politely','possibly','presumably','previously','probably','properly','purely','quickly','quietly','quite','rapidly','rarely','rather','really','recently','roughly','safely','scarcely','seldom','seriously','sharply','simply','slightly','slowly','smoothly','somewhat','soon','steadily','strictly','strongly','subtly','suddenly','surely','thoroughly','totally','truly','typically','usually','utterly','vividly','warmly','widely']);
+const VOCAB_NON_ADVERB_LY=new Set(['ally','apply','belly','bully','chilly','comply','costly','curly','daily','deadly','early','elderly','fly','friendly','holy','homely','imply','likely','lively','lonely','lovely','monthly','multiply','oily','orderly','rely','reply','scholarly','silly','supply','timely','ugly','unlikely','weekly','worldly','yearly']);
+function vocabChapter(item){
+ const row=typeof item==='string'?{phrase:item}:(item||{});
+ const ai=normalizeVocabChapter(row.category||row.chapter);
+ if(ai)return ai;
+ const w=cleanPhrase(row.phrase||row.word);
+ const meaning=String(row.meaning||'').trim();
+ const hint=`${meaning} ${row.usage||''}`.toLowerCase();
+ if(VOCAB_CONNECTORS.has(w)||/\b(connector|transition|conjunction|linking word|contrast ideas|connect ideas)\b/.test(hint))return 'Connectors & Transitions';
+ if(/\b(adverb|modifier)\b/.test(hint)||VOCAB_ADVERBS.has(w)||(/^[a-z]{4,}ly$/.test(w)&&!VOCAB_NON_ADVERB_LY.has(w)))return 'Adverbs & Modifiers';
+ if(/\badjective\b/.test(hint))return 'Descriptive Adjectives';
+ if(/\bverb\b/.test(hint)||/^to\s+[a-z]{2,}\b/i.test(meaning))return 'Action Verbs';
+ if(/\bnoun\b/.test(hint))return 'Key Nouns';
+ if(/^(?:very|extremely|having|showing|feeling|full of|able to|easy to|hard to|relating to|characterized by)\s+/i.test(meaning)||/(?:able|ible|ous|ious|eous|ful|less|ive|ative|itive|ical|ish|worthy|proof)$/.test(w))return 'Descriptive Adjectives';
+ if(/(?:tion|sion|ment|ness|ity|ship|hood|ism|ist|acy|dom)$/.test(w)||/^(?:a|an|the)\s+[a-z]{2,}\b/i.test(meaning))return 'Key Nouns';
+ if(/(?:ize|ise|ify|ate)$/.test(w))return 'Action Verbs';
+ return 'General Vocabulary';
+}
+const PHRASE_PARTICLES=new Set(['up','down','out','in','on','off','away','back','over','through','around','about','along','apart','aside','across','into','onto','forward','ahead','behind','together','after','for','with','by','to','of','from']);
+const PHRASE_VERBS=new Set(['back','blow','break','bring','brush','build','burn','call','carry','catch','check','clean','clear','close','come','count','cut','deal','depend','draw','drop','end','fall','figure','fill','find','focus','follow','get','give','go','grow','hand','hang','head','hold','keep','kick','lay','lead','leave','let','line','live','look','make','move','open','pass','pay','pick','plan','play','point','pull','push','put','reach','rely','rule','run','scale','send','set','settle','show','shut','sign','sit','slow','sort','speak','speed','stand','start','stay','step','stick','sum','switch','take','talk','tear','think','throw','tie','track','try','turn','use','wait','wake','walk','watch','wear','wind','work','wrap','write','zero','zoom']);
+function phraseChapter(item){
+ const row=typeof item==='string'?{phrase:item}:(item||{});
+ const ai=normalizePhraseChapter(row.category||row.chapter);
+ if(ai)return ai;
+ const p=cleanPhrase(row.phrase||row.word);
+ const hint=`${row.meaning||''} ${row.usage||''}`.toLowerCase();
+ if(/\bphrasal verb\b/.test(hint))return 'Phrasal Verbs';
+ if(/\bcollocation\b/.test(hint))return 'Collocations';
+ if(/\b(idiom|idiomatic|figurative)\b/.test(hint))return 'Everyday Idioms';
+ if(/\b(connector|signpost|transition|linking phrase)\b/.test(hint))return 'Connectors & Signposts';
+ if(/\b(opinion|stance|hedge|hedging|soften|disagree|agree politely)\b/.test(hint))return 'Opinions & Stance';
+ if(/^(?:on the other hand|in addition|as a result|for instance|for example|in contrast|by contrast|in fact|as a matter of fact|that said|having said that|even so|all in all|in short|in brief|in summary|to sum up|first of all|above all|after all|at the same time|in the meantime|as well as|in spite of|despite the fact|due to|because of|owing to|so that|in order to|provided that|as long as|even though|on top of that|what(?:'s| is) more|not only|in particular|in general|on the whole|by the way|speaking of|moving on|to begin with|to start with|in other words|that is to say|put simply|at first glance|on balance|all things considered)\b/.test(p))return 'Connectors & Signposts';
+ if(/^(?:i think|i believe|i feel|i suppose|i guess|i reckon|in my opinion|in my view|from my perspective|from my point of view|to be honest|honestly speaking|frankly speaking|strictly speaking|generally speaking|as far as i|if you ask me|the way i see it|it seems to me|i would say|i'd say|i tend to|i'm inclined|i'm convinced|i doubt|i'm not sure|fair enough|that makes sense|i see your point|i see what you mean|to some extent|up to a point|you have a point|i couldn't agree|i beg to differ|not necessarily|it depends)\b/.test(p))return 'Opinions & Stance';
+ const words=p.split(' ').filter(Boolean);
+ if(words.length>=2&&words.length<=3&&PHRASE_VERBS.has(words[0])&&PHRASE_PARTICLES.has(words[1]))return 'Phrasal Verbs';
+ if(/(?:piece of cake|break the ice|hit the nail|same page|same boat|cost an arm|blue moon|bite the bullet|under the weather|call it a day|cut corners|out of hand|miss the boat|pull (?:someone's|my|your) leg|speak of the devil|square one|ball is in|beat around|best of both|midnight oil|cross that bridge|silver lining|elephant in the room|ball rolling|extra mile|hang in there|in a nutshell|rocket science|jump the gun|keep an eye|two birds|cat out of|long story short|off the top of|cloud nine|out of the blue|between the lines|ring a bell|rule of thumb|eye to eye|on the fence|spill the beans|grain of salt|last straw|outside the box|in the towel|touch base|up in the air|word of mouth|end of the day|blink of an eye|blessing in disguise|dime a dozen|fuel to the|wrong tree|by and large|from scratch|hang of it|give it a shot|have a blast|hot water|chin up|make ends meet|play it by ear|second nature|sleep on it|for granted|worth a shot|in the long run)/.test(p))return 'Everyday Idioms';
+ if(/^(?:make|take|do|have|give|pay|catch|keep|save|spend|waste|meet|reach|set|raise|draw|play|bear|heavy|strong|high|deeply|highly|strongly|widely|closely|strictly|bitterly|utterly|fast|quick|brief|broad|wide|key|major|common|mutual|sharp|steady|clear|real|big|long|short|full|part|daily)\s+/.test(p)&&words.length<=4)return 'Collocations';
+ return 'Everyday Expressions';
+}
 function skillKey(value){
  return skillTagMap[skillTag(value)]||'';
 }
@@ -484,6 +621,8 @@ function collectPractice(r,v){
   if(!said||!better||tagKey(said)===tagKey(better)||cleanPhrase(said)===cleanPhrase(better)||seen.has(key))continue;
   seen.add(key);
   const correction={said,better,why:clean(x.why),tag:clean(x.tag,60)||'Expression'};
+  const chapter=normalizeGrammarChapter(x.chapter);
+  if(chapter)correction.chapter=chapter;
   if(['grammar','usage','unnatural','style','optional','alternative'].includes(x.kind))correction.kind=x.kind==='unnatural'?'usage':x.kind==='alternative'?'optional':x.kind;
   if(x.practice)correction.practice=clean(x.practice,220);
   if(x.impact==='high')correction.impact='high';
@@ -502,9 +641,11 @@ function collectPractice(r,v){
   const example=clean(entry?.example||v.examples?.[i],300);
   if(!/[a-z]/i.test(phrase)||/^(none|n\/a|null|undefined|phrase|new expression)$/i.test(phrase))continue;
   const source=clean(meta?.source,160);
+  const rawCat=clean(meta?.category||meta?.chapter,48);
+  const category=/\s/.test(phrase)?normalizePhraseChapter(rawCat):normalizeVocabChapter(rawCat);
   r.phrases.push(phrase);
   r.examples.push(example);
-  r.phraseDetails.push({local:typeof entry==='string'&&meta?.local===true,source:tagKey(source)===tagKey(phrase)?'':source,meaning:clean(meta?.meaning,160),usage:clean(meta?.usage||meta?.why,240),improved:clean(meta?.improved,360),practice:clean(meta?.practice,220)});
+  r.phraseDetails.push({local:typeof entry==='string'&&meta?.local===true,source:tagKey(source)===tagKey(phrase)?'':source,meaning:clean(meta?.meaning,160),usage:clean(meta?.usage||meta?.why,240),improved:clean(meta?.improved,360),practice:clean(meta?.practice,220),...(category?{category}:{})});
  }
  // Keep the first three of each type before filling any remaining slots.
  const word=i=>!/\s/.test(r.phrases[i]);
@@ -643,6 +784,6 @@ function assessmentWindow(state){
 function passes(state){
  return state.level==='C2'?[]:assessmentWindow(state).filter(x=>x.passed).map(x=>x.r);
 }
-return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,dueCorrections,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,skillKey,cleanPhrase,normalizePhrase,classifyCorrection,optionalWording,simpleCorrectionWhy,recurringMistakes,transcriptUncertain,classifySkillStage,estimate,passes,repeatedAnswer,assessmentWindow,comparable,assess,required,rubric};
+return {levels,aims,skills,advice,themes,bank,modes,scenes,followups,pretty,dateKey,dayNo,suggest,errors,dueCorrections,participation,schedule,lesson,stats,normalise,normaliseHints,groundQuotes,voiceNote,notes,rewriteKeys,skillTag,skillKey,GRAMMAR_CHAPTERS,grammarChapter,VOCAB_CHAPTERS,PHRASE_CHAPTERS,vocabChapter,phraseChapter,cleanPhrase,normalizePhrase,classifyCorrection,optionalWording,simpleCorrectionWhy,recurringMistakes,transcriptUncertain,classifySkillStage,estimate,passes,repeatedAnswer,assessmentWindow,comparable,assess,required,rubric};
 })();
 if(typeof module!=='undefined')module.exports=Course;

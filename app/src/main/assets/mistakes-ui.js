@@ -127,11 +127,14 @@ function yesterdayMistakes36(now){
  const labels={grammar:'grammar corrections',vocabulary:'vocabulary suggestions',phrases:'phrase suggestions',pronunciation:'pronunciation notes'};
  const hasPractice=words.length||grammarItems.length;
  let items;
- if(progressMistakeTab==='grammar')items=grammarItems.map(({r,fix,index})=>({html:grammarNotebookRow36(r,fix,index),time:r.time}));
+ if(progressMistakeTab==='grammar')items=grammarItems.map(({r,fix,index})=>({html:grammarNotebookRow36(r,fix,index),time:r.time,chapter:C.grammarChapter(fix)}));
  else if(progressMistakeTab==='pronunciation')items=pronItems.map(({r,note})=>({
   html:notebookItemRow36(note.target||'Pronunciation note',note.observation||note.practice,'sound','history',r.id,r.time,'pron'),time:r.time}));
  else items=(progressMistakeTab==='phrases'?phraseItems:vocabItems).map(w=>({
-  html:notebookItemRow36(w.phrase,w.source?(w.meaning||w.example||''):(w.meaning||w.example||'Recall in context'),'book','dayWordDetail36',w.key,w.time,progressMistakeTab==='phrases'?'phrase':'vocab',w.source||''),time:w.time}));
+  html:notebookItemRow36(w.phrase,w.source?(w.meaning||w.example||''):(w.meaning||w.example||'Recall in context'),'book','dayWordDetail36',w.key,w.time,progressMistakeTab==='phrases'?'phrase':'vocab',w.source||''),
+  time:w.time,
+  chapter:progressMistakeTab==='phrases'?C.phraseChapter(w):C.vocabChapter(w)
+ }));
  const renderDayRows=(listItems,groupKey)=>{
   const expanded=expandedMistakeDays.has(groupKey)||listItems.length<=MISTAKE_DAY_LIMIT;
   const body=listItems.map((it,idx)=>idx>=MISTAKE_DAY_LIMIT?it.html.replace('class="nbEntry ','class="nbEntry is-capped '):it.html).join('');
@@ -140,7 +143,34 @@ function yesterdayMistakes36(now){
  };
  let listHtml='';
  if(items.length){
-  if(isAll){
+  if(progressMistakeTab==='grammar'||progressMistakeTab==='vocabulary'||progressMistakeTab==='phrases'){
+   const fallbackLabel=progressMistakeTab==='grammar'?'General Grammar':progressMistakeTab==='vocabulary'?'General Vocabulary':'Everyday Expressions';
+   const byChapter=[];
+   const byChapterMap=new Map();
+   for(const it of items){
+    const label=it.chapter||fallbackLabel;
+    if(!byChapterMap.has(label)){
+     const g={label,latest:Number.isFinite(it.time)?it.time:0,items:[]};
+     byChapterMap.set(label,g);byChapter.push(g);
+    }
+    const g=byChapterMap.get(label);
+    if(Number.isFinite(it.time)&&it.time>g.latest)g.latest=it.time;
+    g.items.push(it);
+   }
+   byChapter.sort((a,b)=>{
+    if(a.label===fallbackLabel&&b.label!==fallbackLabel)return 1;
+    if(b.label===fallbackLabel&&a.label!==fallbackLabel)return -1;
+    return (b.items.length-a.items.length)||(b.latest-a.latest)||a.label.localeCompare(b.label);
+   });
+   listHtml=byChapter.map(g=>{
+    const groupKey=progressMistakeTab+':ch:'+g.label;
+    const {expanded,html}=renderDayRows(g.items,groupKey);
+    const isOpen=expandedMistakeDays.has(groupKey);
+    return '<details class="nbDayGroup" data-default-open="'+(isOpen?'1':'0')+'"'+(isOpen?' open':'')+'>'+
+     '<summary class="nbDayHead"><span class="nbDayTitle"><span>'+esc(g.label)+'</span><span class="nbDayCount">'+g.items.length+'</span></span></summary>'+
+     '<div class="nbDayList'+(expanded?' is-expanded':'')+'" data-mistake-group="'+esc(groupKey)+'">'+html+'</div></details>';
+   }).join('');
+  }else if(isAll){
    const byDay=[];
    const byDayMap=new Map();
    for(const it of items){

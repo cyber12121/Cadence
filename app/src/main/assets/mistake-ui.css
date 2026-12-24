@@ -27,8 +27,8 @@
  font-weight:var(--w700);
 }
 .mistakeSample32.corrected mark {
- background:#cfe4ff;
- color:#112e56;
+ background:var(--mark-fixed-bg);
+ color:var(--mark-fixed-ink);
 }
 .mistakeSection32 h3 {
  margin:0 0 var(--s8);
