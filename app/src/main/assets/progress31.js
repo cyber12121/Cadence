@@ -24,7 +24,7 @@ const Progress31=(()=>{
   }
   return counts;
  };
- const seconds=r=>r.mode==='live'?r.seconds||0:r.voice||0;
+ const seconds=r=>{const v=r.mode==='live'?r.seconds:r.voice;return Number.isFinite(v)&&v>0?v:0;};
  const details=(title,body,description='',open=false)=>'<details class="progress31Fold"'+(open?' open':'')+'><summary><b>'+title+'</b>'+
   (description?'<small>'+description+'</small>':'')+'</summary><div class="progress31Body">'+body+'</div></details>';
  const subheading=title=>'<h3>'+title+'</h3>';
@@ -87,10 +87,10 @@ const Progress31=(()=>{
   return r.mode==='shadow'&&target21(r.phone21)&&!r.match21?.issue&&Number.isInteger(r.match21?.score)&&
    r.match21.score>=0&&r.match21.score<=100;
  }
- function achievements(rows){
+ function achievements(rows,activity=events(Date.now())){
   const ids=new Set(rows.map(r=>r.id));
   const voice=rows.filter(r=>seconds(r)>0);
-  const quiz=(state.journal.learning31?.events||[]).filter(e=>e.kind==='repairquiz');
+  const quiz=activity.filter(e=>e.kind==='repairquiz');
   const badges=[
    ['Correction practice',quiz.filter(e=>e.correct).length>=5,'Choose five correct answers','tick'],
    ['First voice',voice.length>=1,'Record a speaking take','mic'],
@@ -150,8 +150,8 @@ const Progress31=(()=>{
   }
   let solo=0,live=0;
   for(const r of rows){
-   if(r.mode==='live')live=Math.max(live,r.seconds||0);
-   else solo=Math.max(solo,r.voice||0);
+   if(r.mode==='live')live=Math.max(live,seconds(r));
+   else solo=Math.max(solo,seconds(r));
   }
   const peak=[...dayCounts(practice).values()].reduce((max,n)=>Math.max(max,n),0);
   return details('Personal records',
@@ -279,13 +279,13 @@ const Progress31=(()=>{
   const known=cleanSessions(state.log,now),filtered=cleanSessions(sessions,now);
   const activity=events(now),exercises=activity.filter(e=>has10(exerciseNames,e.kind));
   const counts=dayCounts(known,exercises);
-  const choices=(state.journal.learning31?.events||[]).filter(e=>e.kind==='repairquiz').slice(-10);
+  const choices=activity.filter(e=>e.kind==='repairquiz').slice(-10);
   const due=choices.length?C.errors(learningState()).filter(e=>!e.strictMastered&&e.due<=today).length:0;
   const summary=choices.length?box(eyebrow('Correction practice')+'<b>'+choices.filter(e=>e.correct).length+' of '+choices.length+' recent choices correct</b><small>Recognition only · '+due+' corrections due</small>'):'';
   return '<div class="progress31">'+period(known,exercises,today,7,true)+radar(filtered)+summary+
    details('Practice reports',period(known,exercises,today,30)+heatmap(counts,today))+
    details('Grammar, words and pronunciation',grammarTree(p)+wordProgress(p)+pronunciation(filtered)+completion(exercises))+
-   details('Goals and achievements',challenges(known,exercises,today)+achievements(known)+personalRecords(known,exercises,counts))+'</div>';
+   details('Goals and achievements',challenges(known,exercises,today)+achievements(known,activity)+personalRecords(known,exercises,counts))+'</div>';
  }
 
  return {view,action:()=>false};

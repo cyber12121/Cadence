@@ -78,4 +78,51 @@ assert.match(run('allProgress()'),/Steady rhythm<\/b><small>Locked/);
 run('state.journal.since=progressNow;state.journal.learning31={events:[]}');
 assert.match(run('allProgress()'),/First voice<\/b><small>Earned/);
 assert.match(run('allProgress()'),/Finish an exercise to see it here/);
+// Regression: unvalidated durations
+run(`
+ state.journal.since=daysAgo(25);
+ state.journal.learning31={events:[]};
+ const badLive=v=>progressRow(300+badLive.n++,0,{mode:'live',seconds:v,voice:v});
+ badLive.n=0;
+ const badTopic=v=>progressRow(400+badTopic.n++,1,{mode:'topic',voice:v,seconds:v});
+ badTopic.n=0;
+ state.log=[...state.log,
+  badLive(-10),badLive(NaN),badLive(Infinity),badLive('999'),
+  badTopic(-5),badTopic(NaN),badTopic(Infinity),badTopic('bad')];
+`);
+for(const title of ['Weekly report','Monthly report']){
+ const sec=run(`progressSection(allProgress(),'${title}')`);
+ const m=sec.match(/Practice minutes<\/th><td>([^<]+)<\/td><td>([^<]+)<\/td>/);
+ assert.ok(m,title+' Practice minutes missing');
+ for(const v of [m[1],m[2]]){assert.match(v,/^\d+$/);assert.ok(Number.isFinite(Number(v))&&Number(v)>=0);}
+ assert.doesNotMatch(sec,/NaN|Infinity/);
+}
+let records=run("progressSection(allProgress(),'Personal records')");
+assert.doesNotMatch(records,/NaN|Infinity/);
+assert.match(records,/Longest recorded speech<\/span><b>01:05/);
+assert.match(records,/Longest Live call<\/span><b>—/);
+run(`state.log=[badLiveInOnly(),badTopicInOnly()];
+ function badLiveInOnly(){return progressRow(500,0,{mode:'live',seconds:'999',voice:'999'});}
+ function badTopicInOnly(){return progressRow(501,1,{mode:'topic',voice:'bad',seconds:'bad'});}`);
+records=run("progressSection(allProgress(),'Personal records')");
+assert.match(records,/Longest recorded speech<\/span><b>—/);
+assert.match(records,/Longest Live call<\/span><b>—/);
+// Regression: repairquiz window filtering
+run(`
+ state.log=[a];
+ state.journal.since=daysAgo(10);
+ const rq=(time,correct)=>({kind:'repairquiz',key:'x',time,correct});
+ state.journal.learning31={events:[
+  rq(daysAgo(20),true),rq(daysAgo(20),true),rq(daysAgo(20),true),rq(daysAgo(20),true),rq(daysAgo(20),true),
+  rq(Date.now()+86400000,true),rq(Date.now()+86400000,true),rq(Date.now()+86400000,true),rq(Date.now()+86400000,true),rq(Date.now()+86400000,true),
+  rq(daysAgo(2),true),rq(daysAgo(1),false)
+ ]};
+`);
+let nowMarkup=run('allProgress()');
+assert.match(nowMarkup,/Correction practice<\/div><b>1 of 2 recent choices correct/);
+assert.match(nowMarkup,/Correction practice<\/b><small>Locked · Choose five correct answers/);
+run(`state.journal.learning31={events:Array.from({length:5},()=>({kind:'repairquiz',key:'x',time:daysAgo(20),correct:true}))}`);
+nowMarkup=run('allProgress()');
+assert.doesNotMatch(nowMarkup,/<b>\d+ of \d+ recent choices correct/);
+assert.match(nowMarkup,/Correction practice<\/b><small>Locked · Choose five correct answers/);
 console.log('PASS: progress reports, evidence boundaries, radar gaps, retention, goals and history-independent date filters');
