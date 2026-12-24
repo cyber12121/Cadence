@@ -218,15 +218,15 @@ function applyAccent(){
   }
  }catch(e){/* An older Android build keeps the bundled palette. */}
 }
-const themeChoices={system:'System',light:'Light',dark:'Dark',focus:'Calm'};
+const themeChoices={system:'System',light:'Light',dark:'Dark'};
 function themeKey(v){return validChoice(themeChoices,v,'system')}
 function resolvedNight(systemNight){
  const mode=themeKey(state?.prefs?.theme);
- return mode==='dark'?true:mode==='light'||mode==='focus'?false:!!systemNight;
+ return mode==='dark'?true:mode==='light'?false:!!systemNight;
 }
 function themeControl(){
  const mode=themeKey(state?.prefs?.theme);
- return '<div class="themeSetting"><span class="themeLabel"><b>Theme</b><small>System, Light, Dark, or Calm (ADHD-friendly, low glare)</small></span>'+
+ return '<div class="themeSetting"><span class="themeLabel"><b>Theme</b><small>System, Light, or Dark</small></span>'+
   '<div class="segControl themeSeg" role="group" aria-label="Theme">'+
   Object.entries(themeChoices).map(([k,label])=>'<button data-a="themeMode" data-v="'+k+'" aria-pressed="'+(mode===k)+'">'+label+'</button>').join('')+
   '</div></div>';
@@ -235,7 +235,7 @@ function setThemeMode(mode){
  const next=themeKey(mode);
  if(!savePreferences({theme:next}))return;
  const osNight=typeof window!=='undefined'&&window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)').matches:false;
- D?.command?.('setTheme',JSON.stringify({theme:next==='focus'?'light':next}));
+ D?.command?.('setTheme',JSON.stringify({theme:next}));
  setNight(D?.isNight?.()??osNight);
  const group=$('app')?.querySelector?.('.themeSeg');
  if(group)for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===next));

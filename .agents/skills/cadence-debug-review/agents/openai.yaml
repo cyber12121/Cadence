@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cadence Debug Review"
+  short_description: "Trace defects and review submitted changes"

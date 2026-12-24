@@ -69,7 +69,7 @@ const zipaTips = {
   ɔɪ:"Start with rounded lips, then move the tongue up and forward."
 };
 
-// Reference hints only. Keep guessed syllable boundaries out of ZIPA alignment and scoring.
+// Approximate dictionary boundaries. Use phones for alignment and hints only for display.
 const syllableVowels21 = {
   'ə':'uh','ʌ':'uh','ɑ':'ah','ɔ':'aw','æ':'a','ɛ':'eh','ɪ':'ih','i':'ee',
   'ʊ':'u','u':'oo','ɚ':'er','ɝ':'ur','aɪ':'eye','aʊ':'ow','eɪ':'ay','oʊ':'oh','ɔɪ':'oy'
@@ -83,9 +83,9 @@ const syllableOnsets21 = new Set((
   'pl pr bl br tr dr kl kr gl gr fl fr thr shr sk sl sm sn sp st sw tw dw kw gw '+
   'py by ty dy ky gy fy vy hy my ny ly sy zy sky spy sty skw skr skl spl spr str shw'
 ).split(' '));
-function syllableGuide21(word) {
+function syllableGuide21(word, variant=0) {
   const entry=zipaPronunciations(word.toLowerCase().replace(/’/g,"'"));
-  const phones=entry?.variants[0];
+  const phones=entry?.variants[variant];
   if(!phones)return null;
   const nuclei=[];
   phones.forEach((p,i)=>{if(syllableVowels21[p])nuclei.push(i)});
@@ -154,7 +154,13 @@ function zipaSimilarity(expected, heard) {
   return zipaConfusionMap.get(expected + "\u0000" + heard) ?? 0.05;
 }
 
-function alignZipa(text, ipa) {
+// Persist dictionary coordinates only. Never send a spelling hint through the word dictionary.
+function zipaSyllableTarget(word, key) {
+  if (typeof key !== "string" || !/^\d{1,3}:\d{1,3}$/.test(key)) return null;
+  const [variant, index] = key.split(":").map(Number);
+  return syllableGuide21(word, variant)?.[index] || null;
+}
+function alignZipa(text, ipa, syllableKey) {
   const labels = String(text || "").replace(/’/g,"'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || [];
   const words = labels.map(word => ({word, status:"uncertain", stress:null, phones:[]}));
   const uncertain = reason => {
@@ -163,6 +169,12 @@ function alignZipa(text, ipa) {
   };
   if (words.length > 100) return uncertain("Reference exceeds alignment window");
   const dictionary = labels.map(word => zipaPronunciations(word.toLowerCase()));
+  if (syllableKey != null) {
+    const part = labels.length === 1 && zipaSyllableTarget(labels[0], syllableKey);
+    if (!part) return uncertain("Syllable reference unavailable");
+    dictionary[0] = {stress:null, variants:[part.phones]};
+    words[0].isolatedPart = part;
+  }
   words.forEach((word,i) => { word.stress = dictionary[i]?.stress || null; });
   if (!words.length || typeof ipa !== "string" || !ipa.trim()) return uncertain("No aligned speech");
   if (ipa.length > 1200) return uncertain("Recording exceeds alignment window");
@@ -396,13 +408,13 @@ function zipaScoreSyllables(words) {
       if (w) w.syllables = [];
       continue;
     }
-    const guide = syllableGuide21(w.word);
-    if (!guide || !guide.length) {
-      w.syllables = [];
-      continue;
-    }
-    const totalExpected = w.phones.filter(p => p.expected).length;
-    const guideTotal = guide[guide.length - 1].endPhone || 1;
+    const expected = w.phones.filter(p => p.expected).map(p => p.expected);
+    const variant = zipaPronunciations(w.word.toLowerCase())?.variants.findIndex(
+      v => v.length === expected.length && v.every((p,i) => p === expected[i]));
+    const guide = w.isolatedPart
+      ? [{...w.isolatedPart, startPhone:0, endPhone:expected.length}]
+      : variant >= 0 ? syllableGuide21(w.word, variant) : null;
+    if (!guide?.length) { w.syllables = []; continue; }
     const buckets = guide.map(g => ({
       index: g.index,
       hint: g.hint,
@@ -415,9 +427,7 @@ function zipaScoreSyllables(words) {
     let lastBucket = 0;
     for (const p of w.phones) {
       if (p.expected) {
-        const mappedPos = totalExpected === guideTotal
-          ? expIdx
-          : Math.min(guideTotal - 1, Math.floor((expIdx / Math.max(1, totalExpected)) * guideTotal));
+        const mappedPos = expIdx;
         let bIdx = guide.findIndex(g => mappedPos >= g.startPhone && mappedPos < g.endPhone);
         if (bIdx < 0) bIdx = guide.length - 1;
         buckets[bIdx].phones.push(p);
@@ -427,10 +437,12 @@ function zipaScoreSyllables(words) {
         buckets[lastBucket].phones.push(p);
       }
     }
-    w.syllables = buckets.map(b => {
+    // Split adjacent playback windows halfway between their nearest detected phones.
+    const spans = buckets.map(b => b.phones.filter(p => p.heard && Number.isFinite(p.peak) && Number.isFinite(p.endPeak)));
+    w.syllables = buckets.map((b,i) => {
       let sTotal = 0, sWeight = 0, complete = true, hasErr = false, minPh = 100;
       for (const p of b.phones) {
-        if (p.score == null) { if (p.heard) complete = false; continue; }
+        if (!Number.isFinite(p.score) || (p.heard && (!Number.isFinite(p.confidence) || p.confidence < 0.45))) { complete = false; continue; }
         const weight = !p.expected ? 0.6 : zipaVowelPhone(p.expected) ? 1.25 : 1;
         sTotal += p.score * weight;
         sWeight += weight;
@@ -438,18 +450,25 @@ function zipaScoreSyllables(words) {
         if (p.status === "practice") hasErr = true;
       }
       let score = null;
-      if (complete && sWeight > 0) {
+      if (complete && sWeight > 0 && b.phones.some(p => p.expected && p.heard && Number.isFinite(p.confidence))) {
         score = Math.round(sTotal / sWeight);
         if (hasErr && minPh < 55) score = Math.min(score, 74);
         score = Math.max(0, Math.min(100, score));
       }
-      const timed = b.phones.filter(p => p.heard && Number.isFinite(p.peak) && Number.isFinite(p.endPeak));
-      const clip = timed.length
-        ? [Math.max(0, timed[0].peak - 80), Math.min(60000, timed[timed.length - 1].endPeak + 120)]
-        : null;
+      const timed = spans[i];
+      const before = spans[i-1], after = spans[i+1];
+      let clip = null;
+      if (timed.length) {
+        const first = timed[0].peak, last = timed[timed.length-1].endPeak;
+        const left = before?.length ? Math.round((before[before.length-1].endPeak + first)/2) : 0;
+        const right = after?.length ? Math.round((last + after[0].peak)/2) : 60000;
+        const start = Math.max(0, first-80, left), end = Math.min(60000, last+120, right);
+        if (end > start) clip = [start,end];
+      }
       const vowel = timed.find(p => zipaVowelPhone(p.expected)) || timed[0] || null;
       return {
         index: b.index,
+        key: w.isolatedPart ? null : variant + ":" + b.index,
         hint: b.hint,
         strong: b.strong,
         ipa: b.ipa,

@@ -97,6 +97,7 @@ const Learning31=(()=>{
  }
  // Keep a small index without captions, feedback prose or timestamps for clips.
  function sounds(r){
+  if(r?.syllable21)return []; // An isolated attempt cannot establish whole-word mastery.
   if(r.mode!=='shadow'||r.textReview20||r.edited||r.flagged)return [];
   const hasAi=!!(r.ai?.usable&&r.ai.shadow);
   const zipaIpa=r.zipa21?.ipa||(typeof target21==='function'&&target21(r.phone21)?r.match21?.ipa:'');

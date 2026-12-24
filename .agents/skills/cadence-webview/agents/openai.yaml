@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cadence Webview"
+  short_description: "Trace Java and WebView messages and saved state"

@@ -1,20 +1,29 @@
 # Cadence development guide
 
-Cadence is an Android English coach using Java and a WebView. Keep the application ID `app.cadence.coach.live`, saved data, encryption, backup compatibility and consent previews intact. Scores are practice estimates, never official CEFR results. Never infer pronunciation from text. Do not edit `app/src/main/assets/murphy.js` unless the owner explicitly requests original replacement content.
+Use the [shared skill index](.agents/SKILLS.md) to read only the guidance relevant to this task.
 
-## Ownership
-- One writer by default. Parallelize only on explicit request, with separate branches/worktrees, fresh contexts, goals, paths, constraints, interfaces and acceptance criteria. Agents summarize edits, checks and blockers. One coordinator owns both checkpoints.
-- Choose the least costly capable development model and effort. Never change Cadence provider/model settings without specific approval.
-- Codex/Astra owns architecture, complex integration, AI feedback, learner memory, security, data compatibility, speaking rubrics and benchmarks. Plan major refactors, Gradle app bundles, hosted authentication, Play Billing and legal drafts (flag legal review). Only write original grammar material with authorization. Avoid copyrighted sources.
-- Helium owns routine fixes, small/medium features, supplied content/plan integration, UI polish, maintenance, Git review and authorized delivery. Use ui-ux-pro-max for UI. Preserve handlers, accessibility, reduced motion, safe areas and local storage formats.
-- No new network calls without explicit approval. Simulate providers unless authorized. Build, copy to Downloads, install, commit or push only on request. Avoid direct pushes of unfinished work to main. Use build_apk.py, verify signature/hash and install via adb if available.
+## Start here
 
-## Continuity
-- Start with latest PROJECT_STATUS.md, HANDOFF.md and shared memory MCP. Check git status before editing. On resume compare diffs, untracked files and running jobs, preserve concurrent changes, verify uncertain results and continue from the first unfinished step.
-- Use shared memory MCP (C:\Users\panda\.shared-memory\cadence\memory.jsonl) across Codex, Antigravity, Claude Code and Gemini CLI. Record relevant facts, decisions, bugs, handoffs and results briefly. Keep secrets and learner data out of memory and checkpoints.
-- Start HANDOFF.md with goal, branch, phase, owner and files. Keep newest first, preserve assignments, list blockers, running jobs and exact next action. In PROJECT_STATUS.md timestamp changes, partial edits, files, commands and outcomes (passed, failed, running or unverified).
-- Update both after meaningful changes, subtasks and tests, before long operations, at natural breaks, immediately on quota/context warnings and at completion. On rate limit confirm writer stopped, preserve edits and transfer to an authorized available owner. Record owner, files, last success, pending checks and next step. Mark Paused if nobody can continue.
-- Search with rg, read narrow excerpts, batch independent work, bound tool tasks and output, keep long logs local. Avoid reading the full grammar dataset. Check recent results before repeating work.
+Read [handoff](HANDOFF.md), [status](PROJECT_STATUS.md) and relevant shared memory MCP entries when available. Check `git status -sb`, active jobs and relevant diffs, including untracked files. Run `python .agents/coordinate.py list`. Open historical documents only for a specific question.
 
-## Verification
-After integration Codex hands Helium changed behavior, acceptance criteria and checks in HANDOFF.md. Testing stays pending until Helium reports. From latest main workspace handoff, configure local Android SDK, run focused checks then python -u tests/run_all.py before release. Cover JS, Python, Java and Chromium phone/tablet layouts at 320-1280px in light/dark where supported. Separate syntax, compilation and runtime results. Log exact commands, failures, skips and outstanding device checks in both files. Reproduce, fix and rerun focused regressions. Escalate larger issues to Codex with reproduction steps.
+Follow [.agents/WORKFLOW.md](.agents/WORKFLOW.md) for direct assignments, claims, conflicts and reviews. Read-only work needs no claim. One writer per checkout. Parallel work requires explicit authorization, separate branches and worktrees, nonoverlapping paths and clear acceptance criteria. Preserve concurrent changes. Direct assignments take priority over role defaults.
+
+## Responsibilities
+
+- Codex coordinates checkpoints, architecture, integration, security, learner memory, data compatibility, AI feedback, rubrics and benchmarks. Plan major refactors, app bundles, hosted authentication, billing and legal drafts first. Flag legal review.
+- [Gemini](GEMINI.md) handles features, research and independent review. [OpenCode](OPENCODE.md) handles bounded fixes, refactoring and regression work. [Antigravity](ANTIGRAVITY.md) handles routine implementation, UI polish, maintenance, Git review, verification and authorized delivery.
+- Use the least costly capable model. For UI read [.agents/skills/ui-ux-pro-max/SKILL.md](.agents/skills/ui-ux-pro-max/SKILL.md). Preserve handlers, accessibility, safe areas, reduced motion and storage formats.
+
+## Boundaries
+
+Keep `app.cadence.coach.live`, saved data, encryption, backup compatibility and consent previews intact. Never infer pronunciation from text or present estimates as official CEFR results. Do not edit `app/src/main/assets/murphy.js` without explicit authorization for original replacement content. Avoid copyrighted sources.
+
+Simulate providers. No new network calls, provider or model changes, builds, Downloads copies, installs, commits or pushes without specific authorization. Avoid unfinished pushes to main.
+
+## Continuity and verification
+
+Keep [HANDOFF.md](HANDOFF.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) under 3 KB each. Replace superseded entries, archive useful history and link instead of duplicating. Update at meaningful milestones, before long operations, on quota warnings and at completion. On interruption confirm the writer stopped, preserve edits and mark paused unless an authorized owner takes over. Keep secrets and learner data out of notes.
+
+The coordinator records owners, paths, blockers, jobs and the next action in the handoff. Record dated evidence, exact commands, failures, skips and outstanding checks in status. Use focused searches and keep logs local. Never scan the full grammar dataset.
+
+Send changed behavior and acceptance criteria to Antigravity through the handoff. Verification stays pending until reported. When authorized, configure the SDK, reproduce failures, fix and rerun focused checks, then run `python -u tests/run_all.py` before release. Separate JS, Python, Java, Chromium layouts (320-1280 px, light and dark) and device results. Escalate larger issues with reproduction steps. Use build_apk.py and verify signature and hash before an authorized ADB install.

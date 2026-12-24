@@ -1,5 +1,5 @@
-/* Cadence Flat Editorial design system.
-   Unified across Light, Dark, and Focus themes.
+/* Cadence Material 3 Botanical Sage design system.
+   Unified across Light and Dark themes.
    Preserves all handlers, 48dp touch targets, safe areas, reduced motion, and WCAG AA contrast. */
 
 :root,
@@ -7,42 +7,43 @@
 :root[data-theme=focus] {
  --font:Roboto,"Noto Sans","Segoe UI",system-ui,sans-serif;
  --nb-serif:var(--font);
- --radius:12px;
- --control-radius:10px;
- --hero-radius:14px;
+ --radius:18px;
+ --control-radius:14px;
+ --hero-radius:22px;
  --shadow-card:none;
  --brand-grad:var(--pale);
  --on-brand-grad:var(--ink);
 }
 
 :root:not([data-theme=dark]):not([data-theme=focus]) {
- --paper:#f6f7fb;
- --white:#ffffff;
- --surface:#eef0f7;
- --muted:#eef0f7;
- --ink:#181a24;
- --gray:#5c6173;
- --primary:#3b4cb8;
- --teal:#3b4cb8;
- --pale:#eef0fb;
- --border:#e2e6f0;
- --focus:#3b4cb8;
+ --paper:#f3f7f4;
+ --white:#f9fbf9;
+ --surface:#e6efe9;
+ --muted:#e2ece6;
+ --ink:#132a22;
+ --gray:#486056;
+ --primary:#1b4d3e;
+ --teal:#1b4d3e;
+ --on-primary:#ffffff;
+ --pale:#dcebe2;
+ --border:#cfdcd4;
+ --focus:#1b4d3e;
 }
 
 :root[data-theme=dark] {
- --paper:#0f1018;
- --white:#191b27;
- --surface:#222536;
- --muted:#262a3e;
- --ink:#f5f6fb;
- --gray:#a8adc4;
- --primary:#ff7a90;
- --teal:#ff7a90;
- --on-primary:#140c12;
- --border:#2e3248;
- --outline-subtle:#5f6685;
- --pale:#291d2b;
- --focus:#ff99ac;
+ --paper:#0e1512;
+ --white:#15201c;
+ --surface:#1c2b25;
+ --muted:#1f3029;
+ --ink:#edf5f0;
+ --gray:#9db4a9;
+ --primary:#6fd1ad;
+ --teal:#6fd1ad;
+ --on-primary:#0b241b;
+ --border:#2a3f36;
+ --outline-subtle:#5d7a6e;
+ --pale:#1d382e;
+ --focus:#8be0c0;
  --brand-grad:var(--pale);
  --on-brand-grad:var(--ink);
 }
@@ -413,43 +414,21 @@ main[data-page=progress]:has(.nbMistakes) #skillsLive22 > summary {
  margin-inline:auto;
 }
 
-/* 8. Flat Editorial Bottom Navigation & Tablet Rail */
+/* 8. Material 3 Botanical Sage Bottom Navigation & Pill Primary Buttons */
+.btn { border-radius:var(--pill-radius) }
+.btn.alt, .btn.soft { border-radius:var(--pill-radius) }
 #nav,
 :root[data-theme=dark] #nav,
 :root[data-theme=focus] #nav {
- background:var(--white);
+ background:var(--today-nav, var(--surface));
  border-color:var(--border);
  box-shadow:none;
 }
 
 #nav .navbtn { position:relative }
-#nav .navbtn svg { border-radius:var(--control-radius) }
-@media(max-width:839px){ #nav .navbtn svg { width:56px } }
-#nav .navbtn.active svg { background:var(--pale) }
-@media(max-width:599px){
- #nav .navbtn.active::before {
-  content:"";
-  position:absolute;
-  top:0;
-  left:18%;
-  right:18%;
-  height:2px;
-  background:var(--primary);
-  border-radius:0 0 2px 2px;
- }
-}
-@media(min-width:600px){
- #nav .navbtn.active::before {
-  content:"";
-  position:absolute;
-  left:0;
-  top:20%;
-  bottom:20%;
-  width:3px;
-  background:var(--primary);
-  border-radius:0 2px 2px 0;
- }
-}
+#nav .navbtn svg { border-radius:var(--pill-radius); padding:4px 16px; height:32px }
+@media(max-width:839px){ #nav .navbtn svg { width:60px } }
+#nav .navbtn.active svg { background:var(--pale); color:var(--primary) }
 
 /* 9. Progress Mistakes & Notebook (Red/Yellow highlights strictly on Grammar only!) */
 main[data-page=progress] .nbMasthead { border:0; padding:0; margin-bottom:12px }

@@ -9,27 +9,27 @@
  --press:120ms ease-out;--enter:240ms cubic-bezier(.2,0,0,1);
  --shadow:0 12px 32px rgba(15,23,42,.10);--shadow-card:0 1px 3px rgba(15,23,42,.05);
  --success:var(--pale);--wide-edge:20px;
- --brand-grad:linear-gradient(135deg,#eef2ff,#f1f5f9);--on-brand-grad:#1e293b;
- --paper:#f7f8fb;--white:#ffffff;--ink:#1e293b;--gray:#5b6577;--muted:#e6eaf2;--border:#dbe1ec;--outline-subtle:#9aa6bc;
- --teal:#3b4fc4;--primary:#3b4fc4;--on-primary:#ffffff;--pale:#eef1fc;--surface:#f0f2f8;--surface-2:#e8ecf4;--chart-track:#e2e6f0;
- --mark-bg:#fef08a;--mark-ink:#1e293b;--mark-fixed-bg:#cfe4ff;--mark-fixed-ink:#112e56;--mark-warn-bg:#ffe1a4;--mark-warn-ink:#392700;
- --danger:#b42318;--danger-fill:#b42318;--on-danger:#ffffff;--error:#fef3f2;--warn:#fff7ed;--focus:#3b4fc4;
- --dark:#1a1e2e;--hero-bg:#22283d;--hero-border:#38405c;--on-dark:#f8fafc;--on-dark-muted:#cbd5e1;--lime:#a5b4fc;--secondary:#f1f5f9;--on-secondary:#334155;
- --hero-sheen:rgba(165,180,252,.12);--hero-track:#363e59;--hero-partial:#fcd34d;--accent-dot:#818cf8;
- --scrim:rgba(15,23,42,.42);--spin-track:#cbd5e1;--state-layer:rgba(15,23,42,.04);--state-speaking:#fed7aa;--state-muted:#e2e8f0;--state-muted-ink:#1e293b;--state-thinking:#c7d2fe;
- --radius:16px;--edge:var(--s16);--rail:88px;--z-nav:10;--z-veil:20;--z-sheet:30;--z-toast:50;
+ --brand-grad:linear-gradient(135deg,#e6efe9,#f3f7f4);--on-brand-grad:#132a22;
+ --paper:#f3f7f4;--white:#f9fbf9;--ink:#132a22;--gray:#486056;--muted:#e2ece6;--border:#cfdcd4;--outline-subtle:#8da498;
+ --teal:#1b4d3e;--primary:#1b4d3e;--on-primary:#ffffff;--pale:#dcebe2;--surface:#e6efe9;--surface-2:#dce8e0;--chart-track:#d6e3db;
+ --mark-bg:#fef08a;--mark-ink:#132a22;--mark-fixed-bg:#d6efe4;--mark-fixed-ink:#10382c;--mark-warn-bg:#fde6b8;--mark-warn-ink:#422800;
+ --danger:#b42318;--danger-fill:#b42318;--on-danger:#ffffff;--error:#fef3f2;--warn:#fef6e6;--focus:#1b4d3e;
+ --dark:#14352b;--hero-bg:#1b4d3e;--hero-border:#2a6553;--on-dark:#f3f7f4;--on-dark-muted:#cfe2d8;--lime:#a7dfc8;--secondary:#e6efe9;--on-secondary:#1b4d3e;
+ --hero-sheen:rgba(167,223,200,.14);--hero-track:#2a5c4c;--hero-partial:#d97706;--accent-dot:#d97706;
+ --scrim:rgba(19,42,34,.42);--spin-track:#bfd1c6;--state-layer:rgba(19,42,34,.05);--state-speaking:#fed7aa;--state-muted:#dce8e0;--state-muted-ink:#132a22;--state-thinking:#bce3d2;
+ --radius:18px;--edge:var(--s16);--rail:88px;--z-nav:10;--z-veil:20;--z-sheet:30;--z-toast:50;
  scrollbar-color:var(--outline-subtle) transparent;
 }
 :root[data-theme=dark]{
  color-scheme:dark;
- --brand-grad:linear-gradient(135deg,#241d2e,#191b27);--on-brand-grad:#f5f6fb;
- --paper:#0f1018;--white:#191b27;--ink:#f5f6fb;--gray:#a8adc4;--muted:#232638;--border:#2e3248;--outline-subtle:#5f6685;
- --teal:#ff7a90;--primary:#ff7a90;--on-primary:#140c12;--pale:#291d2b;--surface:#222536;--surface-2:#2b3047;--chart-track:#2e3248;
- --mark-bg:#4c3f14;--mark-ink:#fef08a;--mark-fixed-bg:#1e3a5f;--mark-fixed-ink:#dbeafe;--mark-warn-bg:#4a3310;--mark-warn-ink:#fde68a;
- --secondary:#222536;--on-secondary:#d6dae8;
- --danger:#ff8a96;--danger-fill:#a61d33;--on-danger:#fff5f6;--error:#331922;--warn:#33261a;--focus:#ff99ac;
- --hero-bg:#1a1c2b;--hero-border:#31354f;--on-dark:#f5f6fb;--on-dark-muted:#a8adc4;--hero-sheen:rgba(255,122,144,.12);--hero-track:#2e3248;
- --spin-track:#2e3248;--state-layer:rgba(255,255,255,.06);--state-speaking:#ffcf99;--state-muted:#232638;--state-muted-ink:#f5f6fb;--state-thinking:#ff99ac;
+ --brand-grad:linear-gradient(135deg,#182822,#121c18);--on-brand-grad:#edf5f0;
+ --paper:#0e1512;--white:#15201c;--ink:#edf5f0;--gray:#9db4a9;--muted:#1f3029;--border:#2a3f36;--outline-subtle:#5d7a6e;
+ --teal:#6fd1ad;--primary:#6fd1ad;--on-primary:#0b241b;--pale:#1d382e;--surface:#1c2b25;--surface-2:#24362f;--chart-track:#273a32;
+ --mark-bg:#4c3f14;--mark-ink:#fef08a;--mark-fixed-bg:#183a2e;--mark-fixed-ink:#ccf5e4;--mark-warn-bg:#4a3310;--mark-warn-ink:#fde68a;
+ --secondary:#1c2b25;--on-secondary:#cfe4da;
+ --danger:#ff8a96;--danger-fill:#a61d33;--on-danger:#fff5f6;--error:#331922;--warn:#33261a;--focus:#8be0c0;
+ --hero-bg:#15251f;--hero-border:#2a443a;--on-dark:#edf5f0;--on-dark-muted:#a8bfb4;--hero-sheen:rgba(111,209,173,.14);--hero-track:#273a32;
+ --spin-track:#273a32;--state-layer:rgba(255,255,255,.06);--state-speaking:#ffcf99;--state-muted:#1f3029;--state-muted-ink:#edf5f0;--state-thinking:#8be0c0;
  --shadow:0 16px 40px rgba(0,0,0,.50);--shadow-card:0 2px 10px rgba(0,0,0,.25);
 }
 :root[data-theme=focus]{
