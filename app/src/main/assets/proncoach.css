@@ -2494,18 +2494,18 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .pronSession .psPrimerSteps span{font-size:var(--t12);color:var(--ps-muted);line-height:1.35}
 @media (max-width:380px){.pronSession .psPrimerSteps{grid-template-columns:1fr}}
 
-/* BoldVoice-aligned 4-band color system (90-100 Green, 80-89 Gold, 60-79 Amber-Orange, 0-59 Crimson-Red) */
+/* BoldVoice-aligned 4-band color system (90-100 Green, 80-89 Gold, 60-79 Bright Orange, 0-59 Vivid Red + underline) */
 :root,.pronSession{
  --bv-excellent:#15803d;
- --bv-good:#a16207;
- --bv-fair:#d97706;
- --bv-weak:#e11d48;
+ --bv-good:#ca8a04;
+ --bv-fair:#f97316;
+ --bv-weak:#dc2626;
 }
 :root[data-theme="dark"],:root[data-theme="dark"] .pronSession,.pronSession[data-theme="dark"]{
  --bv-excellent:#22c55e;
  --bv-good:#fde047;
- --bv-fair:#f59e0b;
- --bv-weak:#ff3b5c;
+ --bv-fair:#fb923c;
+ --bv-weak:#ff2d55;
 }
 
 /* 4-screen pronunciation review: minimal listening pill, per-syllable coloring, separated respelling chips, Screen 4 tip sheet, Screen 3 sound breakdown */
@@ -2528,17 +2528,20 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psSyllSpan.band-excellent,.psSyllSpan.band-clear,.psSyllSpan.is-clear{color:var(--bv-excellent)}
 .psSyllSpan.band-good{color:var(--bv-good)}
 .psSyllSpan.band-fair,.psSyllSpan.band-close,.psSyllSpan.is-close{color:var(--bv-fair)}
-.psSyllSpan.band-weak,.psSyllSpan.band-retry,.psSyllSpan.is-retry{color:var(--bv-weak)}
+.psSyllSpan.band-weak,.psSyllSpan.band-retry,.psSyllSpan.is-retry{color:var(--bv-weak);text-decoration:underline;text-decoration-color:var(--bv-weak);text-decoration-thickness:2px;text-underline-offset:4px}
 
-.pronSession .psRespellChip,.psBvHero .psRespellChip{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:0;background:transparent;border:none;font-family:var(--mono);font-size:var(--t13);font-weight:600;letter-spacing:0;line-height:1.3}
-.pronSession .psRespellSyll,.psBvHero .psRespellSyll{display:inline-flex;align-items:center;gap:1px;padding:4px 9px;border-radius:8px;background:var(--ps-surface-2,var(--surface));border:1px solid var(--ps-border,var(--border))}
-.pronSession .psRespellSyll.is-stressed,.psBvHero .psRespellSyll.is-stressed{box-shadow:inset 0 -2px 0 var(--bv-excellent)}
-.pronSession .psRespellWord,.psBvHero .psRespellWord{font-family:var(--font);font-size:var(--t12);font-weight:500;color:var(--ps-muted,var(--gray));margin-right:4px}
-.pronSession .psRespellDot,.psBvHero .psRespellDot{color:var(--ps-muted,var(--gray));margin:0 1px}
-.pronSession .psRespellPart.band-excellent,.pronSession .psRespellPart.band-clear,.pronSession .psRespellPart.is-clear,.psBvHero .psRespellPart.band-excellent,.psBvHero .psRespellPart.band-clear,.psBvHero .psRespellPart.is-clear{color:var(--bv-excellent)}
-.pronSession .psRespellPart.band-good,.psBvHero .psRespellPart.band-good{color:var(--bv-good)}
-.pronSession .psRespellPart.band-fair,.pronSession .psRespellPart.band-close,.pronSession .psRespellPart.is-close,.psBvHero .psRespellPart.band-fair,.psBvHero .psRespellPart.band-close,.psBvHero .psRespellPart.is-close{color:var(--bv-fair)}
-.pronSession .psRespellPart.band-weak,.pronSession .psRespellPart.band-retry,.pronSession .psRespellPart.is-retry,.psBvHero .psRespellPart.band-weak,.psBvHero .psRespellPart.band-retry,.psBvHero .psRespellPart.is-retry{color:var(--bv-weak)}
+.pronSession .psRespellChip,.psBvHero .psRespellChip,.sheet .psTip4Text .psRespellChip{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:0;background:transparent;border:none;font-family:var(--mono);font-size:var(--t13);font-weight:600;letter-spacing:0;line-height:1.3}
+.sheet .psTip4Text .psRespellChip{justify-content:flex-start;margin-top:4px}
+.pronSession .psRespellSyll,.psBvHero .psRespellSyll,.sheet .psTip4Text .psRespellSyll{display:inline-flex;align-items:center;gap:1px;padding:4px 9px;border-radius:8px;background:var(--ps-surface-2,var(--surface));border:1px solid var(--ps-border,var(--border))}
+.sheet .psTip4Text .psRespellSyll{padding:3px 8px;background:#f0f3f1;border-color:rgba(23,23,23,.14)}
+:root[data-theme="dark"] .sheet .psTip4Text .psRespellSyll{background:#2a2d42;border-color:rgba(255,255,255,.16)}
+.pronSession .psRespellSyll.is-stressed,.psBvHero .psRespellSyll.is-stressed,.sheet .psTip4Text .psRespellSyll.is-stressed{box-shadow:inset 0 -2px 0 var(--bv-excellent)}
+.pronSession .psRespellWord,.psBvHero .psRespellWord,.sheet .psTip4Text .psRespellWord{font-family:var(--font);font-size:var(--t12);font-weight:500;color:var(--ps-muted,var(--gray));margin-right:4px}
+.pronSession .psRespellDot,.psBvHero .psRespellDot,.sheet .psTip4Text .psRespellDot{color:var(--ps-muted,var(--gray));margin:0 1px}
+.pronSession .psRespellPart.band-excellent,.pronSession .psRespellPart.band-clear,.pronSession .psRespellPart.is-clear,.psBvHero .psRespellPart.band-excellent,.psBvHero .psRespellPart.band-clear,.psBvHero .psRespellPart.is-clear,.sheet .psTip4Text .psRespellPart.band-excellent,.sheet .psTip4Text .psRespellPart.band-clear,.sheet .psTip4Text .psRespellPart.is-clear{color:var(--bv-excellent)}
+.pronSession .psRespellPart.band-good,.psBvHero .psRespellPart.band-good,.sheet .psTip4Text .psRespellPart.band-good{color:var(--bv-good)}
+.pronSession .psRespellPart.band-fair,.pronSession .psRespellPart.band-close,.pronSession .psRespellPart.is-close,.psBvHero .psRespellPart.band-fair,.psBvHero .psRespellPart.band-close,.psBvHero .psRespellPart.is-close,.sheet .psTip4Text .psRespellPart.band-fair,.sheet .psTip4Text .psRespellPart.band-close,.sheet .psTip4Text .psRespellPart.is-close{color:var(--bv-fair)}
+.pronSession .psRespellPart.band-weak,.pronSession .psRespellPart.band-retry,.pronSession .psRespellPart.is-retry,.psBvHero .psRespellPart.band-weak,.psBvHero .psRespellPart.band-retry,.psBvHero .psRespellPart.is-retry,.sheet .psTip4Text .psRespellPart.band-weak,.sheet .psTip4Text .psRespellPart.band-retry,.sheet .psTip4Text .psRespellPart.is-retry{color:var(--bv-weak)}
 .pronSession .psCoachTipBtn{min-height:48px;padding:10px 22px;border-radius:9999px;background:var(--ps-accent);color:var(--on-primary,#fff);border:1px solid transparent;font-weight:600;margin-top:4px}
 
 /* BoldVoice-style Scoring Scale sheet */
@@ -2576,6 +2579,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .sheet .psTip4Acc.band-fair{color:var(--bv-fair)}
 .sheet .psTip4Acc.band-weak{color:var(--bv-weak)}
 .sheet .psTip4Word{font-size:var(--t20);font-weight:600;color:var(--ink);line-height:1.25;letter-spacing:.005em}
+.sheet .psTip4HeardSub{font-family:var(--mono);font-size:var(--t12);color:var(--gray);line-height:1.3}
 .sheet .psTip4Hl.is-err{color:var(--bv-weak)}
 .sheet .psTip4Hl.is-err.is-omit{text-decoration:line-through;opacity:.75}
 .sheet .psTip4Hl.is-ok{color:var(--bv-excellent)}
@@ -2584,6 +2588,12 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .sheet .psTip4CompareIcon{width:36px;height:36px;border-radius:9999px;background:var(--pale);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .sheet .psTip4CompareLbl{flex:1}
 .sheet .psTip4AllBtn{width:100%;min-height:48px;padding:12px 16px;border-radius:9999px;background:#f0f3f1;border:1.5px solid rgba(23,23,23,.18);color:var(--ink);font-size:var(--t15);font-weight:600;cursor:pointer}
+.sheet .psBvCompareCard{flex:0 0 auto;width:100%;margin:0}
+.sheet .psBvTipBtn{background:var(--pale);color:var(--primary);border:1px solid rgba(26,77,60,.22)}
+:root[data-theme="dark"] .sheet .psBvTipBtn{background:#5c66e8;color:#ffffff;border-color:transparent}
+.sheet .psBvFoot{display:flex;gap:10px;align-items:center}
+.sheet .psBvPracticeBtn{flex:1 1 auto;min-width:0;min-height:48px;padding:10px 18px;border-radius:9999px;background:var(--primary);color:var(--on-primary,#fff);border:1px solid transparent;font-size:var(--t15);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme="dark"] .sheet .psBvPracticeBtn{background:linear-gradient(135deg,#f97336 0%,#ef476f 100%);color:#ffffff}
 
 /* Screen 3: See all sounds 4-band gauge, badges, syllable-split hero + delta badge */
 .sheet .psBvSheet .psBvGauge.band-excellent .psBvGaugeArc{stroke:var(--bv-excellent)}
@@ -2637,3 +2647,5 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psSectionAvgCard.band-good strong{color:var(--bv-good)}
 .psSectionAvgCard.band-fair strong{color:var(--bv-fair)}
 .psSectionAvgCard.band-weak strong{color:var(--bv-weak)}
+.psResetPronBtn{width:100%;min-height:48px;padding:10px 16px;margin-top:8px;border-radius:12px;background:transparent;border:1.5px solid color-mix(in srgb,var(--bv-weak) 45%,var(--border));color:var(--bv-weak);font-size:var(--t14);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.psResetPronBtn.is-danger{background:var(--bv-weak);border-color:var(--bv-weak);color:#ffffff}

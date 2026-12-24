@@ -257,13 +257,29 @@ const Progress31=(()=>{
    shadow.push(dataLine(fmt(r.time),clear+' / '+assessed+' marked clear'));
    if(shadow.length===5)break;
   }
+  const mem=typeof cleanPronMemory21==='function'&&typeof state!=='undefined'?cleanPronMemory21(state?.pronMemory21):{words:{},sounds:{},sections:{}};
+  const memWords=Object.keys(mem.words||{}).length;
+  const memSounds=Object.keys(mem.sounds||{}).length;
+  const memSections=Object.keys(mem.sections||{}).length;
+  const hasMem=memWords>0||memSounds>0||memSections>0||Boolean(local)||shadow.length>0;
+  const memSummary=(memWords||memSounds||memSections)
+   ?subheading('Background pronunciation memory')+
+    dataLine('Tracked words',String(memWords))+
+    dataLine('Tracked sounds',String(memSounds))+
+    dataLine('Scored sections',String(memSections))
+   :'';
+  const resetHtml=hasMem
+   ?'<button class="psResetPronBtn" type="button" data-a="pronResetConfirm21">Reset pronunciation memory</button>'
+   :'';
   return details('Pronunciation progress',
+   memSummary+
    (local?subheading('Offline sound matches')+'<small>Compare recent takes for the same target. Microphone, noise and accent affect these estimates.</small>'+
     '<div class="progress31Branches">'+local+'</div>':'')+
    (shadow.length?subheading('Shadowing audio reviews')+shadow.reverse().join('')+
     '<small>Individual audio reviews can use different sentences. Unassessed words are excluded.</small>':'')+
-   (local||shadow.length?'':'<p>Save an offline sound match or get an audio review of a shadowing take.</p>'),
-   countLabel(byTarget.size,'sound target'));
+   (hasMem?'':'<p>Your pronunciation scores are tracked quietly in the background to build Today\u2019s 10 words and section averages.</p>')+
+   resetHtml,
+   countLabel(Math.max(byTarget.size,memSounds),'sound'));
  }
 
  function completion(practice){

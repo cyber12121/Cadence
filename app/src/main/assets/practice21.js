@@ -559,6 +559,11 @@ function pronHighlightWordSlice21(w,phoneIdx,tone){
  const [s,e]=pronPhoneSpan21(text,phones,phoneIdx);
  return esc(text.slice(0,s))+'<span class="psTip4Hl is-'+tone+'">'+esc(text.slice(s,e))+'</span>'+esc(text.slice(e));
 }
+function pronHeardBreakdown21(w){
+ const heardPhones=(Array.isArray(w?.phones)?w.phones:[]).filter(p=>p&&p.heard);
+ if(!heardPhones.length)return '';
+ return heardPhones.map(p=>pronSoundLabel21(p.heard)).filter(Boolean).join(' · ');
+}
 function pronSpokenWordHtml21(w,phoneIdx,weakPhone){
  const text=w?.word||'';
  const allPhones=Array.isArray(w?.phones)?w.phones:[];
@@ -615,6 +620,26 @@ function pronWordSheet21(r,w,index){
  const soundRows=usable
   ?(w.phones||[]).map((p,pi)=>pronSoundRowHtml21(p,prevWord?.phones?.[pi],index,pi,playable,w.word,w.phones[pi-1]?.expected||'',w.phones[pi+1]?.expected||'')).join('')
   :'';
+ const expPhones=(w.phones||[]).filter(p=>p.expected);
+ const focusP=weakPhone||expPhones[0]||null;
+ const expIdx=focusP?expPhones.indexOf(focusP):0;
+ const wordScore=Number.isFinite(w.score)?Math.round(w.score):null;
+ const youWordHtml=usable?pronSpokenWordHtml21(w,expIdx,weakPhone):esc(w.word);
+ const okWordHtml=usable?pronHighlightWordSlice21(w,expIdx,'ok'):esc(w.word);
+ const okSyllHtml=usable?pronRespellingChip21(w,false):'';
+ const heardSub=usable?pronHeardBreakdown21(w):'';
+ const youMeta=wordScore!=null
+  ?'You said <span class="psTip4Acc'+pronBandClass21(wordScore)+'">· '+wordScore+'% accuracy</span>'
+  :'You said';
+ const compareCard=usable?'<div class="psTip4Card psBvCompareCard">'+
+  '<div class="psTip4Row"><span class="psTip4Badge is-err" aria-hidden="true">'+ic('close',14)+'</span>'+
+   '<div class="psTip4Text"><small>'+youMeta+'</small><div class="psTip4Word">'+youWordHtml+'</div>'+(heardSub?'<div class="psTip4HeardSub">Heard: '+esc(heardSub)+'</div>':'')+'</div>'+
+   '<button class="psTip4Play" type="button" data-a="pronTake21" data-v="'+index+'" aria-label="Play your recording"'+(playable?'':' disabled')+'>'+ic('sound',18)+'</button>'+
+  '</div>'+
+  '<div class="psTip4Row"><span class="psTip4Badge is-ok" aria-hidden="true">'+ic('tick',14)+'</span>'+
+   '<div class="psTip4Text"><small>Correct</small><div class="psTip4Word">'+okWordHtml+'</div>'+okSyllHtml+'</div>'+
+   '<button class="psTip4Play" type="button" data-a="pronHear21" data-v="'+index+'" aria-label="Play Coach pronunciation">'+ic('sound',18)+'</button>'+
+  '</div></div>':'';
  const saved=!!r.star20;
  const topBar='<div class="psBvTop">'+
   '<div class="psBvTopLeft">'+
@@ -623,6 +648,7 @@ function pronWordSheet21(r,w,index){
   '</div>'+
   (usable&&Number.isFinite(w.score)?pronBvGaugeHtml21(w.score):'<div class="psBvTopTitle">'+esc(w.word)+'</div>')+
   '<div class="psBvTopRight">'+
+  (usable?'<button class="psBvIconBtn psBvTipBtn" type="button" data-a="pronWordTip21" data-v="'+index+'" aria-label="Coach tip for '+esc(w.word)+'">'+ic('coach',18)+'</button>':'')+
   '<button class="psBvIconBtn'+(saved?' is-saved':'')+'" type="button" data-a="pronSaveTip21" aria-label="'+(saved?'Bookmarked':'Bookmark take')+'">'+ic(saved?'tick':'book',18)+'</button>'+
   '</div></div>';
  const playback='<div class="psBvPlayback">'+
@@ -633,9 +659,13 @@ function pronWordSheet21(r,w,index){
  sheet(w.word,'<div class="psBvSheet">'+topBar+
   '<div class="psBvScroll">'+
   '<div class="psBvHero">'+heroWordHtml+respellStrip+summaryPill+playback+'</div>'+
+  compareCard+
   (soundRows?'<div class="psBvSounds">'+soundRows+'</div>':'<p class="psBvEmpty">'+esc(w.reason||'No reliable sound breakdown for this word.')+'</p>')+
   '</div>'+
-  '<div class="psBvFoot"><button class="psBvCloseBtn" type="button" data-a="dismiss">Close</button></div>'+
+  '<div class="psBvFoot">'+
+   (!guided?'<button class="psBvPracticeBtn" type="button" data-a="pronRetry21" data-v="'+index+'">'+ic('mic',16)+'<span>Practice “'+esc(w.word)+'”</span></button>':'')+
+   '<button class="psBvCloseBtn" type="button" data-a="dismiss">Close</button>'+
+  '</div>'+
   '</div>');
 }
 function pronBreakdownSheet21(r,words){
@@ -888,7 +918,7 @@ function pronStressSheet21(r,w,index){
   '<button class="psBvCloseBtn" type="button" data-a="pronWord21" data-v="'+index+'">See all sounds</button>'+
   '</div>');
 }
-function pronTipSheet21(r,pair){
+function pronTipSheet21(r,pair,focusWordIdx=null){
  const playable=r.guided21===true||canPlay(r);
  const aligned=!r.flagged?pronAligned21(r):null;
  const words=aligned?.words||[];
@@ -905,19 +935,29 @@ function pronTipSheet21(r,pair){
   return;
  }
  let wi=0,pi=-1,weakPhone=null;
- const scoredList=words.map((w,i)=>({w,i,sc:Number.isFinite(w.score)?w.score:999})).sort((a,b)=>a.sc-b.sc);
- for(const entry of scoredList){
-  const idx=(entry.w.phones||[]).findIndex(p=>p.expected&&p.status==='practice'&&!pronUnclearPhone21(p));
-  if(idx>=0){wi=entry.i;pi=idx;weakPhone=entry.w.phones[idx];break}
- }
- if(!weakPhone&&scoredList.length){
-  wi=scoredList[0].i;
-  const fallbackIdx=(words[wi].phones||[]).findIndex(p=>p.expected&&!pronUnclearPhone21(p));
-  pi=fallbackIdx>=0?fallbackIdx:0;
-  weakPhone=(words[wi].phones||[])[pi]||null;
+ const hasExplicitWord=Number.isInteger(focusWordIdx)&&focusWordIdx>=0&&focusWordIdx<words.length;
+ if(hasExplicitWord){
+  wi=focusWordIdx;
+  const wPhones=words[wi].phones||[];
+  const wIdx=wPhones.findIndex(p=>p.expected&&p.status==='practice'&&!pronUnclearPhone21(p));
+  const fbIdx=wIdx>=0?wIdx:wPhones.findIndex(p=>p.expected&&!pronUnclearPhone21(p));
+  pi=fbIdx>=0?fbIdx:0;
+  weakPhone=wPhones[pi]||null;
+ }else{
+  const scoredList=words.map((w,i)=>({w,i,sc:Number.isFinite(w.score)?w.score:999})).sort((a,b)=>a.sc-b.sc);
+  for(const entry of scoredList){
+   const idx=(entry.w.phones||[]).findIndex(p=>p.expected&&p.status==='practice'&&!pronUnclearPhone21(p));
+   if(idx>=0){wi=entry.i;pi=idx;weakPhone=entry.w.phones[idx];break}
+  }
+  if(!weakPhone&&scoredList.length){
+   wi=scoredList[0].i;
+   const fallbackIdx=(words[wi].phones||[]).findIndex(p=>p.expected&&!pronUnclearPhone21(p));
+   pi=fallbackIdx>=0?fallbackIdx:0;
+   weakPhone=(words[wi].phones||[])[pi]||null;
+  }
  }
  const w=words[wi];
- const stressIdx=words.findIndex(x=>x.stressHint);
+ const stressIdx=hasExplicitWord?(w.stressHint?wi:-1):words.findIndex(x=>x.stressHint);
  if(!pair&&stressIdx>=0&&(!weakPhone||weakPhone.status!=='practice')){pronStressSheet21(r,words[stressIdx],stressIdx);return}
  const expected=weakPhone?.expected||'';
  const heard=weakPhone?.heard||'';
@@ -944,6 +984,8 @@ function pronTipSheet21(r,pair){
  const expIdx=weakPhone?expPhones.indexOf(weakPhone):0;
  const youWordHtml=pronSpokenWordHtml21(w,expIdx,weakPhone);
  const okWordHtml=pronHighlightWordSlice21(w,expIdx,'ok');
+ const okSyllHtml=pronRespellingChip21(w,false);
+ const heardSub=pronHeardBreakdown21(w);
  const weakScore=weakPhone&&!pronUnclearPhone21(weakPhone)&&Number.isFinite(weakPhone.score)?Math.round(weakPhone.score):null;
  const youMeta=weakScore!=null
   ?'You said <span class="psTip4Acc'+pronBandClass21(weakScore)+'">· '+weakScore+'% accuracy</span>'
@@ -951,16 +993,16 @@ function pronTipSheet21(r,pair){
  const key=wi+'-'+(pi>=0?pi:0);
  const compareAction=(weakPhone&&expected&&heard)?'pronCompare21':'pronWatch21';
  const compareLabel=(weakPhone&&expected&&heard)?'Compare Sounds':'Mouth Guide';
- sheet('Pronunciation',
+ sheet('Pronunciation · '+w.word,
   '<div class="psTip4Sheet">'+
   '<div class="psTip4Line">'+headline+'</div>'+
   '<div class="psTip4Card">'+
    '<div class="psTip4Row"><span class="psTip4Badge is-err" aria-hidden="true">'+ic('close',14)+'</span>'+
-    '<div class="psTip4Text"><small>'+youMeta+'</small><div class="psTip4Word">'+youWordHtml+'</div></div>'+
+    '<div class="psTip4Text"><small>'+youMeta+'</small><div class="psTip4Word">'+youWordHtml+'</div>'+(heardSub?'<div class="psTip4HeardSub">Heard: '+esc(heardSub)+'</div>':'')+'</div>'+
     '<button class="psTip4Play" type="button" data-a="pronTake21" data-v="'+wi+'" aria-label="Play your full recording"'+(playable?'':' disabled')+'>'+ic('sound',18)+'</button>'+
    '</div>'+
    '<div class="psTip4Row"><span class="psTip4Badge is-ok" aria-hidden="true">'+ic('tick',14)+'</span>'+
-    '<div class="psTip4Text"><small>Correct</small><div class="psTip4Word">'+okWordHtml+'</div></div>'+
+    '<div class="psTip4Text"><small>Correct</small><div class="psTip4Word">'+okWordHtml+'</div>'+okSyllHtml+'</div>'+
     '<button class="psTip4Play" type="button" data-a="pronHear21" data-v="'+wi+'" aria-label="Play Coach pronunciation">'+ic('sound',18)+'</button>'+
    '</div>'+
   '</div>'+
@@ -1077,7 +1119,7 @@ function pronAction(a,id,el,guided=null){
   }
   return true;
  }
- if(!['pronWord21','pronHear21','pronTake21','pronRetry21'].includes(a))return false;
+ if(!['pronWord21','pronWordTip21','pronHear21','pronTake21','pronRetry21'].includes(a))return false;
  if(!usable)return true;
  if(a==='pronTake21'){
   if(guided||canPlay(result)){
@@ -1089,6 +1131,7 @@ function pronAction(a,id,el,guided=null){
  const word=pronAligned21(result)?.words?.[Number(v)];
  if(!word)return true;
  if(a==='pronWord21')pronWordSheet21(result,word,Number(v));
+ if(a==='pronWordTip21'){pronTipSheet21(result,false,Number(v));return true;}
  if(a==='pronHear21'){
   clearSound();
   send('speak',{text:word.word,rate:pronRate21,offline31:true});
@@ -2395,6 +2438,24 @@ function pronHostAction(a,v){
   return true;
  }
 
+ if(a==='pronResetConfirm21'){
+  sheet('Reset pronunciation memory',
+   '<p class="psSheetEstimate">This clears your tracked weak words, sound scores, section averages, and pronunciation progress so Today\u2019s 10 words starts fresh. Your grammar, journal, and speaking history are not affected.</p>',
+   '<button class="psResetPronBtn is-danger" type="button" data-a="pronResetMemory21">Reset pronunciation memory</button>'+btn('dismiss','Cancel','link'));
+  return true;
+ }
+ if(a==='pronResetMemory21'){
+  if(typeof state!=='undefined'&&state){
+   state.pronMemory21={words:{},sounds:{},sections:{}};
+   state.guidedAttempts=[];
+   if(Array.isArray(state.log))state.log=state.log.filter(r=>!(r&&(r.mode==='shadow'||target21(r.phone21))));
+   if(typeof persist==='function')persist();
+  }
+  if(typeof act==='function')act('dismiss');
+  if(typeof toast==='function')toast('Pronunciation memory reset.');
+  if(typeof render==='function')render();
+  return true;
+ }
  if(a==='pronHistory'){
   const attempts=state.log.filter(r=>r.mode==='shadow'&&!r.flagged&&r.seconds>0);
   const focus=pronRecommendations21().slice(0,3);
@@ -2402,7 +2463,9 @@ function pronHostAction(a,v){
   const weakBtn=focus.length?'<div class="psWeakCtaWrap">'+btn('pronWeakPractice21','Practise my weak sounds ('+focus.map(s=>'/'+s.sound+'/').join(', ')+')','btn','bolt')+'</div>':'';
   sheet('Pronunciation progress',charts+weakBtn+
    (focus.length?section('Sounds to revisit')+list(focus.map(sample=>pronRecommendationRow21(sample)).join('')):'<p class="psSheetEstimate">Your pronunciation scores are tracked quietly in the background to build Today\u2019s 10 words and section averages.</p>'),
-   btn('pronDaily10Start21','Start Today\u2019s 10 words','btn','mic')+btn('dismiss','Close','link'));return true;
+   btn('pronDaily10Start21','Start Today\u2019s 10 words','btn','mic')+
+   '<button class="psResetPronBtn" type="button" data-a="pronResetConfirm21">Reset pronunciation memory</button>'+
+   btn('dismiss','Close','link'));return true;
  }
  if(a==='pronDone'){
   if(pronQueue?.returnQueue&&pronQueue.lesson===lesson&&['setup','report'].includes(page)){
