@@ -203,7 +203,7 @@ function requestAllowed8(live){
  return true;
 }
 function flagControl8(r){
- return btn('flag8',r.flagged?'Flagged · Review flag':'Flag AI content','link negative','flag');
+ return '';
 }
 function flagSheet8(r){
  if(!r)return;

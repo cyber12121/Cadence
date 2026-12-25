@@ -503,7 +503,7 @@ function lesson(state,mode,opts={}){
  }else if(mode==='vocab'){
    text=wordset.slice(count%5).concat(wordset.slice(0,count%5)).join('  •  ');prompt+=' Use at least two of these expressions.';heading='Use new phrases';
  }else if(mode==='debate'){
-   prompt=['It is better to wake up early.','Cities are better than villages.','School should start later.','A four-day working week is best.','AI should make hiring decisions.','Neutrality is impossible.'][n]+' Take a side and respond to an objection.';if(count>0)prompt=row[0]+' Give your view, then challenge it.';heading='Defend a position';
+   prompt=['It is better to wake up early.','Cities are better than villages.','School should start later.','A four-day working week is best.','AI should make hiring decisions.','Neutrality is impossible.'][count%6]+' Take a side and respond to an objection.';heading='Defend a position';
  }else if(mode==='switch'){
    prompt=['Your train is late.','A plan has fallen through.','An idea could save everyone time.'][count%3]+' Explain it first to a close friend, then to a manager.';heading='Informal to formal';
  }else if(mode==='review'){

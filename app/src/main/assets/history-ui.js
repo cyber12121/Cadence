@@ -109,7 +109,7 @@ function historyPage(){
    const hay=[r.own?.title,r.esl23?.title,r.prompt,r.heading,r.goal,C.modes[r.mode]?.[0]].filter(Boolean).join(' ').toLowerCase();
    return hay.includes(q);
   };
-  const allLog=state.log.filter(r=>!r.noHistory&&r.mode!=='shadow'&&r.role!=='sound'&&!target21(r.phone21)&&!r.soundKey&&!typed28(r)&&!isFeedback(r)&&(speakingModes.has(r.mode)||r.audioReview23));
+  const allLog=state.log.filter(r=>!r.noHistory&&r.mode!=='shadow'&&(r.role!=='sound'||r.mode==='live')&&!target21(r.phone21)&&!r.soundKey&&!typed28(r)&&!isFeedback(r)&&(speakingModes.has(r.mode)||r.audioReview23));
   const activeFilter=(historyFilter==='live'||historyFilter==='guided')?historyFilter:'all';
   const typedOrFilter=activeFilter==='all'?allLog:allLog.filter(r=>historyKind(r)===activeFilter);
   const mainLog=q?typedOrFilter.filter(matchesHistorySearch):typedOrFilter;

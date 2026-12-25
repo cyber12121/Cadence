@@ -1,12 +1,13 @@
 'use strict';
 // A live review stays in memory until the learner saves it or requests a report.
 let nvidiaReady=false,opencodeReady=false,reviewProvider='',reviewError='',consent=null,unsavedReport=null;
-const reportProviders={google:'Gemini',opencode:'OpenCode',nvidia:'NVIDIA'};
-const activeReportProviders={google:'Gemini',opencode:'OpenCode'};
+const reportProviders={google:'Gemini',nvidia:'NVIDIA'};
+const activeReportProviders={google:'Gemini',nvidia:'NVIDIA'};
 const validProvider=p=>Object.prototype.hasOwnProperty.call(reportProviders,p);
-const providerName=p=>reportProviders[p]||(p==='free'?'Legacy provider':'Unknown provider');
+const providerName=p=>reportProviders[p]||(p==='manual'?'Pasted reply':p==='opencode'||p==='free'?'Legacy provider':'Unknown provider');
 function reportOptions(){
- return (state.reportProvider==='nvidia'?'<p>Legacy NVIDIA selection. Choose Gemini or OpenCode to resume text reports.</p>':'')+'<div class="reportOptions" role="group" aria-label="Default provider for text reports">'+
+ if(!validProvider(state.reportProvider))state.reportProvider='google';
+ return '<div class="reportOptions" role="group" aria-label="Default provider for text reports">'+
   Object.entries(activeReportProviders).map(([id,label])=>'<button data-a="reportProvider" data-v="'+id+'" aria-pressed="'+(state.reportProvider===id)+'">'+label+'</button>').join('')+'</div>';
 }
 function changeReportProvider(provider){
@@ -17,49 +18,30 @@ function changeReportProvider(provider){
  consent=null;shareReport=false;reviewError='';
  render(false);
 }
-function readyFallbacks(primaryProvider,primaryModel){
- const out=[],seen=new Set([primaryProvider+':'+primaryModel]);
- for(const fb of validFallbacks(state.reportFallbacks)){
-  if(!hasKey(fb.provider))continue;
-  const key=fb.provider+':'+fb.model;
-  if(seen.has(key))continue;
-  seen.add(key);
-  out.push({provider:fb.provider,model:fb.model});
- }
- return out;
-}
-function fallbackControls(){
- const list=validFallbacks(state.reportFallbacks);
- const rows=list.map((fb,i)=>'<div class="fallbackRow">'+
-  '<div class="grow"><b>'+(i+1)+'. '+esc(providerName(fb.provider))+'</b><small class="modelId">'+esc(fb.model)+'</small>'+
-  (hasKey(fb.provider)?'':'<small class="problem">No '+esc(providerName(fb.provider))+' key · skipped</small>')+'</div>'+
-  '<div class="fallbackActions">'+
-  (i>0?'<button class="soft" data-a="moveFallbackUp" data-v="'+i+'" aria-label="Move fallback up">↑</button>':'')+
-  (i<list.length-1?'<button class="soft" data-a="moveFallbackDown" data-v="'+i+'" aria-label="Move fallback down">↓</button>':'')+
-  '<button class="soft" data-a="removeFallback" data-v="'+i+'" aria-label="Remove fallback">×</button>'+
-  '</div></div>').join('');
- return '<div class="fallbackPanel">'+eyebrow('Fallback models (if primary fails)')+
-  (list.length?'<div class="fallbackList">'+rows+'</div>':
-   '<small>Optional. Add backup models (such as OpenCode GLM or DeepSeek) to try automatically if the primary model fails.</small>')+
-  (list.length<MAX_FALLBACKS?'<div class="tools">'+btn('addFallback','Add fallback model','soft','book')+'</div>':'')+
-  '</div>';
-}
+function readyFallbacks(){return [];}
+function fallbackControls(){return '';}
 function reportControls(inSettings=false){
- const p=state.reportProvider,id=selectedModel(p);
- if(p==='nvidia')return reportOptions()+fallbackControls();
+ const p=validProvider(state.reportProvider)?state.reportProvider:'google',id=selectedModel(p);
  const choose=btn('pickModel',id?'Change model':'Choose '+providerName(p)+' model',id?'link':'btn','book',p);
- const key=p==='google'?'googleKey':p==='opencode'?'opencodeKey':'nvidiaKey';
- const label=p==='google'?'Google':p==='opencode'?'OpenCode':'NVIDIA';
+ const key=p==='google'?'googleKey':'nvidiaKey';
+ const label=p==='google'?'Google':'NVIDIA';
  const setup=!hasKey(p)?btn(key,'Add '+label+' API key','btn','lock'):'';
+ const canCopy=!inSettings&&typeof item!=='undefined'&&item&&transcriptReady20(item)&&!item.flagged;
+ const hasCompare=canCopy&&typeof plan37==='function'&&!!plan37(item)&&!plan37(item).tooLong;
+ const copyTools=canCopy?'<div class="tools manualReviewTools">'+
+  btn('copyReviewBundle','Copy review prompt + session','soft','book',p)+
+  (hasCompare?btn('copyCompareBundle','Copy comparison prompt','soft','book',p):'')+
+  btn('pasteReviewReply','Paste reply','soft','tick')+
+  '</div>':'';
  return reportOptions()+
-  (id?'<small class="modelId">'+esc(id)+'</small>':'<p>Select a Gemini text model. Your Live voice model stays the same.</p>')+
+  (id?'<small class="modelId">'+esc(id)+'</small>':'<p>Select a '+label+' text model. Your Live voice model stays the same.</p>')+
   (inSettings?'':(reviewError?issue22(reviewError):'')+
    '<small>Text only. Review the exact text before sending.</small>')+
-  (setup||(!inSettings&&id?btn('reviewWith','Review for '+providerName(p),'btn','arrow',p):''))+
+  (setup||(!inSettings&&id?btn('reviewWith','Send to '+providerName(p),'btn','arrow',p):''))+
   (setup&&!id?'':choose)+
-  fallbackControls();
+  copyTools;
 }
-const hasKey=p=>p==='opencode'?opencodeReady:p==='nvidia'?nvidiaReady:p==='google'?googleReady:false;
+const hasKey=p=>p==='nvidia'?nvidiaReady:p==='google'?googleReady:false;
 const isDraft=()=>page==='report'&&item?.mode==='live'&&!state.log.includes(item);
 function modePicker(){
  const selected=modeKey(state.coaching);
@@ -112,6 +94,7 @@ function closeConversation(session){
  item.participation=checkStats(item);item.flow=speechSnapshot(session,item);item.speech=phraseStats(item);
  item.spoken=observedPhrases(item);indexCheck(item);
  checkpointItem(item);
+ if(!session.lesson.noHistory)saveConversation(false);
  reviewError='';
  page='report';
  return true;
@@ -224,31 +207,90 @@ function reviewText(r){
  if(!r.check&&shareReport&&shareable(r.id))lines.push('Historical hints for planning only (never score or treat avoidRepeating as active mistakes):',conciseMemory(profile(r.id),true));
  return lines.join('\n');
 }
-function reviewConsent(provider){
- if(!transcriptReady20(item)||item.flagged||!['nvidia','opencode','google'].includes(provider)||!selectedModel(provider))return;
- if(!hasKey(provider)){send(provider==='opencode'?'opencodeKey':provider==='nvidia'?'nvidiaKey':'googleKey');return}
+function externalReviewBlock(r,provider='google'){
+ const gOnly=r?.esl23?.kind==='grammar';
+ const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(r)?(D.deviceInstruction31?.()||''):(provider==='nvidia'&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
+ const rule='Return ONLY valid JSON inside one ```json code block matching the schema required by the instruction below. Do not add extra text before or after the JSON.';
+ return rule+'\n\n[COACHING PROMPT]\n'+(promptText||'Evaluate the speaking session below as JSON with fields: usable, confidence, transcript, strength, focus, drill, follow, corrections, phrases, levels.')+'\n\n[SESSION]\n'+reviewText(r);
+}
+function externalCompareBlock(r){
+ const plan=typeof plan37==='function'?plan37(r):null;
+ if(!plan||plan.tooLong)return '';
+ return 'Compare these learner answers against natural English and return ONLY valid JSON inside one ```json code block with concise corrections and improved versions.\n\n[COMPARISON DATA]\n'+JSON.stringify(plan,null,2);
+}
+function openPasteReviewSheet(){
+ sheet('Paste AI reply',
+  '<p>Paste the JSON reply (or labeled plain-text feedback) from your external or local chatbot. Cadence parses it identically to an in-app AI review.</p>'+
+  '<label for="pastedReview39">AI reply</label><textarea id="pastedReview39" rows="8" placeholder="Paste ```json { ... } ``` or plain-text feedback here…"></textarea>',
+  btn('applyPastedReview','Save review','btn','tick')+btn('dismiss','Cancel','link'));
+}
+function parseExternalAiReply(raw){
+ const text=String(raw||'').trim();
+ if(!text)return null;
+ const fenced=text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+ const candidate=(fenced?fenced[1]:text).trim();
+ const start=candidate.indexOf('{'),end=candidate.lastIndexOf('}');
+ if(start>=0&&end>start){
+  try{
+   const parsed=JSON.parse(candidate.slice(start,end+1));
+   if(parsed&&typeof parsed==='object'){
+    const norm=C.normalise(parsed);
+    if(norm)return norm;
+   }
+  }catch(e){/* fall through to plain-text parser */}
+ }
+ if(typeof parseFeedback==='function'){
+  const fb=parseFeedback(text);
+  if(fb&&fb.usable)return fb;
+ }
+ return null;
+}
+function applyPastedReview(){
+ const raw=$('pastedReview39')?.value?.trim()||'';
+ if(!raw)return toast('Paste the AI reply first.');
+ const parsed=parseExternalAiReply(raw);
+ if(!parsed)return toast('Could not parse reply. Paste valid JSON from the copied prompt or labeled feedback.');
+ if(!item)return toast('No active session to attach this review to.');
+ const applyNow=()=>{
+  const idx=state.log.findIndex(r=>r.id===item.id);
+  item.ai=parsed;item.provider='manual';item.reportModel='Pasted reply';
+  if(idx>=0)state.log[idx]=item;else state.log.unshift(item);
+  if(persist()){hide();render(false);toast('Review saved on this phone.');}
+  else toast('Could not save review. Free up space and retry.');
+ };
+ if(item.ai?.usable){
+  pendingReview22={ai:parsed,provider:'manual',model:'Pasted reply',apply:applyNow};
+  applyNow();
+ }else applyNow();
+}
+function reviewConsent(provider,preserveShare=false){
+ if(!transcriptReady20(item)||item.flagged||!['nvidia','google'].includes(provider)||!selectedModel(provider))return;
+ if(!hasKey(provider)){send(provider==='nvidia'?'nvidiaKey':'googleKey');return}
+ if(!preserveShare&&typeof item.seconds==='number'&&item.seconds>180&&!asReview20(item)?.check&&shareable(item.id))shareReport=true;
  const gOnly=item.esl23?.kind==='grammar';
  const name=providerName(provider),primaryModel=selectedModel(provider);
- const fallbacks=readyFallbacks(provider,primaryModel).slice(0,Math.max(0,allowance8(false).left-1));
- consent={id:item.id,provider,model:primaryModel,fallbacks,grammar23:gOnly,text:reviewText(item)};
+ consent={id:item.id,provider,model:primaryModel,fallbacks:[],grammar23:gOnly,text:reviewText(item)};
  if(!item.ai&&provider==='google'&&state.prefs.feedbackView==='Detailed')consent.compare=plan37(item);
  const policy='Check your API billing and quota. Your provider may retain inputs and replies.';
- const fallbackInfo=fallbacks.length?'<div class="fallbackConsent"><small>Fallbacks if primary fails (in order):</small>'+
-  fallbacks.map((fb,i)=>'<small class="modelId">'+(i+1)+'. '+esc(providerName(fb.provider)+' · '+fb.model)+'</small>').join('')+'</div>':'';
- const retryNote=item.ai?'Temporary second opinion only. Choose Keep original report or confirm Replace report.':fallbacks.length?'If the primary model fails, Cadence tries the listed fallback models in order. A successful report saves this conversation in Progress on your phone.':
-  'A successful report saves this conversation in Progress on your phone. No automatic retries or provider changes.';
- const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(item)?(D.deviceInstruction31?.()||''):((provider==='nvidia'||provider==='opencode')&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
+ const retryNote=item.ai?'Temporary second opinion only. Choose Keep original report or confirm Replace report.':'A successful report saves this conversation in Progress on your phone. No automatic retries or provider changes.';
+ const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(item)?(D.deviceInstruction31?.()||''):(provider==='nvidia'&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
+ const hasCompare=consent.compare&&!consent.compare.tooLong;
  sheet(gOnly?'Grammar review preview':'Review before sending',
-  '<b class="modelId">'+esc(name+' · '+consent.model)+'</b>'+fallbackInfo+'<p>'+policy+' No audio is attached.'+(gOnly?' Grammar feedback only (vocabulary and other skills excluded).':'')+' Check any included notes or excerpts in the preview.</p>'+(asReview20(item).check?'<small>Tutor memory is off for this check.</small>':memoryOption(true))+
+  '<b class="modelId">'+esc(name+' · '+consent.model)+'</b><p>'+policy+' No audio is attached.'+(gOnly?' Grammar feedback only (vocabulary and other skills excluded).':'')+' Check any included notes or excerpts in the preview.</p>'+(asReview20(item).check?'<small>Tutor memory is off for this check.</small>':memoryOption(true))+
   '<details class="preview"><summary>See the exact text</summary><p class="transcript">'+esc(consent.text)+'</p></details>'+
   (promptText?'<details class="preview"><summary>See the coaching prompt</summary><p class="transcript">'+esc(promptText)+'</p></details>':'')+
+  '<div class="tools manualReviewTools">'+
+   btn('copyReviewBundle','Copy review prompt + session','soft','book',provider)+
+   (hasCompare?btn('copyCompareBundle','Copy comparison prompt','soft','book',provider):'')+
+   btn('pasteReviewReply','Paste reply','soft','tick')+
+  '</div>'+
   '<small>'+retryNote+'</small>'+(consent.compare?.tooLong?preview37(consent.compare):consent.compare?preview37(consent.compare)+'<label class="compareOpt37"><input type="checkbox" id="include37"> Also send my answers to Google for comparison after review</label>':''),
   btn('confirmReview','Send to '+name,'btn','arrow',provider)+btn('dismiss','Keep private','btn alt'));
 }
 function requestReview(provider){
- if(!transcriptReady20(item)||item.flagged||!['nvidia','opencode','google'].includes(provider)||!selectedModel(provider)||!hasKey(provider)||busy)return;
+ if(!transcriptReady20(item)||item.flagged||!['nvidia','google'].includes(provider)||!selectedModel(provider)||!hasKey(provider)||busy)return;
  if(consent?.provider!==provider||consent.model!==selectedModel(provider)||consent.id!==item.id||consent.text!==reviewText(item))return;
- const text=consent.text,fallbacks=consent.fallbacks||[],grammar23=!!consent.grammar23;
+ const text=consent.text,grammar23=!!consent.grammar23;
  upgradeJob37=consent.compare&&document.getElementById('include37')?.checked?consent.compare:null;
  consent=null;
  shareReport=false;
@@ -259,7 +301,6 @@ function requestReview(provider){
  const payload={provider,text,model:selectedModel(provider)};
  if(grammar23)payload.grammar23=true;
  else if(deviceEsl31(item))payload.deviceEsl31=true;
- if(fallbacks.length)payload.fallbacks=fallbacks;
  send('liveReview',payload);
 }
 const MIN_REVIEW_WORDS=80;

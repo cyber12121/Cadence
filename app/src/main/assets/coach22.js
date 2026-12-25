@@ -1064,14 +1064,9 @@ function report22(r,previous){
   checkWarning(r)+((r.check||r.mock||['placement','check','monthly'].includes(r.mode))?check:'')+
   wordResult32(r)+Studio.selfCheck(r)+repeatResult22(r)+reportSections32(r,previous,
    studyPanel(r,previous)+(!live&&!['placement','check','monthly'].includes(r.mode)?check:''))+
-  more22('session32','Session details and actions',
-  (gram||device||!sounds?'':more22('pronounce22','Pronunciation',sounds))+
-  more22('recording22',live?'Conversation transcript':'Transcript and playback',(can?playback20(r):'')+context)+
   (reEval?more22('reviewAgain','Re-evaluate session',
    (allowAudio?'<p>Re-check your recording audio'+(live?' with your Q&amp;A (all 6 skills)':' (all skills)')+' or compare a text-only second opinion.</p>'+btn('sendGoogleAudio',live?'Check all 6 skills with audio + Q&amp;A':'Re-check audio with Gemini','btn alt','sound'):'<p>Compare a second opinion against your saved report. Choose Keep original report or confirm Replace report.</p>')+
-   (speech20(r)?reportControls():'')):'')+
-  more22('facts22','Session facts',facts+source)+
-  (saving?'':'<div class="tools">'+actions+'</div>'));
+   (speech20(r)?reportControls():'')):'');
 }
 
 const vocabularyStages22={
@@ -1368,16 +1363,31 @@ function action22(a,v){
   }
   case 'lessonLive33':
    if(page==='setup'&&lesson){
-    const task={practiceType:'drill',tag:[C.modes[lesson.mode]?.[0],lesson.heading].filter(Boolean).join(' \u00b7 '),better:lesson.text,why:lesson.prompt};
-    if(lesson.mode==='review'&&lesson.repair){
-     task.tag=lesson.repair;delete task.practiceType;
-     task.practice='Ask for an independent example before offering help.';
-    }else if(lesson.unit&&unitTerms[lesson.unit-1]){
-     task.unitId=lesson.unit;task.tag=unitTerms[lesson.unit-1];
-    }else if(lesson.mode==='vocab'&&lesson.text&&lesson.slot>=0&&profile().due.some(w=>w.phrase===lesson.text)){
-     task.practiceType='word';task.recall=true;task.tag='Recall in context';
+    const isMistakeDrill=(lesson.mode==='review'&&lesson.repair)||Boolean(lesson.unit&&unitTerms[lesson.unit-1]);
+    const isWordRecall=lesson.mode==='vocab'&&lesson.text&&lesson.slot>=0&&profile().due.some(w=>w.phrase===lesson.text);
+    if(isMistakeDrill||isWordRecall){
+     const task={practiceType:'drill',tag:[C.modes[lesson.mode]?.[0],lesson.heading].filter(Boolean).join(' \u00b7 '),better:lesson.text,why:lesson.prompt};
+     if(lesson.mode==='review'&&lesson.repair){
+      task.tag=lesson.repair;delete task.practiceType;
+      task.practice='Ask for an independent example before offering help.';
+     }else if(lesson.unit&&unitTerms[lesson.unit-1]){
+      task.unitId=lesson.unit;task.tag=unitTerms[lesson.unit-1];
+     }else if(isWordRecall){
+      task.practiceType='word';task.recall=true;task.tag='Recall in context';
+     }
+     startMistakeLive28(task);
+    }else{
+     startConversation({
+      scene:lesson.prompt,
+      text:lesson.text||'',
+      seconds:lesson.seconds||360,
+      level:lesson.level||state.level,
+      challenge28:lesson.mode==='debate',
+      adaptive:true,
+      noHistory:false,
+      own:{title:lesson.heading||C.modes[lesson.mode]?.[0]||'Speaking',first:false}
+     });
     }
-    startMistakeLive28(task);
    }
    break;
   case 'dismissUnhelpful22':dismissCorrection(+v,'unhelpful');break;

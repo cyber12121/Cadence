@@ -136,7 +136,7 @@ function searchCatalog(){
   ['Connections','Google and OpenCode keys and models','mic','settingsCat','connections'],
   ['Recommended settings','Set Google voice and text models','tick','recommended22',''],
   ['Google API key','Add or replace key','lock','googleKey',''],
-  ['OpenCode API key','Add or replace OpenCode key and model','lock','opencodeKey',''],
+  ['NVIDIA API key','Add or replace NVIDIA key and model','lock','nvidiaKey',''],
   ['Data and backup','Storage, backups and reset','lock','settingsCat','data'],
   ['Privacy and data','How Cadence stores and sends data','lock','data8','']
  ];

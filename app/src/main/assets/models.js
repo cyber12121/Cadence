@@ -66,7 +66,7 @@ function drawPicker(){
  const audio=audioRole(p.role);
  const imported=catalog[providerFor(p.role)].length>0;
  const providerTabs=fb?'<div class="reportOptions" role="group" aria-label="Fallback provider">'+
-  ['google','opencode'].map(id=>'<button data-a="fallbackProvider" data-v="'+id+'" aria-pressed="'+(p.role===id)+'">'+providerName(id)+'</button>').join('')+'</div>':'';
+  ['google','nvidia'].map(id=>'<button data-a="fallbackProvider" data-v="'+id+'" aria-pressed="'+(p.role===id)+'">'+providerName(id)+'</button>').join('')+'</div>':'';
  const feedback=p.error?issue22(p.error):p.result?
   '<div class="probeAnswer" role="status">'+eyebrow((audio?'Sample transcript':'Reply')+' · '+p.ms+' ms')+'<b class="modelId">'+esc(p.tested)+'</b>'+(p.reported?'<small>Provider returned · '+esc(p.reported)+'</small>':'')+'<p class="transcript">'+esc(p.result)+'</p></div>':'';
  sheet(fb?'Add fallback model':m.label,

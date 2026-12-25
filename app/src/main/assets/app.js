@@ -813,11 +813,11 @@ function vocabDeck10(){
 }
 let myVocabDraft10={text:'',provider:'',preview:null,error:''};
 function myVocabProvider10(){
- const ok=p=>p==='google'||p==='opencode';
+ const ok=p=>p==='google'||p==='nvidia';
  if(ok(myVocabDraft10.provider)&&hasKey(myVocabDraft10.provider))return myVocabDraft10.provider;
  if(ok(state.reportProvider)&&hasKey(state.reportProvider))return state.reportProvider;
- for(const p of ['opencode','google'])if(hasKey(p))return p;
- return ok(myVocabDraft10.provider)?myVocabDraft10.provider:ok(state.reportProvider)?state.reportProvider:'opencode';
+ for(const p of ['google','nvidia'])if(hasKey(p))return p;
+ return ok(myVocabDraft10.provider)?myVocabDraft10.provider:ok(state.reportProvider)?state.reportProvider:'google';
 }
 function parseRawVocab10(raw){
  const lines=String(raw||'').split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean).slice(0,40);
@@ -1133,10 +1133,10 @@ function settings(){
    connections:['Connections',group(fold('googleSettings','Google AI Studio',(googleReady?'Key added':'No key')+' · Voice and reports',
     '<p>Check billing and quota before testing.</p>'+
     btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons()+modelPanel('live')+modelPanel('google'),'mic')+
-    fold('opencodeSettings','OpenCode',(opencodeReady?'Key added':'No key')+' · Text reports & vocab',
-    '<p>OpenCode Zen models for text reports and My vocab formatting. Enter your key or type <b>public</b> for free models.</p>'+
-    btn('opencodeKey',opencodeReady?'Replace OpenCode key':'Add OpenCode key','btn','lock')+
-    (opencodeReady?btn('forgetOpencode','Remove key','link'):'')+modelPanel('opencode'),'chat')+
+    fold('nvidiaSettings','NVIDIA',(nvidiaReady?'Key added':'No key')+' · Text reports',
+    '<p>NVIDIA API models for text reports. Check your API billing and quota before testing.</p>'+
+    btn('nvidiaKey',nvidiaReady?'Replace NVIDIA key':'Add NVIDIA key','btn','lock')+
+    (nvidiaReady?btn('forgetNvidia','Remove key','link'):'')+btn('nvidiaKeys','Get NVIDIA key','link','arrow')+modelPanel('nvidia'),'chat')+
     fold('reportDefaults','Default text report',providerName(state.reportProvider),reportControls(true),'book'))],
    voice:['Voice and look',group(line('Voice and pace',styleNames[styleKey(state.prefs.style)]+' · '+partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
     piperCard()+
@@ -1325,17 +1325,20 @@ function audioContext(r){
  fields.forEach(k=>context[k]=r[k]);
  if(!r.responded)delete context.question;
  if(r.mode==='live'){
-  const recent=[],answerIds=discussionIds35(r);let used=0;
+  const recent=[],answerIds=discussionIds35(r);let used=0,trimmed=0;
   for(const t of (r.turns||[]).slice().reverse()){
-   const piece={speaker:t.who==='input'?'Learner':'Partner',text:String(t.text||'').slice(0,400)};
+   const rawText=String(t.text||'');
+   if(rawText.length>400)trimmed++;
+   const piece={speaker:t.who==='input'?'Learner':'Partner',text:rawText.slice(0,400)};
    if(answerIds.has(t))piece.answerId=answerIds.get(t);
    const cost=piece.text.length+32;
-   if(used+cost>5500&&recent.length)break;
+   if(used+cost>5500&&recent.length){trimmed++;break;}
    used+=cost;recent.unshift(piece);
   }
   context.turns=recent;
   if(r.esl23)context.esl_topic={title:r.esl23.title,category:r.esl23.category,kind:r.esl23.kind};
-  while(JSON.stringify(context).length>8800&&context.turns.length>1)context.turns.shift();
+  while(JSON.stringify(context).length>8800&&context.turns.length>1){context.turns.shift();trimmed++;}
+  if(trimmed)context._trimmed_turns=trimmed;
  }
  if(r.match21?.score!=null)context.engine_scores={overall_score:r.match21.score,votes:r.match21.votes};
  return context;
@@ -1352,7 +1355,8 @@ function askGoogleAudio(only=false){
    btn('analyseGoogle','Send audio only','btn','mic')+btn('dismiss','Cancel','link'));
  }
  const liveAudio=item?.mode==='live'&&!item.check&&!item.mock&&item.esl23?.kind!=='grammar';
- if(!item||!canPlay(item)||(!['topic','shadow'].includes(item.mode)&&!liveAudio)||target21(item.phone21))return;
+ if(!item||!canPlay(item)||target21(item.phone21))return;
+ if(!['topic','shadow'].includes(item.mode)&&!liveAudio){toast('Audio review is not available for this drill mode.');return;}
  if(!googleReady)return send('googleKey');
  const model=audioCoachModel();
  if(!model)return openModels('google',false);
@@ -1364,7 +1368,7 @@ function askGoogleAudio(only=false){
  sheet(shadow?'Check pronunciation with Gemini?':liveAudio?'Check all 6 skills with Gemini?':'Send audio for full review?',
   '<b class="modelId">Google · '+esc(model)+'</b>'+
   (shadow?'<p>Send '+clock(item.seconds)+' of your recording, your level and the target sentence to Google for sound, stress and rhythm feedback. Gemini can return notes and approximate clip times for up to 48 words. No tutor history is sent.</p>':
-   liveAudio?'<p>Send '+clock(item.seconds)+' of your saved voice recording, topic and recent Q&amp;A excerpts (up to 400 characters per turn) to Google to assess all 6 skills (accuracy, range, coherence, interaction, fluency and clarity), grammar, vocabulary and pronunciation. No tutor history is sent.</p><p>'+(parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>':
+   liveAudio?'<p>Send '+clock(item.seconds)+' of your saved voice recording, topic and recent Q&amp;A excerpts (up to 400 characters per turn) to Google to assess all 6 skills (accuracy, range, coherence, interaction, fluency and clarity), grammar, vocabulary and pronunciation. No tutor history is sent.</p>'+(context._trimmed_turns?'<p><small>Note: '+context._trimmed_turns+' older or long turn(s) were trimmed to fit the request limit.</small></p>':'')+'<p>'+(parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>':
    '<p>Send '+clock(item.seconds)+' of audio and the topic to Google to check fluency, clarity, accuracy, range, coherence, pronunciation, grammar and vocabulary. No tutor history is sent.</p><p>'+
    (parts>1?parts+' audio parts plus one combined review.':'One audio request.')+'</p>')+
   '<details class="preview"><summary>See the exact text sent with audio</summary><p class="transcript">'+esc(JSON.stringify(context,null,2))+'</p></details>'+
@@ -1517,7 +1521,7 @@ function saveTake(confirmSave=false){
  if(!fresh&&unsavedReport!==item)return true;
  const added=fresh&&!state.log.some(r=>r.id===item.id);
  const prevSetup=state.setup;
- if(!state.setup&&item.mode!=='placement'&&item.mode!=='monthly')state.setup=true;
+ if(!state.setup&&item.mode!=='placement'&&item.mode!=='monthly'&&item.mode!=='topic')state.setup=true;
  if(added)state.log.unshift(item);
  if(DayFlow.save(item)){
   unsavedReport=null;
@@ -1546,7 +1550,7 @@ function completed(data){
  if(lesson.localClip)send('forgetClip');
  const isPron=lesson.mode==='shadow'||lesson.role==='sound'||target21(lesson.phone21)||Boolean(lesson.soundKey);
  item={...lesson,...data,planned:lesson.seconds,time:Date.now(),audio:true,keep:state.saveAudio,ai:null,caption:clean20(data.caption,60000),captionBy:data.captionBy||(data.caption?'Android on device':''),goal:state.goal,...(isPron?{noHistory:true}:{})};
- saveTake();
+ if(!saveTake())toast('Could not save this recording yet. Tap Retry save on this screen.');
  page='report';
  render();
 }
@@ -1901,7 +1905,7 @@ function act(a,v){
  case 'clearMemory':sheet('Start fresh?','<p>Remove combined daily reports. Exclude earlier sessions and mock exams from tutor memory and clear saved Live practice outcomes, your weekly snapshot, personal goal, private notes, learner preferences, confidence history, dictionary, Studio results, unfinished exercises, interrupted call draft and its unsaved audio, delayed checks, phrase reviews, level timeline and sharing choices. Keep your sessions and exam results in Progress and retain your current settings.</p>',btn('freshMemory','Start fresh','btn danger')+btn('dismiss','Cancel','btn alt'));break;
  case 'freshMemory':{if(!commitState(()=>{state.journal=journal({since:Date.now()});state.sharing=defaultSharing()}))break;forgetCheckpoint();shareCall=shareReport=false;hide();render();break}
  case 'shareCall':shareCall=!shareCall;render(false);break;
- case 'shareReport':if(consent&&!asReview20(item)?.check){shareReport=!shareReport;reviewConsent(consent.provider)}break;
+ case 'shareReport':if(consent&&!asReview20(item)?.check){shareReport=!shareReport;reviewConsent(consent.provider,true)}break;
  case 'editTurn':editTurn(+v);break;
  case 'applyEdit':applyEdit(+v);break;
  case 'hearPractice':{
@@ -2040,6 +2044,10 @@ function actSettingsAndModels(a,v){
   const id=a==='resetLiveModel'?LIVE_MODEL:$('liveModel').value.trim().replace(/^models\//,'');
   if(!validLiveModel(id)){toast('Enter a Gemini Live model ID such as '+LIVE_MODEL+'.');return true}
   if(commitState(()=>{state.liveModel=id})){render(false);toast('Live model saved.');}return true}
+ case 'copyReviewBundle':{const p=validProvider(v)?v:(validProvider(state.reportProvider)?state.reportProvider:'google');if(item&&transcriptReady20(item)){const txt=externalReviewBlock(item,p);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Review prompt + session copied.')).catch(()=>send('copy',{text:txt}));else{send('copy',{text:txt});toast('Review prompt + session copied.');}}else toast('No session transcript to copy.');return true;}
+ case 'copyCompareBundle':{const txt=item?externalCompareBlock(item):'';if(txt){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Comparison prompt copied.')).catch(()=>send('copy',{text:txt}));else{send('copy',{text:txt});toast('Comparison prompt copied.');}}else toast('No comparison prompt available for this session.');return true;}
+ case 'pasteReviewReply':openPasteReviewSheet();return true;
+ case 'applyPastedReview':applyPastedReview();return true;
  case 'openChapterMistake36':openChapterMistake36(v);return true;
  case 'settingsCat':page='settings';settingsGroup=v;render(true);return true;
  case 'settingsHome':settingsGroup='';render(true);return true;
