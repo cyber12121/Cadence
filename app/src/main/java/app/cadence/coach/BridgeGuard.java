@@ -35,7 +35,7 @@ final class BridgeGuard {
         "export", "autoSetup", "packFile", "retention", "localRestore",
         "autoNow", "autoStop", "discardBundle21", "bundle21", "protectedExport", "import",
         // UI / app
-        "copyFeedbackPrompt", "link", "reminder31", "setTheme", "exit"
+        "copy", "copyFeedbackPrompt", "link", "reminder31", "setTheme", "exit"
     )));
 
     static final Set<String> ALLOWED_COMMIT_ACTIONS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(

@@ -523,7 +523,7 @@ function initJournal(){
  invalidateMemoryCache();
  state.papers=restorePapers(state.papers);
  state.grammar=bookState(state.grammar);
- if(!validProvider(state.reportProvider))state.reportProvider=opencodeReady&&!state.googleText?'opencode':'google';
+ if(!validProvider(state.reportProvider))state.reportProvider=nvidiaReady&&!state.googleText?'nvidia':'google';
  state.sharing={google:state.sharing?.google===true,geminiText:state.sharing?.geminiText===true,opencode:state.sharing?.opencode===true,nvidia:state.sharing?.nvidia===true};
  if(!Array.isArray(state.log)||state.version!==1||!C.levels.includes(state.level)||!Object.keys(C.scenes).includes(state.goal))throw Error();
  const ids=new Set();
@@ -739,10 +739,10 @@ function editAim(){
 }
 function sharingOptions(){
  const option=(key,title)=>'<button class="switchline" role="switch" aria-checked="'+state.sharing[key]+'" data-a="memoryDefault" data-v="'+key+'">'+title+'<span class="switch '+(state.sharing[key]?'yes':'')+'"></span></button>';
- return fold('sharing','Sharing defaults',[state.sharing.google?'Gemini Live':'',state.sharing.geminiText?'Gemini text':'',state.sharing.opencode?'OpenCode':''].filter(Boolean).join(' · ')||'Off',
+ return fold('sharing','Sharing defaults',[state.sharing.google?'Gemini Live':'',state.sharing.geminiText?'Gemini text':'',state.sharing.nvidia?'NVIDIA':''].filter(Boolean).join(' · ')||'Off',
   '<p>Include your learning summary in calls or reports. You can change this for each session.</p>'+
-  option('google','Gemini Live calls')+option('geminiText','Gemini text reports')+option('opencode','OpenCode text reports')+
-  '<small>Off by default. These choices stay on this device. Sharing always starts off.</small>','lock');
+  option('google','Gemini Live calls')+option('geminiText','Gemini text reports')+option('nvidia','NVIDIA text reports')+
+  '<small>Off by default. These choices stay on this device.</small>','lock');
 }
 function learningPatterns(p){
  if(!p.recurring.length)return '<p>Repeated corrections appear after two reports mention the same skill.</p>';

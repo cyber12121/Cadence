@@ -165,7 +165,14 @@ function compareSound(r){
   '<small>Keep audio for future comparisons.</small>');
 }
 function resumeButton(r){
- if(!r||r.flagged||r.mode!=='live'||r.check||r.role||r.time<=state.journal.since)return '';
+ if(page!=='report'||!r||r.flagged||r.mode!=='live'||r.check||r.role||r.time<=state.journal.since)return '';
+ if(!r.esl23)return '';
+ const topic=typeof eslTopicById==='function'?eslTopicById(r.esl23.id):null;
+ const total=topic?.questions?.length||0;
+ if(!total)return '';
+ const rem=Array.isArray(r.remaining31)?r.remaining31.length:(typeof eslProgress31==='function'&&Array.isArray(r.turns)?eslProgress31(topic,r.turns).remaining.length:total);
+ const answered=Math.max(0,total-rem);
+ if(answered*2>=total)return '';
  return btn('resume7','Continue this conversation','btn alt','chat',r.id);
 }
 function resumePreview(id){

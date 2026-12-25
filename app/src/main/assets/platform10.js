@@ -90,7 +90,7 @@ function diagnostics10(){
  return fold('health10','Connection and device checks','Microphone, storage and model access',
  (d.sdk?dataLine('Android API',d.sdk)+dataLine('Microphone',!d.audio?'Unavailable':d.mic?'Permission granted':'Permission needed')+dataLine('Speech engine',d.tts?'Ready':'Initialising or unavailable')+
  dataLine('Space available',d.space+' MB'):'')+
- ['live','google','opencode'].map(k=>line(k==='live'?'Gemini Live':providerName(k),selectedModel(k)||'Choose model','bolt','testModel',k)).join('')+
+ ['live','google','nvidia'].map(k=>line(k==='live'?'Gemini Live':providerName(k),selectedModel(k)||'Choose model','bolt','testModel',k)).join('')+
  '<small>Send a test to check latency or use Import models to refresh your catalogue. Access and quotas depend on the provider.</small>'+
  selectField('auto10','Refresh when choosing a model',{no:'Manual',yes:'Automatic with saved key'},v.auto?'yes':'no')+
  btn('catalog10','Save discovery choice','link'),'bolt');

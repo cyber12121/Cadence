@@ -163,8 +163,9 @@ function finishAudio20(v){
   render(false);if($('spoken20'))$('spoken20').open=true;
  }
 }
+const isPronJournal20=r=>!r||r.mode==='shadow'||(r.role==='sound'&&r.mode!=='live')||target21(r.phone21)||Boolean(r.soundKey)||r.noHistory;
 function dayRows20(day){
- return state.log.filter(r=>!isFeedback(r)&&C.dayNo(r.time)===day);
+ return state.log.filter(r=>!isFeedback(r)&&!isPronJournal20(r)&&C.dayNo(r.time)===day);
 }
 function read20(r){
  if(!compactRows.has(r))return r;
@@ -193,7 +194,7 @@ function accessDay20(){
  return group(line('Speaking journal',count?count+' today · Listen and review':'Recordings, transcripts and daily reports','sound','day20'));
 }
 function journalScreen20(){
- const days=[...new Set([C.dayNo(Date.now()),...state.log.filter(r=>!isFeedback(r)).map(r=>C.dayNo(r.time))])].sort((a,b)=>b-a);
+ const days=[...new Set([C.dayNo(Date.now()),...state.log.filter(r=>!isFeedback(r)&&!isPronJournal20(r)).map(r=>C.dayNo(r.time))])].sort((a,b)=>b-a);
  if(!days.includes(day20))selectDay20(days[0]);
  const rows=dayRows20(day20);
  const ready=rows.filter(r=>!r.flagged&&transcriptReady20(r));

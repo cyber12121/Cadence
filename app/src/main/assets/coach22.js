@@ -1065,7 +1065,7 @@ function report22(r,previous){
   wordResult32(r)+Studio.selfCheck(r)+repeatResult22(r)+reportSections32(r,previous,
    studyPanel(r,previous)+(!live&&!['placement','check','monthly'].includes(r.mode)?check:''))+
   (reEval?more22('reviewAgain','Re-evaluate session',
-   (allowAudio?'<p>Re-check your recording audio'+(live?' with your Q&amp;A (all 6 skills)':' (all skills)')+' or compare a text-only second opinion.</p>'+btn('sendGoogleAudio',live?'Check all 6 skills with audio + Q&amp;A':'Re-check audio with Gemini','btn alt','sound'):'<p>Compare a second opinion against your saved report. Choose Keep original report or confirm Replace report.</p>')+
+   (allowAudio?btn('sendGoogleAudio',live?'Check with audio + Q&amp;A':'Re-check audio with Gemini','btn alt','sound'):'')+
    (speech20(r)?reportControls():'')):'');
 }
 

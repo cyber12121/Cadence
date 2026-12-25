@@ -133,7 +133,7 @@ function searchCatalog(){
  const settings=[
   ['Learning','Daily time, level and goals','clock','settingsCat','learning'],
   ['Voice and feedback','Partner voice and corrections','sound','settingsCat','voice'],
-  ['Connections','Google and OpenCode keys and models','mic','settingsCat','connections'],
+  ['Connections','Google and NVIDIA keys and models','mic','settingsCat','connections'],
   ['Recommended settings','Set Google voice and text models','tick','recommended22',''],
   ['Google API key','Add or replace key','lock','googleKey',''],
   ['NVIDIA API key','Add or replace NVIDIA key and model','lock','nvidiaKey',''],
@@ -148,7 +148,7 @@ function findMarkup(query){
  if(!q)return '';
  const hits=searchCatalog().filter(x=>topicText(x.title+' '+x.sub).includes(q)).slice(0,12);
  if(q.length>=2&&hits.length<12)hits.push(...Companion31.search(q).slice(0,12-hits.length));
- if(!hits.length)return '<div class="emptyState"><span class="bubble">'+ic('search')+'</span><b>Nothing matched “'+esc(query)+'”</b><small>Try a word like debate, grammar, backup or OpenCode.</small></div>';
+ if(!hits.length)return '<div class="emptyState"><span class="bubble">'+ic('search')+'</span><b>Nothing matched “'+esc(query)+'”</b><small>Try a word like debate, grammar, backup or NVIDIA.</small></div>';
  return section('Matches',pil(hits.length))+list(hits.map(x=>line(x.title,x.sub+(x.adv?' · Advanced':''),x.icon,'runFind',x.a+'|'+x.v+'|'+(x.adv?'1':'0'))).join(''));
 }
 function openFindSheet(){

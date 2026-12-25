@@ -402,19 +402,21 @@ main[data-page=progress] .progress31 .progress31Fold > summary > small { margin-
 #dayRevision>summary .grow small{margin:0;font-size:var(--t13);line-height:1.4;font-weight:400;color:var(--today-muted,var(--gray));font-variant-numeric:tabular-nums}
 #dayRevision>summary>svg:last-child{flex:none;margin:0;color:var(--today-muted,var(--gray))}
 #dayRevision .foldBody{padding:0;border-top:1px solid var(--today-border,var(--border))}
-.todayRevision{display:block;padding:0 16px 8px}
-.todayRevRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:60px;padding:10px 0}
-.todayRevRow.isMulti{flex-direction:row;align-items:center;gap:8px;padding:10px 0}
+.todayRevision{display:flex;flex-direction:column;gap:8px;padding:12px 16px 14px}
+.todayRevRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:10px 0}
+.todayRevRow.isMulti{flex-direction:row;align-items:center;gap:12px;padding:10px 0}
 .todayRevRow+.todayRevRow{border-top:1px solid var(--today-border,var(--border))}
-.todayRevMeta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.todayRevMeta{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .todayRevName{font-size:var(--t14);line-height:1.35;font-weight:600;color:var(--today-ink,var(--ink));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.todayRevRow+.todayRevRecent,.todayRevRecent+.todayRevRecent{border-top:1px solid var(--today-border,var(--border))}
-.todayRevRecent>h3{display:flex;justify-content:space-between;gap:8px;margin:0;padding:12px 0 6px;background:transparent;font-size:var(--t12);font-weight:600;letter-spacing:0;text-transform:none;color:var(--today-muted,var(--gray))}
+.todayRevRecent{padding:4px 0 0;border:0;background:transparent}
+.todayRevRow+.todayRevRecent,.todayRevRecent+.todayRevRecent{border-top:1px solid var(--today-border,var(--border));padding-top:10px}
+.todayRevRecent>h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px;padding:0;background:transparent;font-size:var(--t12);font-weight:600;letter-spacing:0;text-transform:none;color:var(--today-muted,var(--gray))}
+.todayRevRecent>small{display:block;padding:6px 0 4px;font-size:var(--t13);color:var(--today-muted,var(--gray))}
 .todayRevChapters>h3{border-bottom:0}
 .todayRevChapters>h3 span{color:var(--today-muted,var(--gray));font-variant-numeric:tabular-nums}
 .todayRevMeta small{font-size:var(--t13);line-height:1.4;font-weight:400;color:var(--today-muted,var(--gray));font-variant-numeric:tabular-nums}
-.todayRevActions{display:flex;align-items:center;gap:4px;flex:none;justify-content:flex-end}
-.todayRevBtn{min-width:48px;min-height:48px;padding:0 10px;flex:none;border:0;border-radius:12px;background:var(--today-surface,var(--surface));color:var(--today-ink,var(--ink));font-size:var(--t12);font-weight:600;gap:4px;transition:background-color var(--press),color var(--press),opacity var(--press)}
+.todayRevActions{display:flex;align-items:center;gap:8px;flex:none;justify-content:flex-end}
+.todayRevBtn{min-width:48px;min-height:48px;padding:0 12px;flex:none;border:0;border-radius:12px;background:var(--today-surface,var(--surface));color:var(--today-ink,var(--ink));font-size:var(--t12);font-weight:600;gap:5px;transition:background-color var(--press),color var(--press),opacity var(--press)}
 .todayRevBtn svg{color:var(--today-muted,var(--gray))}
 .todayRevBtn:hover{background:var(--today-surface-high,var(--pale))}
 .todayRevBtn.isLive{background:var(--today-primary-container,var(--pale));color:var(--today-on-primary-container,var(--primary))}
@@ -517,6 +519,42 @@ main:has(.todayEditorial)~#nav .navbtn.active::before{content:'';position:absolu
 .myVocabRow p{margin:0;font-size:var(--t14);color:var(--ink);line-height:1.48}
 .myVocabRow small{margin:0;font-size:var(--t13);color:var(--gray);line-height:1.4}
 .myVocabTools{display:flex;align-items:center;gap:4px;flex:none}
+/* Polished Pre-Session & Live Review Screens */
+.liveReportHero{display:grid;gap:6px;margin:4px 0 14px}
+.liveReportHero .sessionTitle{margin:0;font-size:var(--t24);line-height:1.25;letter-spacing:-0.015em}
+.liveReportHero .callFacts{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;width:fit-content;padding:6px 12px;border-radius:9999px;background:var(--surface);border:1px solid var(--border);color:var(--gray);font-size:var(--t13);font-weight:500;margin:0;font-variant-numeric:tabular-nums}
+.liveReportHero .callFacts svg{color:var(--primary)}
+[data-page=report] .sceneContext{margin:0 0 12px;padding:12px 14px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border)}
+[data-page=report] .sceneContext summary{min-height:36px;display:flex;align-items:center;font-weight:600;font-size:var(--t14);color:var(--ink)}
+[data-page=report] .sceneContext p{margin:8px 0 0;font-size:var(--t14);line-height:1.5;color:var(--gray)}
+[data-page=report] .analysis{padding:18px 16px;border-radius:var(--radius);background:var(--white);border:1px solid var(--border);display:grid;gap:12px;margin:14px 0}
+[data-page=report] .analysis>h2:first-child{margin:0;font-size:var(--t18);line-height:1.3}
+[data-page=report] .analysis>p{margin:-4px 0 0;font-size:var(--t14);color:var(--gray);line-height:1.45}
+[data-page=report] .analysis .reportOptions{margin:0;padding:4px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
+[data-page=report] .analysis .reportOptions button{min-height:48px;border-radius:10px;font-weight:600;font-size:var(--t14);transition:background-color .15s ease,color .15s ease}
+[data-page=report] .analysis .btn{width:100%;min-height:48px;margin:0}
+.reviewMore{border-top:1px solid var(--border);padding-top:10px;margin-top:2px}
+.reviewMore>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:var(--t14);font-weight:600;color:var(--gray);cursor:pointer;list-style:none}
+.reviewMore>summary::-webkit-details-marker{display:none}
+.reviewMore>summary::after{content:'+';font-size:var(--t18);font-weight:400;line-height:1;color:var(--gray)}
+.reviewMore[open]>summary::after{content:'−'}
+.reviewMore>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:8px}
+.reviewMoreBody{display:grid;gap:10px;padding:8px 0 2px}
+.reviewMoreBody .modelId{margin:0;color:var(--gray);font-size:var(--t12);overflow-wrap:anywhere}
+.manualReviewTools{display:grid;grid-template-columns:1fr;gap:8px;margin:0}
+.manualReviewTools .soft{width:100%;min-height:48px;justify-content:flex-start;padding:10px 14px;font-size:var(--t14)}
+.reportFooter{display:grid;gap:10px;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--border)}
+.reportFooter .btn,.reportFooter .link{margin:0}
+.reportFooter .link.negative{justify-self:center;min-height:48px}
+.speakStage .speakBubble{max-width:92%;padding:18px 18px 14px;border-radius:20px;box-shadow:none}
+.speakStage .speakBubbleText{font-size:var(--t16);line-height:1.5;font-weight:500}
+.speakStage .speakDock{gap:12px;padding:10px 0 calc(12px + env(safe-area-inset-bottom))}
+.speakStage .speakDock .speakConsent{font-size:var(--t13);color:var(--gray);letter-spacing:0.01em}
+/* Unified Card & Disclosure Rhythm */
+.ovCard,.tabHeroCard,[data-page=report] .analysis,[data-page=report] .sceneContext{box-shadow:none;border-color:var(--border)}
+.fold>summary{min-height:48px}
+.fold .foldBody{gap:10px}
+@media(prefers-reduced-motion:reduce){[data-page=report] .analysis .reportOptions button{transition:none}}
 @media(prefers-reduced-motion:reduce){
  .ovHeroCard,.compareCard34,.feedbackHeroDiff,.speakMicBtn,.speakDots i,.speakMicSpin{transition:none;animation:none}
 }

@@ -22,24 +22,32 @@ function readyFallbacks(){return [];}
 function fallbackControls(){return '';}
 function reportControls(inSettings=false){
  const p=validProvider(state.reportProvider)?state.reportProvider:'google',id=selectedModel(p);
- const choose=btn('pickModel',id?'Change model':'Choose '+providerName(p)+' model',id?'link':'btn','book',p);
+ const choose=btn('pickModel',id?'Change model':'Choose '+providerName(p)+' model',id?'soft':'btn','book',p);
  const key=p==='google'?'googleKey':'nvidiaKey';
  const label=p==='google'?'Google':'NVIDIA';
  const setup=!hasKey(p)?btn(key,'Add '+label+' API key','btn','lock'):'';
  const canCopy=!inSettings&&typeof item!=='undefined'&&item&&transcriptReady20(item)&&!item.flagged;
  const hasCompare=canCopy&&typeof plan37==='function'&&!!plan37(item)&&!plan37(item).tooLong;
- const copyTools=canCopy?'<div class="tools manualReviewTools">'+
-  btn('copyReviewBundle','Copy review prompt + session','soft','book',p)+
-  (hasCompare?btn('copyCompareBundle','Copy comparison prompt','soft','book',p):'')+
-  btn('pasteReviewReply','Paste reply','soft','tick')+
-  '</div>':'';
+ if(inSettings){
+  return reportOptions()+
+   (id?'<small class="modelId">'+esc(id)+'</small>':'<p>Select a '+label+' text model. Your Live voice model stays the same.</p>')+
+   setup+(setup&&!id?'':choose);
+ }
+ const moreItems=(setup&&!id?'':choose)+
+  (canCopy?'<div class="tools manualReviewTools">'+
+   btn('copyReviewBundle','Copy review prompt + session','soft','book',p)+
+   btn('pasteReviewReply','Paste review JSON','soft','tick')+
+   '</div>'+
+   (hasCompare?'<div class="tools manualReviewTools">'+
+    btn('copyCompareBundle','Copy comparison prompt','soft','book',p)+
+    btn('pasteCompareReply','Paste comparison JSON','soft','tick')+
+    '</div>':''):'');
+ const moreFold=moreItems?'<details class="reviewMore"><summary>More options</summary><div class="reviewMoreBody">'+(id?'<small class="modelId">'+esc(providerName(p)+' · '+id)+'</small>':'')+moreItems+'</div></details>':'';
  return reportOptions()+
-  (id?'<small class="modelId">'+esc(id)+'</small>':'<p>Select a '+label+' text model. Your Live voice model stays the same.</p>')+
-  (inSettings?'':(reviewError?issue22(reviewError):'')+
-   '<small>Text only. Review the exact text before sending.</small>')+
-  (setup||(!inSettings&&id?btn('reviewWith','Send to '+providerName(p),'btn','arrow',p):''))+
-  (setup&&!id?'':choose)+
-  copyTools;
+  (id?'':'<p>Select a '+label+' text model to review this session.</p>')+
+  (reviewError?issue22(reviewError):'')+
+  (setup||btn('reviewWith','Send to '+providerName(p),'btn','arrow',p))+
+  moreFold;
 }
 const hasKey=p=>p==='nvidia'?nvidiaReady:p==='google'?googleReady:false;
 const isDraft=()=>page==='report'&&item?.mode==='live'&&!state.log.includes(item);
@@ -207,61 +215,211 @@ function reviewText(r){
  if(!r.check&&shareReport&&shareable(r.id))lines.push('Historical hints for planning only (never score or treat avoidRepeating as active mistakes):',conciseMemory(profile(r.id),true));
  return lines.join('\n');
 }
+const EXTERNAL_REVIEW_SCHEMA=`{
+  "usable": true,
+  "confidence": "medium",
+  "strength": "2-3 sentences quoting a specific strength",
+  "focus": "2-3 sentences on the main recurring issue or next step",
+  "drill": "targeted 60s speaking drill",
+  "grammar": "most recurring Murphy grammar topic name",
+  "original": "one complete learner idea",
+  "b1": "clean rewrite at B1 (include level + one level above)",
+  "b2": "upgraded rewrite at B2",
+  "rewriteWhy": "why the rewrite sounds better",
+  "conversation": "fresh two-way role-play prompt",
+  "evidence": "thorough evidence analysis quoting what the learner actually said",
+  "corrections": [
+    {
+      "said": "exact learner quote",
+      "better": "minimal fix",
+      "why": "explain the rule and contrast",
+      "tag": "Murphy topic tag",
+      "chapter": "Tenses & Verbs | Articles & Determiners | Nouns & Plurals | Pronouns | Adjectives & Adverbs | Prepositions | Modals & Conditionals | Sentences & Clauses | General Grammar",
+      "kind": "grammar",
+      "impact": "high",
+      "repeats": "quote 2 | quote 3",
+      "practice": "fresh spoken question"
+    }
+  ],
+  "phrases": [
+    {
+      "phrase": "useful word or phrase",
+      "source": "exact learner wording or empty string",
+      "meaning": "short meaning",
+      "usage": "why it fits better, including tone",
+      "improved": "same idea using the expression",
+      "example": "fresh sentence",
+      "practice": "short spoken question",
+      "category": "Action Verbs | Descriptive Adjectives | Key Nouns | Adverbs & Modifiers | Connectors & Transitions | General Vocabulary | Phrasal Verbs | Collocations | Connectors & Signposts | Opinions & Stance | Everyday Idioms | Everyday Expressions"
+    }
+  ],
+  "levels": { "accuracy": "B1", "range": "B1", "coherence": "B1", "interaction": "B1" },
+  "proof": { "accuracy": "3-25 word quote", "range": "3-25 word quote", "coherence": "3-25 word quote", "interaction": "3-25 word quote" },
+  "nextPractice": { "skill": "accuracy | range | coherence | interaction", "quote": "exact quote", "reason": "short reason" },
+  "taskGoals": [],
+  "grammarUse": [],
+  "wordUse": []
+}`;
 function externalReviewBlock(r,provider='google'){
  const gOnly=r?.esl23?.kind==='grammar';
  const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(r)?(D.deviceInstruction31?.()||''):(provider==='nvidia'&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
- const rule='Return ONLY valid JSON inside one ```json code block matching the schema required by the instruction below. Do not add extra text before or after the JSON.';
- return rule+'\n\n[COACHING PROMPT]\n'+(promptText||'Evaluate the speaking session below as JSON with fields: usable, confidence, transcript, strength, focus, drill, follow, corrections, phrases, levels.')+'\n\n[SESSION]\n'+reviewText(r);
+ const rule='Return ONLY valid JSON inside one ```json code block matching the EXACT schema below (flat string levels, separate proof, top-level confidence, required keys: usable, strength, focus, drill, grammar, corrections, phrases). Do not add extra text before or after the JSON.';
+ return rule+'\n\n[REQUIRED JSON SCHEMA]\n'+EXTERNAL_REVIEW_SCHEMA+'\n\n[COACHING PROMPT]\n'+(promptText||'Evaluate the speaking session below using the exact JSON schema above.')+'\n\n[SESSION]\n'+reviewText(r);
 }
+const EXTERNAL_COMPARE_SCHEMA=`{
+  "answerReviews": [
+    {
+      "id": "1",
+      "quote": "exact opening words from the learner answer (at least first 6 words)",
+      "corrected": "natural corrected version at the practice level",
+      "upgrade": "upgraded version one CEFR level higher (empty string for C2)",
+      "coach": "concise bullet-style note explaining the key fixes"
+    }
+  ]
+}`;
 function externalCompareBlock(r){
  const plan=typeof plan37==='function'?plan37(r):null;
  if(!plan||plan.tooLong)return '';
- return 'Compare these learner answers against natural English and return ONLY valid JSON inside one ```json code block with concise corrections and improved versions.\n\n[COMPARISON DATA]\n'+JSON.stringify(plan,null,2);
+ return 'Compare these learner answers against natural English and return ONLY valid JSON inside one ```json code block matching the EXACT schema below. Keep each id aligned to the input answers and quote the exact opening words of each learner answer. Do not add extra text before or after the JSON.\n\n[REQUIRED JSON SCHEMA]\n'+EXTERNAL_COMPARE_SCHEMA+'\n\n[COMPARISON DATA]\n'+JSON.stringify(plan,null,2);
 }
 function openPasteReviewSheet(){
- sheet('Paste AI reply',
-  '<p>Paste the JSON reply (or labeled plain-text feedback) from your external or local chatbot. Cadence parses it identically to an in-app AI review.</p>'+
-  '<label for="pastedReview39">AI reply</label><textarea id="pastedReview39" rows="8" placeholder="Paste ```json { ... } ``` or plain-text feedback here…"></textarea>',
+ sheet('Paste AI JSON reply',
+  '<p>Paste the JSON reply from your external or local chatbot. Cadence normalises it identically to an in-app AI review.</p>'+
+  '<label for="pastedReview39">AI JSON reply</label><textarea id="pastedReview39" rows="8" placeholder="Paste ```json { ... } ``` here…"></textarea>',
   btn('applyPastedReview','Save review','btn','tick')+btn('dismiss','Cancel','link'));
 }
-function parseExternalAiReply(raw){
+function parseExternalAiReply(raw,r){
  const text=String(raw||'').trim();
- if(!text)return null;
+ if(!text||!r)return null;
  const fenced=text.match(/```(?:json)?\s*([\s\S]*?)```/i);
  const candidate=(fenced?fenced[1]:text).trim();
  const start=candidate.indexOf('{'),end=candidate.lastIndexOf('}');
- if(start>=0&&end>start){
-  try{
-   const parsed=JSON.parse(candidate.slice(start,end+1));
-   if(parsed&&typeof parsed==='object'){
-    const norm=C.normalise(parsed);
-    if(norm)return norm;
+ if(start<0||end<=start)return null;
+ try{
+  const parsed=JSON.parse(candidate.slice(start,end+1));
+  if(!parsed||typeof parsed!=='object')return null;
+  // Flatten nested {level, proof} shapes from external chatbots before normalising.
+  if(parsed.levels&&typeof parsed.levels==='object'){
+   if(!parsed.confidence&&typeof parsed.levels.confidence==='string')parsed.confidence=parsed.levels.confidence;
+   parsed.proof=parsed.proof&&typeof parsed.proof==='object'?{...parsed.proof}:{};
+   for(const k of ['accuracy','range','coherence','interaction']){
+    const val=parsed.levels[k];
+    if(val&&typeof val==='object'){
+     if(typeof val.proof==='string'&&!parsed.proof[k])parsed.proof[k]=val.proof;
+     parsed.levels[k]=typeof val.level==='string'?val.level:null;
+    }
    }
-  }catch(e){/* fall through to plain-text parser */}
- }
- if(typeof parseFeedback==='function'){
-  const fb=parseFeedback(text);
-  if(fb&&fb.usable)return fb;
- }
- return null;
+  }
+  return normaliseReview(r,parsed);
+ }catch(e){return null;}
+}
+function parseExternalCompareReply(raw,r){
+ const text=String(raw||'').trim();
+ if(!text||!r)return null;
+ const fenced=text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+ const candidate=(fenced?fenced[1]:text).trim();
+ const start=candidate.indexOf('{'),end=candidate.lastIndexOf('}');
+ if(start<0||end<=start)return null;
+ try{
+  const parsed=JSON.parse(candidate.slice(start,end+1));
+  if(!parsed||typeof parsed!=='object')return null;
+  const list=Array.isArray(parsed.answerReviews)?parsed.answerReviews:Array.isArray(parsed.comparisons)?parsed.comparisons:null;
+  if(!list)return null;
+  const mapped=list.map(c=>({
+   id:String(c?.id||''),
+   quote:typeof c?.quote==='string'&&c.quote.trim()?c.quote:String(c?.original||'').slice(0,500),
+   corrected:typeof c?.corrected==='string'?c.corrected:String(c?.natural||''),
+   upgrade:typeof c?.upgrade==='string'?c.upgrade:String(c?.b2||c?.b2Upgrade||c?.c1||c?.c2||''),
+   coach:typeof c?.coach==='string'?c.coach:Array.isArray(c?.corrections)?c.corrections.filter(x=>typeof x==='string').join(' · '):''
+  }));
+  const accepted=validatedAnswers35(r,mapped);
+  if(accepted.length)return accepted;
+  // Non-ESL sessions (Live, Debate, Role-play, Switch) use exchanges37(r) in plan37(r).
+  const exRows=typeof exchanges37==='function'?exchanges37(r):[];
+  if(!exRows.length)return null;
+  const byId=new Map(exRows.map(x=>[String(x.id),x]));
+  const seen=new Set(),out=[];
+  for(const m of mapped){
+   const row=byId.get(m.id);
+   if(!row||seen.has(m.id))continue;
+   const corrected=clean20(m.corrected,4000),upgrade=r.level==='C2'?'':clean20(m.upgrade,4000),coach=clean20(m.coach,800);
+   if(!corrected&&!upgrade&&!coach)continue;
+   const quote=clean20(m.quote||row.answer,500);
+   out.push({id:m.id,quote,corrected,upgrade,coach});seen.add(m.id);
+  }
+  return out.length?out:null;
+ }catch(e){return null;}
+}
+function savePastedCompareRows(r,compareRows){
+ const exRows=typeof exchanges37==='function'?exchanges37(r):[];
+ const exMap=new Map(exRows.map(x=>[String(x.id),x]));
+ const built=compareRows.map(row=>{
+  const src=exMap.get(String(row.id));
+  if(!src)return null;
+  const corrected=clean20(row.corrected||row.upgrade||src.answer,180000);
+  const upgrade=clean20(row.upgrade||corrected,180000);
+  const why=clean20(row.coach||'Natural wording adjustment.',180000);
+  return {id:src.id,level:r.level,question:src.prompt,source:src.answer,corrected,upgrade,why};
+ }).filter(Boolean);
+ const validNew=typeof validUpgrades37==='function'?validUpgrades37(r,built):[];
+ const prevUp=typeof validUpgrades37==='function'?validUpgrades37(r):[];
+ const mergedUp=new Map(prevUp.map(x=>[String(x.id),x]));
+ for(const u of validNew)mergedUp.set(String(u.id),u);
+ const upgrades37=[...mergedUp.values()].sort((a,b)=>Number(a.id)-Number(b.id));
+ const prevAns=Array.isArray(r.ai?.answerReviews)?r.ai.answerReviews:[];
+ const mergedAns=new Map(prevAns.map(x=>[String(x.id),x]));
+ for(const row of compareRows)mergedAns.set(String(row.id),row);
+ const ai={...r.ai,answerReviews:[...mergedAns.values()].sort((a,b)=>Number(a.id)-Number(b.id))};
+ const idx=state.log.findIndex(x=>x.id===r.id);
+ r.ai=ai;
+ if(upgrades37.length)r.upgrades37=upgrades37;
+ if(idx>=0)state.log[idx]=r;else state.log.unshift(r);
+ return persist();
 }
 function applyPastedReview(){
  const raw=$('pastedReview39')?.value?.trim()||'';
- if(!raw)return toast('Paste the AI reply first.');
- const parsed=parseExternalAiReply(raw);
- if(!parsed)return toast('Could not parse reply. Paste valid JSON from the copied prompt or labeled feedback.');
+ if(!raw)return toast('Paste the JSON reply first.');
  if(!item)return toast('No active session to attach this review to.');
- const applyNow=()=>{
-  const idx=state.log.findIndex(r=>r.id===item.id);
-  item.ai=parsed;item.provider='manual';item.reportModel='Pasted reply';
-  if(idx>=0)state.log[idx]=item;else state.log.unshift(item);
-  if(persist()){hide();render(false);toast('Review saved on this phone.');}
-  else toast('Could not save review. Free up space and retry.');
- };
+ const compareRows=parseExternalCompareReply(raw,item);
+ if(compareRows){
+  if(!item.ai?.usable)return toast('Paste the main review JSON first, then paste the comparison JSON.');
+  if(savePastedCompareRows(item,compareRows)){hide();render(false);toast('Saved '+compareRows.length+' answer comparison(s).');}
+  else toast('Could not save comparisons. Free up space and retry.');
+  return;
+ }
+ const parsed=parseExternalAiReply(raw,item);
+ if(!parsed)return toast('Could not parse JSON reply. Paste valid JSON matching the copied prompt.');
  if(item.ai?.usable){
-  pendingReview22={ai:parsed,provider:'manual',model:'Pasted reply',apply:applyNow};
-  applyNow();
- }else applyNow();
+  pendingReview22=state.log.includes(item)?{id:item.id,provider:'manual',model:'Pasted reply',reportedModel:'',result:parsed}:null;
+  const actions=pendingReview22
+   ?btn('keepOriginalReview22','Keep original report','btn')+btn('replaceReport22','Replace report','btn alt')
+   :btn('dismiss','Done','btn');
+  sheet('Second opinion ready',
+   '<small class="modelId">Pasted reply</small><small>Current focus</small><p>'+esc(item.ai.focus||'')+'</p><small>New focus</small><p>'+esc(parsed.focus||'')+'</p><small>New drill</small><p>'+esc(parsed.drill||'')+'</p>',
+   actions);
+  return;
+ }
+ const idx=state.log.findIndex(r=>r.id===item.id);
+ item.ai=parsed;item.provider='manual';item.reportModel='Pasted reply';
+ if(idx>=0)state.log[idx]=item;else state.log.unshift(item);
+ if(persist()){hide();render(false);toast('Review saved on this phone.');}
+ else toast('Could not save review. Free up space and retry.');
+}
+function openPasteCompareSheet(){
+ sheet('Paste comparison JSON',
+  '<p>Paste the JSON reply from the comparison prompt. Cadence merges each answer comparison directly into this review.</p>'+
+  '<label for="pastedCompare39">Comparison JSON reply</label><textarea id="pastedCompare39" rows="8" placeholder="Paste ```json { &quot;answerReviews&quot;: [...] } ``` here…"></textarea>',
+  btn('applyPastedCompare','Save comparisons','btn','tick')+btn('dismiss','Cancel','link'));
+}
+function applyPastedCompare(){
+ const raw=$('pastedCompare39')?.value?.trim()||'';
+ if(!raw)return toast('Paste the comparison JSON first.');
+ if(!item)return toast('No active session to attach comparisons to.');
+ if(!item.ai?.usable)return toast('Paste or run the main review first, then paste the comparison JSON.');
+ const compareRows=parseExternalCompareReply(raw,item);
+ if(!compareRows)return toast('Could not parse comparison JSON. Paste valid answerReviews or comparisons JSON matching the copied prompt.');
+ if(savePastedCompareRows(item,compareRows)){hide();render(false);toast('Saved '+compareRows.length+' answer comparison(s).');}
+ else toast('Could not save comparisons. Free up space and retry.');
 }
 function reviewConsent(provider,preserveShare=false){
  if(!transcriptReady20(item)||item.flagged||!['nvidia','google'].includes(provider)||!selectedModel(provider))return;
@@ -271,21 +429,40 @@ function reviewConsent(provider,preserveShare=false){
  const name=providerName(provider),primaryModel=selectedModel(provider);
  consent={id:item.id,provider,model:primaryModel,fallbacks:[],grammar23:gOnly,text:reviewText(item)};
  if(!item.ai&&provider==='google'&&state.prefs.feedbackView==='Detailed')consent.compare=plan37(item);
- const policy='Check your API billing and quota. Your provider may retain inputs and replies.';
- const retryNote=item.ai?'Temporary second opinion only. Choose Keep original report or confirm Replace report.':'A successful report saves this conversation in Progress on your phone. No automatic retries or provider changes.';
- const promptText=gOnly?(D.grammarInstruction?D.grammarInstruction():''):deviceEsl31(item)?(D.deviceInstruction31?.()||''):(provider==='nvidia'&&D.plainReviewInstruction?D.plainReviewInstruction():D.reportInstruction?.()||'');
  const hasCompare=consent.compare&&!consent.compare.tooLong;
+ const policy=gOnly?'No audio attached. Grammar feedback only. Billing and provider retention apply.':'No audio attached. Billing and provider retention apply.';
  sheet(gOnly?'Grammar review preview':'Review before sending',
-  '<b class="modelId">'+esc(name+' · '+consent.model)+'</b><p>'+policy+' No audio is attached.'+(gOnly?' Grammar feedback only (vocabulary and other skills excluded).':'')+' Check any included notes or excerpts in the preview.</p>'+(asReview20(item).check?'<small>Tutor memory is off for this check.</small>':memoryOption(true))+
+  '<b class="modelId">'+esc(name+' · '+consent.model)+'</b><small>'+policy+'</small>'+(asReview20(item).check?'<small>Tutor memory is off for this check.</small>':memoryOption(true))+
   '<details class="preview"><summary>See the exact text</summary><p class="transcript">'+esc(consent.text)+'</p></details>'+
-  (promptText?'<details class="preview"><summary>See the coaching prompt</summary><p class="transcript">'+esc(promptText)+'</p></details>':'')+
   '<div class="tools manualReviewTools">'+
    btn('copyReviewBundle','Copy review prompt + session','soft','book',provider)+
-   (hasCompare?btn('copyCompareBundle','Copy comparison prompt','soft','book',provider):'')+
-   btn('pasteReviewReply','Paste reply','soft','tick')+
+   btn('pasteReviewReply','Paste review JSON','soft','tick')+
   '</div>'+
-  '<small>'+retryNote+'</small>'+(consent.compare?.tooLong?preview37(consent.compare):consent.compare?preview37(consent.compare)+'<label class="compareOpt37"><input type="checkbox" id="include37"> Also send my answers to Google for comparison after review</label>':''),
+  (hasCompare?'<div class="tools manualReviewTools">'+
+   btn('copyCompareBundle','Copy comparison prompt','soft','book',provider)+
+   btn('pasteCompareReply','Paste comparison JSON','soft','tick')+
+  '</div>':'')+
+  (consent.compare?.tooLong?preview37(consent.compare):consent.compare?preview37(consent.compare)+'<label class="compareOpt37"><input type="checkbox" id="include37"> Also compare answers with Google</label>':''),
   btn('confirmReview','Send to '+name,'btn','arrow',provider)+btn('dismiss','Keep private','btn alt'));
+}
+function autoReviewWithGemini(){
+ if(!item||!transcriptReady20(item)||item.flagged||item.ai?.usable||busy)return false;
+ if(!hasKey('google')||!selectedModel('google')||allowance8(false).left<=0)return false;
+ shareReport=typeof item.seconds==='number'&&item.seconds>180&&!asReview20(item)?.check&&shareable(item.id);
+ const gOnly=item.esl23?.kind==='grammar';
+ const text=reviewText(item);
+ upgradeJob37=null;
+ consent=null;
+ shareReport=false;
+ reviewProvider='google';
+ requested=item.id;
+ reviewError='';
+ showBusy('Asking Gemini');
+ const payload={provider:'google',text,model:selectedModel('google')};
+ if(gOnly)payload.grammar23=true;
+ else if(deviceEsl31(item))payload.deviceEsl31=true;
+ send('liveReview',payload);
+ return true;
 }
 function requestReview(provider){
  if(!transcriptReady20(item)||item.flagged||!['nvidia','google'].includes(provider)||!selectedModel(provider)||!hasKey(provider)||busy)return;
@@ -498,9 +675,10 @@ function restoreConversation(x,r){
  }
  if(r.ai){
   x.ai=normaliseReview(x,r.ai);
-  x.provider=['google','opencode','free'].includes(r.provider)?r.provider:'nvidia';
+  x.provider=['google','opencode','free','manual'].includes(r.provider)?r.provider:'nvidia';
   if(validId('nvidia',r.reportedModel))x.reportedModel=r.reportedModel;
-  if(x.provider==='free')x.reportModel=typeof r.reportModel==='string'&&!r.reportModel.includes('..')&&!/^(sk-|nvapi-|AIza)/i.test(r.reportModel)&&/^[\w./:-]{1,160}$/.test(r.reportModel)?r.reportModel:'legacy';
+  if(x.provider==='manual')x.reportModel=r.reportModel==='Pasted reply'?'Pasted reply':'Pasted reply';
+  else if(x.provider==='free')x.reportModel=typeof r.reportModel==='string'&&!r.reportModel.includes('..')&&!/^(sk-|nvapi-|AIza)/i.test(r.reportModel)&&/^[\w./:-]{1,160}$/.test(r.reportModel)?r.reportModel:'legacy';
   else if(validId(x.provider,r.reportModel))x.reportModel=r.reportModel;
  }
 }
@@ -698,28 +876,30 @@ function studyPanel(r,prev){
 }
 function liveReport(r){
  const draft=isDraft(),a=r.ai,words=C.stats({transcript:learnerText(r)},r.seconds).words;
- const styleNote=r.style?'<small>'+esc(styleNames[styleKey(r.style)])+' partner'+(r.helpCount?' · Clarification requested · Practice only':'')+'</small>':'';
- const summary=styleNote+(r.mock?mockResult(r):checkResult(r))+soundSummary(r);
+ const styleNote=r.style&&r.helpCount?'<small>'+esc(styleNames[styleKey(r.style)])+' partner · Practice only</small>':'';
+ const summary=styleNote+(r.mock?mockResult(r):r.check?checkResult(r):'');
  let analysis='';
  const gOnly=r.esl23?.kind==='grammar';
  const audioEligible=!gOnly&&!r.check&&!r.mock&&canPlay(r);
  if(a){
-  analysis=section(gOnly?'Grammar feedback':'Language feedback')+'<small class="modelId">'+esc(providerName(r.provider))+' · '+esc(r.reportModel||'Model not recorded')+(r.audioReview23?' · Audio + Q&amp;A review':' · Based on captions')+'</small>'+(r.reportedModel?'<small class="modelId">Provider returned · '+esc(r.reportedModel)+'</small>':'')+
+  analysis=section(gOnly?'Grammar feedback':'Language feedback')+
    coachingFeedback(r,state.log.find(t=>t.mode==='live'&&t.time<r.time&&t.ai?.usable))+
-   (!a.usable&&!r.flagged&&(speech20(r)||audioEligible&&googleReady)?more22('reviewAgain','Re-evaluate session','<p>Compare a second opinion against your saved report. Your saved report and grades stay unchanged unless you confirm Replace report.</p>'+(audioEligible&&googleReady?btn('sendGoogleAudio','Check all 6 skills with audio + Q&amp;A','btn alt','sound'):'')+reportControls()):'');
+   (!a.usable&&!r.flagged&&(speech20(r)||audioEligible&&googleReady)?more22('reviewAgain','Re-evaluate session',(audioEligible&&googleReady?btn('sendGoogleAudio','Check all 6 skills with audio + Q&amp;A','btn alt','sound'):'')+reportControls()):'');
  }else{
-  analysis=box('<h2>'+(gOnly?'Get grammar feedback':'Get a coaching report')+'</h2><p>'+(gOnly?'Check only grammar accuracy and your use of '+esc(r.esl23.title)+'.':audioEligible&&googleReady?'Send your Q&amp;A transcript for language feedback, or send audio + Q&amp;A to check all 6 skills including Fluency and Clarity.':'Choose a provider for grammar, useful phrases and a drill. Cadence remembers your choice.')+'</p>'+(audioEligible&&googleReady?btn('sendGoogleAudio','Check all 6 skills with audio + Q&amp;A','btn','sound'):'')+reportControls(),'analysis');
+  analysis=box('<h2>'+(gOnly?'Grammar feedback':'Get feedback')+'</h2><p>'+(gOnly?'Check grammar accuracy for '+esc(r.esl23.title)+'.':audioEligible&&googleReady?'Review the transcript or include audio for all 6 skills.':'Choose a provider and send your transcript.')+'</p>'+(audioEligible&&googleReady?btn('sendGoogleAudio','Check with audio + Q&amp;A','btn','sound'):'')+reportControls(),'analysis');
  }
+ const footer=draft?
+  '<div class="reportFooter">'+btn('confirmDiscard','Discard draft','link negative')+'</div>':
+  '<div class="reportFooter">'+takeMenu20(r)+repeatConversation31(r)+btn('remove','Delete this session','link negative')+'</div>';
  return header(deviceEsl31(r)?'ESL review':'Live review',draft||unsavedReport===r?btn('saveCall','Save','link'):btn('done','Done','link'))+
   (unsavedReport===r?'<p role="alert">This report could not be saved. Free up space and tap Save.</p>':'')+
-  eyebrow(esc(r.esl23?(r.esl23.kind==='grammar'?'Grammar · '+r.esl23.category:r.esl23.category):r.goal)+' · '+esc(r.level)+' · '+fmt(r.time))+
+  '<div class="liveReportHero">'+
   '<h1 class="sessionTitle">'+(draft?'Your conversation':'Session recap')+'</h1>'+
-  '<details class="sceneContext"><summary>'+ (r.own?.summary?'Summary practice':r.esl23?.kind==='grammar'?'Grammar topic':r.esl23?'ESL topic':r.adaptive?'Conversation topic':'Practice scene')+'</summary><p>'+esc(r.prompt)+'</p></details>'+sourceNotes(r)+
-  '<div class="callFacts">'+(deviceEsl31(r)?checkStats(r).exchanges+' answers':ic('clock',17)+clock(r.seconds)+' call')+' <span>·</span> '+words+' words from you</div>'+
+  '<div class="callFacts">'+(deviceEsl31(r)?checkStats(r).exchanges+' answers':ic('clock',16)+clock(r.seconds))+' <span>·</span> '+words+' words <span>·</span> '+fmt(r.time)+'</div>'+
+  '</div>'+
+  '<details class="sceneContext"><summary>'+(r.own?.summary?'Summary practice':r.esl23?.kind==='grammar'?'Grammar topic':r.esl23?'ESL topic':r.adaptive?'Conversation topic':'Practice scene')+'</summary><p>'+esc(r.prompt)+'</p></details>'+
   (r.slot>=0?box(eyebrow('Daily lesson')+'<p>'+esc(C.participation(r).why||'Activity complete')+'</p>'+(draft?'<small>Save this conversation to count your participation.</small>':nextStep(r))):'')+
-  '<small class="modelId">'+(deviceEsl31(r)?'Device practice · Typed or dictated answers':'Google Live · '+esc(r.voiceModel||'Model not recorded'))+'</small>'+playback20(r)+(draft?'':btn('day20','Review this day','link','chart',C.dayNo(r.time)))+summary+checkWarning(r)+(deviceEsl31(r)?'':fluencyCard(r))+transcriptPanel(r)+transcriptDrill28(r)+turnEvidence28(r)+analysis+(a?.usable?'':grammarCard(r))+
-  episodeReport10(r)+flagControl8(r)+(draft?btn('saveCall','Save to Progress','btn alt','tick')+'<small class="center">Temporary captions can be recovered for up to 24 hours.</small>'+btn('confirmDiscard','Discard draft','link negative'):
-   takeMenu20(r)+repeatConversation31(r)+btn('remove','Delete this session','link negative'));
+  playback20(r)+summary+checkWarning(r)+transcriptPanel(r)+analysis+footer;
 }
 function deviceEsl31(r){return !!r?.esl23&&r.voiceModel==='device-esl31'}
 function repeatConversation31(r){

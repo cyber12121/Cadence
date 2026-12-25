@@ -184,15 +184,15 @@ function todayRevision(now=Date.now()){
   return todayRevisionRow('Unit '+id+' · '+murphyTitle(id),detail,id,0,true);
  }).join('');
  const body='<section class="todayRevision" id="todayRevision" aria-label="Revision">'+practice+
-  '<div class="todayRevRecent"><h3>Last 24 hours</h3>'+
-  (recent.map(sessionRow).join('')||'<small>No speaking sessions in the last 24 hours.</small>')+'</div>'+
+  (recent.length?'<div class="todayRevRecent"><h3>Last 24 hours</h3>'+recent.map(sessionRow).join('')+'</div>':'')+
   (yesterday.length?'<div class="todayRevRecent"><h3>Earlier yesterday</h3>'+yesterday.map(sessionRow).join('')+'</div>':'')+
   (chapters.length?'<div class="todayRevRecent todayRevChapters"><h3>Murphy chapters <span>'+chapters.length+
-    (chapters.length===1?' unit':' units')+'</span></h3>'+chapterRows+'</div>':'')+'</section>';
+    (chapters.length===1?' unit':' units')+'</span></h3>'+chapterRows+'</div>':'')+
+  (!practice&&!recent.length&&!yesterday.length&&!chapters.length?'<small>Nothing to revise yet.</small>':'')+'</section>';
  const sessionCount=recent.length+yesterday.length;
  const meta=[count?count+(count===1?' item ready':' items ready'):sessionCount?sessionCount+(sessionCount===1?' recent session':' recent sessions'):'',
   chapters.length?chapters.length+(chapters.length===1?' Murphy chapter':' Murphy chapters'):''].filter(Boolean).join(' · ');
- return fold('dayRevision','More revision',meta,body,'book',true);
+ return fold('dayRevision','More revision',meta,body,'book',false);
 }
 function readPendingReviews(){
  try{
@@ -264,14 +264,11 @@ function practiceHomeBody(){
   return '<button class="catCard nbSkillRow" data-a="openCat" data-v="'+id+'"><span class="bubble">'+ic(icon)+'</span><div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div>'+ic('right',18)+'</button>';
  }).join('');
  const due=profile().deck.findIndex(w=>w.due<=C.dayNo(Date.now()));
- const resumeHtml=resumeButton(state.log.find(r=>resumeButton(r)))+Studio.resume();
  const daily=typeof pronDailyTen21==='function'?pronDailyTen21():null;
  const dailySub=daily?.focusSounds?.length?'Focus: '+daily.focusSounds.map(s=>'/'+s+'/').join(', ')+' · 10 words for today':daily?.wrongCount?'Includes '+Math.min(10,daily.wrongCount)+' earlier misses · 10 words for today':'10 daily pronunciation words adapted to your mistakes';
  const dailyCard=daily?'<div class="tabHeroCard"><div class="tabHeroHead"><h2>Today\u2019s 10 words</h2><span class="pill">Daily</span></div><p class="tabHeroSub">'+esc(dailySub)+'</p><div class="tabHeroActions"><button type="button" class="todayRevBtn" data-a="pronDaily10Start21">'+ic('mic',17)+'<span>Start 10-word drill</span></button></div></div>':'';
  return practiceLaunchers()+
-  '<div class="tools nbQuickChips">'+btn('coach21','Pronunciation','soft','mic')+
-  (due>=0?btn('recall','Review a word','soft','book',due):'')+'</div>'+dailyCard+section('Practice by skill')+'<div class="catGrid nbSkillList">'+cards+'</div>'+
-  (resumeHtml?'<div class="practiceContinue">'+section('Continue')+'<div class="practiceContinueCard">'+resumeHtml+'</div></div>':'')+
+  (due>=0?'<div class="tools nbQuickChips">'+btn('recall','Review a word','soft','book',due)+'</div>':'')+dailyCard+section('Practice by skill')+'<div class="catGrid nbSkillList">'+cards+'</div>'+
   (state.log.length?more22('recentPractice','Recent activities',recentActivities()):'');
 }
 function latestGrammarDrill(rows){
@@ -340,7 +337,7 @@ function practiceCategoryView(cat){
   }
   const mine=cleanMyVocab10(state.myVocab);
   const myVocabCard='<div class="tabHeroCard"><div class="tabHeroHead"><h3>My vocab</h3><span class="pill">'+mine.length+' saved</span></div>'+
-   '<p class="tabHeroSub">Paste your own words, phrases, or X → Y pairs. Send to AI (Gemini or OpenCode) to auto-format meanings and examples.</p>'+
+   '<p class="tabHeroSub">Paste your own words, phrases, or X → Y pairs. Send to AI (Gemini or NVIDIA) to auto-format meanings and examples.</p>'+
    '<div class="tabHeroActions"><button type="button" class="todayRevBtn isLive" data-a="openMyVocab10">'+ic('book',17)+'<span>Paste &amp; format with AI</span></button></div>'+
    (mine.length?fold('myVocabSaved10','Saved in My vocab',mine.length+' custom '+(mine.length===1?'item':'items'),'<div class="myVocabList">'+mine.map((w,i)=>'<div class="myVocabRow"><div class="grow"><b>'+(w.source?'<span class="vocabFrom">'+esc(w.source)+'</span><span class="vocabArrow">→</span>':'')+'<span class="vocabTo">'+esc(w.phrase)+'</span></b>'+(w.meaning?'<p>'+esc(w.meaning)+'</p>':'')+(w.example?'<small>'+esc(w.example)+'</small>':'')+'</div><div class="myVocabTools"><button type="button" class="speakIconBtn" data-a="say" data-v="'+esc(w.phrase)+'" aria-label="Listen">'+ic('sound',18)+'</button><button type="button" class="speakIconBtn" data-a="myVocabDelete10" data-v="'+i+'" aria-label="Remove">'+ic('trash',17)+'</button></div></div>').join('')+'</div>','book'):'')+'</div>';
   body=flash+myVocabCard+list(items.map(row).join(''));
@@ -507,8 +504,7 @@ function callOptionsFold24(){
  return group(fold('liveMoreOptions','Call options',summary,
   (liveTask.role?'':'<div class="liveOptions"><label>Practice goal<select id="liveGoal">'+Object.keys(C.scenes).map(g=>'<option '+(state.goal===g?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+
    '<label>Level<select id="liveLevel">'+C.levels.map(level=>'<option '+(liveLevel===level?'selected':'')+'>'+level+'</option>').join('')+'</select></label></div>')+
-  partnerChoice()+modeBlock+memoryOption()+(!liveTask.check?livePreferences10():'')+
-  line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup'),'settings'));
+  partnerChoice()+modeBlock+memoryOption()+(!liveTask.check?livePreferences10():''),'settings'));
 }
 function liveRolesSheet24(){
  const roles=Object.entries(roleLab).filter(([id])=>!['listen','sound'].includes(id)&&!advancedRoles[id]);
@@ -522,14 +518,9 @@ function liveRolesSheet24(){
 function eslModes31(esl){
  const n=esl.questions.length,limit=liveTask.limit31||0;
  const sizes=[5,10,20,30].filter(i=>i<n);
- return box(eyebrow('On this device')+
-  '<p>Listen to each question and dictate or type your answer. Pause and resume without using AI requests.</p>'+
-  btn('deviceStart31','Choose voice and start','btn alt','sound')+
-  (state.journal.esl31?btn('eslResume31','Resume saved questions','link','arrow'):''))
-  +section('Gemini Live')+
-  (esl.kind==='grammar'?'':'<button class="switchline" role="switch" aria-checked="'+(!liveTask.skipRecap31)+'" data-a="recap31">Pronunciation recap from live audio<span class="switch '+(!liveTask.skipRecap31?'yes':'')+'"></span></button>')+
-  (sizes.length?'<div class="tools">'+[...sizes,0].map(i=>btn('liveCount31',i?String(i):'All '+n,'choice '+((sizes.includes(limit)?limit:0)===i?'selected':''),'',i)).join('')+'</div>':'')+
-  '<small>Questions per call · '+(sizes.includes(limit)?limit:n)+' · Live uses your Google quota.</small>';
+ return (sizes.length?'<small>Questions per call</small><div class="tools">'+[...sizes,0].map(i=>btn('liveCount31',i?String(i):'All '+n,'choice '+((sizes.includes(limit)?limit:0)===i?'selected':''),'',i)).join('')+'</div>':'')+
+  line('Switch to device voice','Offline · No AI requests','sound','deviceStart31')+
+  (state.journal.esl31?btn('eslResume31','Resume saved questions','link','arrow'):'');
 }
 function liveTurnOption28(){
  return '<button type="button" class="switchline" role="switch" aria-checked="'+!!liveTask.manualTurn28+'" data-a="liveTurnMode28" aria-describedby="liveTurnInfo28">Let me end my turn<span class="switch '+(liveTask.manualTurn28?'yes':'')+'"></span></button>'+
@@ -538,9 +529,6 @@ function liveTurnOption28(){
 function openLiveGear(){
  const own=liveTask.own,esl=own?null:activeEslTopic23();
  const body=
-  (!own&&esl?'<div class="segControl segTwo" role="tablist" aria-label="Conversation mode">'+
-   '<button type="button" role="tab" aria-selected="'+(liveKind23==='topic')+'" data-a="liveKind23" data-v="topic">ESL Topics ('+ESL_TOPICS.length+')</button>'+
-   '<button type="button" role="tab" aria-selected="'+(liveKind23==='grammar')+'" data-a="liveKind23" data-v="grammar">Grammar ('+ESL_GRAMMAR.length+')</button></div>':'')+
   (liveTask.role==='mistake'&&liveTask.batch36?roundPreview36(liveTask.batch36):'')+
   (liveTask.role==='mistake'?
    (!liveTask.batch36?'<small id="mistakeTimeLabel28">Time goal</small><div class="tools" role="group" aria-labelledby="mistakeTimeLabel28">'+
@@ -550,13 +538,10 @@ function openLiveGear(){
    (liveTask.dayStep||liveTask.role==='mistake'?'':topicTools(liveTask,esl?btn('browseLive23',liveCat23?esc(liveCat23):'Choose category','soft','book')+btn('nextScene','Shuffle','soft','shuffle'):btn('liveRoles24','Role-plays & stories','soft','chat')+btn('nextScene','Shuffle','soft','shuffle')))+
    (esl?eslModes31(esl)+'<details class="card" id="liveQs23"><summary>Questions ('+esl.questions.length+') · Start #'+(esl.startQ+1)+'</summary><small>Tap any question to ask it first.</small>'+
     ensureLiveItem23().questions.map((q,qi)=>'<button type="button" class="liveQItem" data-a="pickQ23" data-v="'+qi+'" aria-pressed="'+(qi===esl.startQ)+'"><span>'+(qi+1)+'. '+esc(q)+'</span></button>').join('')+'</details>':'')+
-   sourceNotes(liveTask)+(esl||liveTask.dayStep||liveTask.role==='mistake'?'':callOptionsFold24()))+
+   (esl||liveTask.dayStep||liveTask.role==='mistake'?'':callOptionsFold24()))+
   (!liveTask.check&&!liveTask.mock?liveTurnOption28():'')+
   tapeSwitch28()+
-  line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
-  (liveTask.adaptive&&!esl?btn('solo','Record solo offline','link','mic'):'')+
-  '<small class="modelId">Google · '+esc(state.liveModel)+' · Check free quota before calling.</small>'+
-  '<small>Google receives your voice, '+(esl?'topic and question list':liveTask.resume?'topic and previewed context':'topic, notes')+', goal and level.'+(state.prefs.liveTape20?' Saving your microphone audio locally.':'')+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+'</small>';
+  line('Voice and pace',partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup');
  sheet('Speaking options',body,btn('dismiss','Done','btn'));
 }
 function openSpeakGear(){
@@ -567,9 +552,8 @@ function openSpeakGear(){
   (surprise?'<div class="option"><label for="theme">Topic</label><select id="theme">'+['',...C.themes].map(t=>'<option '+(theme===t?'selected':'')+' value="'+esc(t)+'">'+(t||'All topics')+'</option>').join('')+'</select></div>'+
    section('Speaking time')+'<div class="choices">'+times.map(n=>btn('duration',n+' min','choice '+(n*60===l.seconds?'selected':''),'',n)).join('')+'</div>'+
    '<button class="switchline" role="switch" aria-checked="'+!!l.prep+'" data-a="prep">30 seconds to prepare<span class="switch '+(l.prep?'yes':'')+'"></span></button>':'')+
-  (['topic','debate'].includes(l.mode)&&!l.dayStep?topicTools(l):'')+sourceNotes(l)+(guidedFix22(l)?'':correctionGuide(l))+
+  (['topic','debate'].includes(l.mode)&&!l.dayStep?topicTools(l):'')+
   (l.localClip?clipControls8(l):'')+
-  (l.unit>=1&&l.unit<=murphyCount()?box(eyebrow('Murphy · Unit '+l.unit)+'<h2>'+esc(murphyTitle(l.unit))+'</h2>'+btn('unitExercises','Open exercises','link','book',l.unit)):'')+
   captionChoice20(l)+
   (surprise?btn('lessonLive33','Switch to Gemini Live','link','mic'):'')+
   (assessment||l.dayStep||target21(l.phone21)?'':btn('type28','Type instead','link','book'));
@@ -595,7 +579,7 @@ function setup(){
   '</div></div></div>'+
   '<div class="speakDock">'+
   '<button type="button" class="speakMicBtn" data-a="'+(livePractice?'lessonLive33':'start')+'" aria-label="'+(livePractice?'Start Gemini Live':'Start recording')+'">'+ic('mic',32)+'</button>'+
-  '<small class="speakConsent">'+(livePractice?'Tap mic for Gemini Live · Open options above':(l.prep?'30s prep · ':'')+'Up to '+short(l.seconds)+' · Open options above')+'</small></div></div>';
+  '<small class="speakConsent">'+(livePractice?'Tap mic for Gemini Live':(l.prep?'30s prep · ':'')+'Up to '+short(l.seconds))+'</small></div></div>';
 }
 function recordScreen(){
  if(!preparing&&lesson.mode==='shadow')return pronStage(lesson,"recording");
@@ -1003,8 +987,7 @@ function progress(){
     '<button class="histAction histTrash" data-a="histDelete" aria-label="Delete selected sessions" hidden>'+ic('trash')+'</button>'+
     btn('histSelect','Select','histAction')+'</div>':'')+filterBar+journalStrip+
    '<div id="histListWrap">'+(visible.length?historyGroups(visible,now)+more:'<p class="histEmpty">'+emptyLabel+'</p>')+'</div></div></div><div class="pane histTools">'+
-   group(fold('historyTools','Exams and reports','',line('Practice exams','Take a mock or review results','flag','exams')+
-    feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile),'flag'))+'</div></div>';
+   group(fold('historyTools','Reports & plans','',feedbackButton()+summary10(learnerProfile)+programPanel(learnerProfile),'flag'))+'</div></div>';
  }
  const validTime=r=>Number.isFinite(r?.time)&&r.time>0&&r.time<=now;
  const safeSec=v=>typeof v==='number'&&Number.isFinite(v)&&v>0?Math.min(86400,v):0;
@@ -1060,12 +1043,10 @@ function progress(){
  if(!ovTitle){
   const dueWordKeys=new Set();
   const dueWordCount=[...learnerProfile.due,...(learnerProfile.personalWords22||[])].filter(w=>w.phrase&&w.due<=today&&!dueWordKeys.has(normalPhrase(w.phrase))&&dueWordKeys.add(normalPhrase(w.phrase))).length;
-  ovTitle=sessions.length+(sessions.length===1?' session':' sessions')+' · '+days+(days===1?' active day':' active days');
-  ovCopy=dueFixes.length?dueFixes.length+(dueFixes.length===1?' correction is':' corrections are')+' due for review.':
-   dueWordCount?dueWordCount+(dueWordCount===1?' phrase is':' phrases are')+' due for recall.':
-   'Keep practising across different situations to build reliable evidence.';
+  ovTitle=dueWordCount?dueWordCount+(dueWordCount===1?' phrase due':' phrases due'):'Keep building your streak';
+  ovCopy=dueWordCount?'Recall your due phrases in context.':'Practise across different situations for clearer estimates.';
  }
- const ovHero='<article class="ovHeroCard"><h2>'+esc(ovTitle)+'</h2><p>'+esc(ovCopy)+'</p>'+nextAction+'</article>';
+ const ovHero=dueFixes.length&&!ovTitle.includes('phrase')&&!ovTitle.includes('→')?'':'<article class="ovHeroCard"><h2>'+esc(ovTitle)+'</h2><p>'+esc(ovCopy)+'</p>'+(dueFixes.length?'':nextAction)+'</article>';
  return top+'<div class="panes progressPanes nbOverview"><div class="pane">'+
   ovHero+
   '<div class="filters nbFilters" role="group" aria-label="Progress period">'+
@@ -1077,7 +1058,7 @@ function progress(){
    '<div class="ovStat"><b>'+short(speechTotal)+'</b><small>Recorded speech ≈</small></div>'+
    '<div class="ovStat"><b>'+short(liveTotal)+'</b><small>Live call time</small></div>'+
   '</div>'+
-  '<div class="ovCard"><h2>Activity time</h2>'+graph+'<div class="ovLegend"><span class="ovLegSpeech">Estimated recorded speech</span><span class="ovLegLive">Live call (both speakers)</span></div><small>'+(size===1?'Solo recordings show estimated speech only. Live calls show total call time.':'Each bar covers '+size+' days ending on the date shown. Live call time is not learner speaking time.')+'</small></div>'+
+  '<div class="ovCard"><h2>Activity time</h2>'+graph+'<div class="ovLegend"><span class="ovLegSpeech">Estimated recorded speech</span><span class="ovLegLive">Live call (both speakers)</span></div></div>'+
   more22('overviewMore','More reports & details',
    Progress31.view(sessions,learnerProfile)+
    weeklyGrammar()+
@@ -1087,7 +1068,7 @@ function progress(){
     <small>${state.level==='C2'?'Practise nuance in unfamiliar situations.':!checks?'Listen back to a challenge. When you can do it comfortably, tap Change to update your practice level. No AI report needed.':'Meet all six targets in the latest three complete independent checks on different tasks and days. Choose a live check or an assessed recording. AI levels are practice estimates.'}</small>
     ${levelActions(pass.length)}`)+
     box(`<b>${C.skills[focus.weak]}</b><p>${esc(focus.tip)}</p>${btn('mode','Start a drill','link','arrow',focus.mode)}`),'flag')+
-    weekCard(learnerProfile)+levelPath(learnerProfile)+learningRoute(learnerProfile)+learnerCard(learnerProfile)))+
+    weekCard(learnerProfile)+learningRoute(learnerProfile)))+
   '</div></div>';
 }
 function piperCard(){
@@ -1102,13 +1083,12 @@ function piperCard(){
   s.engineBundled?(installed.length?installed.length+' installed · Android voice active':'Engine ready · Import a voice pack'):
   (installed.length?installed.length+' pack installed · Add sherpa-onnx AAR':'Android system voice · Optional neural pack');
  const mb=b=>b>0?(Math.round(b/104857.6)/10)+' MB':'';
- const rows=voices.map(v=>box(
+ const rows=(s.engineBundled||installed.length?voices:installed).map(v=>box(
   '<div class="row"><b>'+esc(v.name)+(v.accent?' <small>'+esc(v.accent+(v.gender?' · '+v.gender:''))+'</small>':'')+'</b>'+
   (v.active?pil('Active','good'):v.installed?pil(mb(v.bytes)||'Installed'):pil('Not installed'))+'</div>'+
   (v.note?'<small>'+esc(v.note)+'</small>':'')+
   '<div class="row">'+
-  (v.installed?(v.active?btn('piperSelect','Use system voice','link','', ''):btn('piperSelect','Use voice','btn alt','tick',v.id))+btn('piperDelete','Remove','link negative','',v.id):
-   '<small>Pack ID: '+esc(v.id)+'</small>')+
+  (v.installed?(v.active?btn('piperSelect','Use system voice','link','', ''):btn('piperSelect','Use voice','btn alt','tick',v.id))+btn('piperDelete','Remove','link negative','',v.id):'')+
   '</div>'
  )).join('');
  return fold('piperVoice','Offline neural voice (Piper)',subtitle,
@@ -1117,12 +1097,11 @@ function piperCard(){
    'Bundle the sherpa-onnx Android AAR in app/libs/ to activate neural Piper voices. Until then, Android system voice is used automatically.')+'</p>'+
   '<div class="row">'+btn('piperImport','Import voice pack (.zip)','btn','plus')+(s.ready?btn('piperTest','Test voice','btn alt','sound'):'')+'</div>'+
   (s.lastError?'<small class="problem">Last Piper error: '+esc(s.lastError)+'</small>':'')+
-  (s.active?btn('piperSelect','Switch back to Android system voice','link','',''):'')+
   rows+
   '<small>Import any Piper voice .zip containing a .onnx model, tokens.txt, and espeak-ng-data/. Recommended female voices: Lessac (US), Amy (US), Jenny (UK).</small>','sound');
 }
 function settings(){
- const ver='<p class="center version">Cadence Live · Android · 30.33</p>';
+ const ver='<p class="center version">Cadence Live · Android · 30.37</p>';
  if(settingsGroup){
   const options=Object.keys(C.scenes).map(g=>btn('goal',g,'choice '+(state.goal===g?'selected':''),'',g)).join('');
   const groups={
@@ -1131,13 +1110,11 @@ function settings(){
     fold('preferences','Level and goal',(state.setup?state.level:'Set level')+' · '+state.goal,
      box('<div class="row"><b>Current level</b>'+btn('chooseLevel',state.setup?state.level:'Set level','link','right')+'</div><div class="choices goals">'+options+'</div>'),'flag'))],
    connections:['Connections',group(fold('googleSettings','Google AI Studio',(googleReady?'Key added':'No key')+' · Voice and reports',
-    '<p>Check billing and quota before testing.</p>'+
     btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons()+modelPanel('live')+modelPanel('google'),'mic')+
     fold('nvidiaSettings','NVIDIA',(nvidiaReady?'Key added':'No key')+' · Text reports',
-    '<p>NVIDIA API models for text reports. Check your API billing and quota before testing.</p>'+
     btn('nvidiaKey',nvidiaReady?'Replace NVIDIA key':'Add NVIDIA key','btn','lock')+
     (nvidiaReady?btn('forgetNvidia','Remove key','link'):'')+btn('nvidiaKeys','Get NVIDIA key','link','arrow')+modelPanel('nvidia'),'chat')+
-    fold('reportDefaults','Default text report',providerName(state.reportProvider),reportControls(true),'book'))],
+    (googleReady&&nvidiaReady?fold('reportDefaults','Default text report',providerName(state.reportProvider),reportControls(true),'book'):''))],
    voice:['Voice and look',group(line('Voice and pace',styleNames[styleKey(state.prefs.style)]+' · '+partners[state.prefs.voice]+' · '+tempos[state.prefs.tempo],'sound','voiceSetup')+
     piperCard()+
     fold('feedbackView','Feedback detail',state.prefs.feedbackView||'Balanced',
@@ -1147,7 +1124,7 @@ function settings(){
    data:['Data and backup',group(line('Saved recordings','Compare takes or remove audio','sound','files31')+
     fold('audioOptions','Keep recordings',state.saveAudio&&state.prefs.liveTape20?'Recorded practice and Live':state.saveAudio?'Recorded practice':state.prefs.liveTape20?'Live voice only':'Off',audioOptions20(),'mic')+
     fold('manualBackup','Back up and restore','Encrypted backup or restore',
-     '<p>Save your progress locally or to a cloud drive. API keys stay out of all backups.</p>'+
+     '<p>API keys stay out of backups.</p>'+
      btn('withVoices21','Back up with audio','btn','lock')+btn('protectedExport','Encrypted text backup','btn alt','lock')+btn('import','Restore from backup','btn alt'),'lock')+
     fold('resetOptions','Reset this profile','Remove this learner’s data',btn('reset','Clear this learner’s data','link negative'),'refresh'))]
   };
@@ -1398,8 +1375,8 @@ function noteError(s){
  const recording=started&&(page==='record'||page==='setup');
  stopCaption20();
  wordJob22=dayRequest20=audioRequest20=null;closing20=false;
- if(reviewProvider){reviewProvider='';reviewError=s;render(false)}
  busy='';requested='';started=false;hide();feel('warn');
+ if(reviewProvider){reviewProvider='';reviewError=s;render(false)}
  if(failedId==='myVocab10'){myVocabDraft10.error=connectionAdvice22(s)||s;openMyVocabSheet10();return;}
  const offlineErr=(typeof navigator!=='undefined'&&navigator.onLine===false)||/offline|internet|network|connect|reach|timed out|unable to resolve/i.test(String(s||''));
  if(offlineErr&&item?.id&&failedId===item.id&&item.audio&&!item.ai?.usable){
@@ -1920,7 +1897,7 @@ function act(a,v){
  case 'saveTake':if(saveTake(true)){hide();render()}else{hide();render(false)}break;
  case 'confirmDiscardTake':if(isUnsavedTake(item))sheet('Discard this recording?','<p>This deletes the unsaved take and its audio from this phone. Your previous progress is unchanged.</p>',btn('discardTake','Discard recording','btn danger')+btn('dismiss','Cancel','btn alt'));break;
  case 'discardTake':if(isUnsavedTake(item)){if(item.audio)send('delete',{id:item.id});unsavedReport=null;item=null;hide();go('home')}break;
- case 'reviewWith':shareReport=!asReview20(item)?.check&&[v,...readyFallbacks(v,selectedModel(v)).map(f=>f.provider)].every(p=>p==='google'?state.sharing.geminiText:p==='opencode'?state.sharing.opencode:p==='nvidia'&&state.sharing.nvidia)&&shareable(item.id);reviewConsent(v);break;
+ case 'reviewWith':shareReport=!asReview20(item)?.check&&(v==='google'?state.sharing.geminiText:v==='nvidia'&&state.sharing.nvidia)&&shareable(item.id);reviewConsent(v);break;
  case 'confirmReview':requestReview(v);break;
  case 'go':navigateTab(v);break;
  case 'openFind':openFindSheet();break;
@@ -2044,10 +2021,12 @@ function actSettingsAndModels(a,v){
   const id=a==='resetLiveModel'?LIVE_MODEL:$('liveModel').value.trim().replace(/^models\//,'');
   if(!validLiveModel(id)){toast('Enter a Gemini Live model ID such as '+LIVE_MODEL+'.');return true}
   if(commitState(()=>{state.liveModel=id})){render(false);toast('Live model saved.');}return true}
- case 'copyReviewBundle':{const p=validProvider(v)?v:(validProvider(state.reportProvider)?state.reportProvider:'google');if(item&&transcriptReady20(item)){const txt=externalReviewBlock(item,p);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Review prompt + session copied.')).catch(()=>send('copy',{text:txt}));else{send('copy',{text:txt});toast('Review prompt + session copied.');}}else toast('No session transcript to copy.');return true;}
- case 'copyCompareBundle':{const txt=item?externalCompareBlock(item):'';if(txt){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Comparison prompt copied.')).catch(()=>send('copy',{text:txt}));else{send('copy',{text:txt});toast('Comparison prompt copied.');}}else toast('No comparison prompt available for this session.');return true;}
+ case 'copyReviewBundle':{const p=validProvider(v)?v:(validProvider(state.reportProvider)?state.reportProvider:'google');if(item&&transcriptReady20(item)){const txt=externalReviewBlock(item,p);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Review prompt + session copied.')).catch(()=>send('copy',{text:txt}));else send('copy',{text:txt});}else toast('No session transcript to copy.');return true;}
+ case 'copyCompareBundle':{const txt=item?externalCompareBlock(item):'';if(txt){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Comparison prompt copied.')).catch(()=>send('copy',{text:txt}));else send('copy',{text:txt});}else toast('No comparison prompt available for this session.');return true;}
  case 'pasteReviewReply':openPasteReviewSheet();return true;
  case 'applyPastedReview':applyPastedReview();return true;
+ case 'pasteCompareReply':openPasteCompareSheet();return true;
+ case 'applyPastedCompare':applyPastedCompare();return true;
  case 'openChapterMistake36':openChapterMistake36(v);return true;
  case 'settingsCat':page='settings';settingsGroup=v;render(true);return true;
  case 'settingsHome':settingsGroup='';render(true);return true;
@@ -2137,7 +2116,7 @@ function boot(){
  state.prefs=preferences(state.prefs);setNight(D?.isNight?.()??window.matchMedia?.('(prefers-color-scheme: dark)').matches);
  initJournal();
  state.coaching=modeKey(state.coaching);
- if(!validProvider(state.reportProvider)||(state.reportProvider==='nvidia'&&!nvidiaReady))state.reportProvider=state.googleText?'google':'opencode';
+ if(!validProvider(state.reportProvider)||(state.reportProvider==='nvidia'&&!nvidiaReady))state.reportProvider=nvidiaReady&&!state.googleText?'nvidia':'google';
  if(!validId('nvidia',state.nvidiaModel))state.nvidiaModel=NV_MODEL;
  if(!validId('opencode',state.opencodeModel))state.opencodeModel=OC_MODEL;
  if(!validId('google',state.googleText))state.googleText='';

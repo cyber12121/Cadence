@@ -1460,12 +1460,14 @@ public final class MainActivity extends CadenceHost {
                     JSONObject x=new JSONObject(safePayload);String id=x.optString("id","");
                     if(handleLiveCommand(action,x)||handleAudioAndMediaCommand(action,x,id)||handleCoachCommand(action,x)||handleBackupAndDataCommand(action,x,id))return;
                     switch(action){
+                        case "copy":
                         case "copyFeedbackPrompt":{
                             String text=x.getString("text");
-                            if(text.length()>24000){warn("Prompt is too long to copy (max 24,000 characters).");break;}
+                            int limit="copy".equals(action)?120000:24000;
+                            if(text.length()>limit){warn("Text is too long to copy.");break;}
                             ClipboardManager clipboard=getSystemService(ClipboardManager.class);
-                            if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("Cadence feedback prompt",text));
-                            if(Build.VERSION.SDK_INT<33)Toast.makeText(MainActivity.this,"Prompt copied",Toast.LENGTH_SHORT).show();
+                            if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText("copy".equals(action)?"Cadence review prompt":"Cadence feedback prompt",text));
+                            if(Build.VERSION.SDK_INT<33)Toast.makeText(MainActivity.this,"copy".equals(action)?"Copied":"Prompt copied",Toast.LENGTH_SHORT).show();
                             break;
                         }
                         case "link":external(x.optString("page"));break;

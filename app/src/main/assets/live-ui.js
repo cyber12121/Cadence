@@ -42,17 +42,16 @@ function liveScreen(){
   circle('liveGear','Speaking options','settings')+'</div>'+
   '<div class="speakCanvas">'+
   '<div class="speakBubble is-coach"><p class="speakBubbleText">'+esc(openingPrompt)+'</p>'+
-  (esl?'<p class="speakBubbleSub">Guided Q&amp;A · '+esc(esl.category)+' · '+esl.questions.length+' questions · '+esc(liveLevel)+'</p>':'')+
+  (esl?'<p class="speakBubbleSub">'+esc(esl.category)+' · '+esl.questions.length+' Qs</p>':'')+
   '<div class="speakBubbleTools">'+
   '<button type="button" class="speakIconBtn" data-a="say" data-v="'+esc(openingPrompt)+'" aria-label="Listen" title="Listen">'+ic('sound',19)+'</button>'+
   (!own?'<button type="button" class="speakIconBtn" data-a="nextScene" aria-label="Shuffle topic" title="Shuffle topic">'+ic('shuffle',19)+'</button>':'')+
   (esl?'<button type="button" class="speakIconBtn" data-a="browseLive23" aria-label="Choose topic" title="Choose topic">'+ic('book',19)+'</button>':'<button type="button" class="speakIconBtn" data-a="liveRoles24" aria-label="Role-plays" title="Role-plays">'+ic('chat',19)+'</button>')+
   '</div></div></div>'+
   '<div class="speakDock">'+(googleReady?
-   '<p class="speakConsent">Google receives your voice, topic and level.'+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+' Open options for settings or preview.</p>'+
    '<button type="button" class="speakMicBtn" data-a="startLive" aria-label="Start live speaking">'+ic('mic',32)+'</button>'+
-   '<small class="speakConsent">'+(own?.first?'Tap mic to speak first':'Tap mic to start · Gemini speaks first')+'</small>':
-   btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons())+'</div></div>';
+   '<small class="speakConsent">'+(own?.first?'Tap mic to speak first':!esl&&shareCall&&shareable()?'Tap mic to start · Memory on':'Tap mic to start')+'</small>':
+   googleKeyButtons())+'</div></div>';
 }
 function updateCall(connected=false){
  if(!call?.active)return;
@@ -191,12 +190,7 @@ function startLive(test,model=state.liveModel,prompt='',sample=''){
    else{
     let captured=closeConversation(session);
     if(!captured)captured=recoverTape20(session);
-    if(captured&&!message&&session.active&&page==='report'&&!item?.ai&&!item?.flagged&&!item?.check&&!item?.mock&&
-       transcriptReady20(item)&&state.reportProvider!=='nvidia'&&hasKey(state.reportProvider)&&selectedModel(state.reportProvider)&&allowance8(false).left>0){
-     render();
-     reviewConsent(state.reportProvider);
-     return;
-    }
+    if(captured&&!session.lesson?.noHistory&&page==='report'&&isDraft())saveConversation(false);
     if(!captured&&session.draftId&&session.lesson?.prefs?.liveTape20)send('delete',{id:session.draftId});
     if(!captured&&session.active&&!message)message='No learner captions to review.';
     render();
