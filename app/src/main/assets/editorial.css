@@ -45,7 +45,7 @@
  --pale:#2d1f24;
  --focus:#fb923c;
  --brand-grad:linear-gradient(135deg,#f97336 0%,#ef476f 100%);
- --on-brand-grad:#ffffff;
+ --on-brand-grad:#131420;
 }
 
 body { -webkit-font-smoothing:antialiased }
@@ -562,8 +562,11 @@ main[data-page=progress] .nbMasthead { border:0; padding:0; margin-bottom:12px }
 :root[data-theme=dark] main .todayEditorial :is(.dayDetails details[open],#dayRevision[open] > .foldBody) {
  background:transparent;
 }
-:root[data-theme=dark] main :is(input,select,textarea):not(#mistakeSearch) {
+:root[data-theme=dark] main :is(input,select,textarea) {
  background:var(--surface);
+}
+:root[data-theme=dark] main :is(#mistakeSearch,.searchPill input) {
+ background:transparent;
 }
 
 /* 11. Primary screens spacing rhythm */
@@ -798,6 +801,9 @@ main[data-page=progress]:has(.nbMasthead) .histMeta,
 :root[data-theme=dark] .sheet :is(input,textarea,select,#ownText,.box,.fold[open] > .foldBody) {
  background:var(--surface);
 }
+:root[data-theme=dark] :is(main,.sheet) .searchPill input {
+ background:transparent;
+}
 
 /* 18. Remaining 16px radii, shadows & legacy focus rings */
 .studioAnswer {
@@ -871,6 +877,12 @@ h1.prompt,
  border-radius:var(--radius);
  box-shadow:none;
  border:1px solid var(--border);
+}
+:root[data-theme=dark] #toast {
+ background:var(--white);
+ color:var(--ink);
+ border-color:rgba(255,255,255,.16);
+ box-shadow:var(--shadow);
 }
 main[data-page=progress]:has(.nbMasthead) .segControl { border-radius:var(--radius) }
 main[data-page=progress]:has(.nbMasthead) .segControl button { border-radius:var(--control-radius) }
@@ -1238,7 +1250,7 @@ main[data-page=practice]:has(.nbPractice) .searchPill input::placeholder { color
 main[data-page=practice]:has(.nbPractice) #practiceBody { display:flex; flex-direction:column; gap:12px; }
 main[data-page=practice]:has(.nbPractice) .launchers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:stretch; }
 main[data-page=practice]:has(.nbPractice) .launchers :is(.startLive,.startTopic) {
- display:flex; flex-direction:column; justify-content:space-between; align-items:stretch; gap:12px;
+ display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch; gap:12px;
  min-height:108px; padding:12px; border-radius:16px; border:1px solid var(--today-border); text-align:start;
 }
 main[data-page=practice]:has(.nbPractice) .launchers :is(.startLive,.startTopic) > span {
@@ -1352,7 +1364,7 @@ main[data-page=progress]:has(.nbMasthead) .mistakeViewToggle {
  background:var(--today-card); border:1px solid var(--today-border);
 }
 main[data-page=progress]:has(.nbMasthead) .mistakeViewToggle button {
- min-height:38px; padding:0 11px; border-radius:10px; border:0; background:transparent;
+ min-height:48px; padding:0 12px; border-radius:10px; border:0; background:transparent;
  color:var(--today-muted); font-size:var(--t12); font-weight:600; white-space:nowrap;
 }
 main[data-page=progress]:has(.nbMasthead) .mistakeViewToggle button[aria-pressed=true] {
@@ -1360,7 +1372,7 @@ main[data-page=progress]:has(.nbMasthead) .mistakeViewToggle button[aria-pressed
 }
 main[data-page=progress]:has(.nbMasthead) .nbChapterQuiz {
  flex:none; display:inline-flex; align-items:center; justify-content:center;
- width:40px; height:40px; min-width:40px; min-height:40px; padding:0; border-radius:12px;
+ width:48px; height:48px; min-width:48px; min-height:48px; padding:0; border-radius:12px;
  background:var(--today-primary-container); color:var(--today-on-primary-container);
  border:1px solid transparent;
 }

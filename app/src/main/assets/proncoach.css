@@ -422,7 +422,7 @@
   gap: 8px;
   border: 0;
   background: none;
-  transition: transform 120ms ease-out, opacity 120ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out;
+  transition: transform 120ms cubic-bezier(0.22,1,0.36,1), opacity 120ms cubic-bezier(0.22,1,0.36,1), background-color 140ms cubic-bezier(0.22,1,0.36,1), border-color 140ms cubic-bezier(0.22,1,0.36,1);
 }
 
 .pronSession button:disabled {
@@ -524,7 +524,7 @@
   height: 100%;
   border-radius: 9999px;
   background: var(--ps-grad);
-  transition: width 220ms ease-out;
+  transition: width 220ms cubic-bezier(0.22,1,0.36,1);
 }
 
 .pronSession .psProgressText {
@@ -1105,7 +1105,7 @@
 }
 
 .pronSession .psGaugeTrack { stroke: var(--ps-track); }
-.pronSession .psGaugeArc { stroke: var(--ps-accent, var(--primary, #1b4d3e)); transition: stroke-dashoffset 280ms ease-out; }
+.pronSession .psGaugeArc { stroke: var(--ps-accent, var(--primary, #1b4d3e)); transition: stroke-dashoffset 280ms cubic-bezier(0.22,1,0.36,1); }
 
 .pronSession .psGaugeValue {
   position: relative;
@@ -1385,7 +1385,7 @@
   border-radius: 9999px;
   background: currentColor;
   flex: none;
-  animation: psPulse 1.1s ease-in-out infinite;
+  animation: psPulse 1.1s cubic-bezier(0.22,1,0.36,1) infinite;
 }
 
 .pronSession .psSpinner {
@@ -1901,7 +1901,7 @@ main.full.pronHost {
     border-radius: 50%;
     border: 3px solid #dc2626;
     pointer-events: none;
-    animation: micPulse39 1.4s ease-out infinite;
+    animation: micPulse39 1.4s cubic-bezier(0.22,1,0.36,1) infinite;
   }
 }
 @keyframes micPulse39 {
@@ -2078,7 +2078,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
   border-right: 2px solid var(--ps-muted);
   border-bottom: 2px solid var(--ps-muted);
   transform: rotate(45deg);
-  transition: transform 140ms ease-out;
+  transition: transform 140ms cubic-bezier(0.22,1,0.36,1);
 }
 .pronSession .psAssessRow[open] > summary::after { transform: rotate(-135deg); }
 .pronSession .psAssessName { flex: 1 1 auto; min-width: 0; text-align: left; }
@@ -2191,7 +2191,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 }
 .pronSession .psCoachBubble.is-listening .psCoachBubbleText { color: var(--ps-err-ink); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) {
-  .pronSession .psCoachBubble.is-listening .psCoachAvatar { animation: psCoachPulse 1.2s ease-in-out infinite; }
+  .pronSession .psCoachBubble.is-listening .psCoachAvatar { animation: psCoachPulse 1.2s cubic-bezier(0.22,1,0.36,1) infinite; }
 }
 @keyframes psCoachPulse {
   0%, 100% { transform: scale(1); opacity: 1; }
@@ -2474,7 +2474,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .pronSession .psVerdictPill.is-warn{background:var(--ps-warn-bg);color:var(--ps-warn-ink);border:1px solid var(--ps-warn-border)}
 .pronSession .psVerdictPill.is-err{background:var(--ps-err-bg);color:var(--ps-err-ink);border:1px solid var(--ps-err-border)}
 .pronSession .pronWords21.is-graded{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:6px 8px;margin:8px 0 4px}
-.pronSession .pronWord21.is-gradedWord{display:inline-flex;align-items:center;justify-content:center;min-block-size:48px;min-inline-size:36px;padding:6px 10px;border:none;border-bottom:2px solid transparent;border-radius:8px;background:transparent;color:var(--ps-ink);font-size:var(--t20);font-weight:600;letter-spacing:-.01em;line-height:1.3;cursor:pointer;transition:background 120ms ease,opacity 120ms ease}
+.pronSession .pronWord21.is-gradedWord{display:inline-flex;align-items:center;justify-content:center;min-block-size:48px;min-inline-size:48px;padding:6px 10px;border:none;border-bottom:2px solid transparent;border-radius:8px;background:transparent;color:var(--ps-ink);font-size:var(--t20);font-weight:600;letter-spacing:-.01em;line-height:1.3;cursor:pointer;transition:background 120ms cubic-bezier(0.22,1,0.36,1),opacity 120ms cubic-bezier(0.22,1,0.36,1)}
 .pronSession .pronWord21.is-gradedWord:active{opacity:.76}
 .pronSession .pronWord21.is-gradedWord.match,.pronSession .pronWord21.is-gradedWord.band-excellent,.pronSession .pronWord21.is-gradedWord.band-good{color:var(--ps-ok-ink);border-bottom-color:var(--ps-ok-border);background:color-mix(in srgb,var(--ps-ok-bg) 72%,transparent)}
 .pronSession .pronWord21.is-gradedWord.band-fair{color:var(--bv-fair);border-bottom-color:var(--bv-fair);background:transparent}
@@ -2623,10 +2623,10 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 .psBvDeltaPill.is-down{color:var(--bv-weak)}
 
 /* BoldVoice Midnight Navy + Sunset Orange dark theme accents */
-:root[data-theme="dark"] .pronHost .psDock .psMicBtn:not(:disabled){background:linear-gradient(135deg,#f97336 0%,#ef476f 100%);color:#ffffff;border:2px solid #131420;box-shadow:0 8px 24px rgba(249,115,54,.30)}
+:root[data-theme="dark"] .pronHost .psDock .psMicBtn:not(:disabled){background:linear-gradient(135deg,#f97336 0%,#ef476f 100%);color:#131420;border:2px solid #131420;box-shadow:0 8px 24px rgba(249,115,54,.30)}
 :root[data-theme="dark"] .pronHost .psDock .psMicBtn.is-recording:not(:disabled){background:#dc2626;color:#ffffff;box-shadow:0 8px 24px rgba(220,38,38,.38)}
 :root[data-theme="dark"] .pronSession .psProgressFill{background:linear-gradient(90deg,#f97336 0%,#ef476f 100%)}
-:root[data-theme="dark"] .pronHost .psChallengeCard .psCtaBtn,:root[data-theme="dark"] .pronHost .psPlanActions .psCtaBtn,:root[data-theme="dark"] .gs .gsCapture .gsMic{background:linear-gradient(135deg,#f97336 0%,#ef476f 100%);color:#ffffff}
+:root[data-theme="dark"] .pronHost .psChallengeCard .psCtaBtn,:root[data-theme="dark"] .pronHost .psPlanActions .psCtaBtn,:root[data-theme="dark"] .gs .gsCapture .gsMic{background:linear-gradient(135deg,#f97336 0%,#ef476f 100%);color:#131420}
 :root[data-theme="dark"] .pronSession .psCoachTipBtn,:root[data-theme="dark"] .pronHost .psInlineTips .psTipTrigger{background:#5c66e8;color:#ffffff}
 :root[data-theme="dark"] .sheet .psTip4Chip{background:#2a2d42;border-color:rgba(255,255,255,.16);color:#f5f6fa;box-shadow:none}
 :root[data-theme="dark"] .sheet .psTip4Chip svg{color:#60a5fa}
@@ -2639,7 +2639,7 @@ details.sylFold21 { margin:10px 0; padding:0 12px; border:1px solid var(--border
 
 /* Clickable words in multi-word sentences & Practice Bank section average pills */
 .pronSession .psSentenceTapWords{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 6px;margin:6px 0}
-.pronSession .psSentenceWordBtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:32px;padding:4px 8px;border:none;border-bottom:1.5px dashed var(--ps-border);border-radius:8px;background:transparent;color:var(--ps-ink);font-size:var(--t20);font-weight:600;line-height:1.3;cursor:pointer}
+.pronSession .psSentenceWordBtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:48px;padding:4px 8px;border:none;border-bottom:1.5px dashed var(--ps-border);border-radius:8px;background:transparent;color:var(--ps-ink);font-size:var(--t20);font-weight:600;line-height:1.3;cursor:pointer}
 .pronSession .psSentenceWordBtn:active{background:var(--ps-surface-2)}
 .psSectionAvgCard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
 .psSectionAvgCard strong{font-size:var(--t24);font-weight:600;font-variant-numeric:tabular-nums}

@@ -250,8 +250,13 @@ for (const [name, vars] of [['light', lightVars], ['dark', darkVars], ['focus', 
  assert(contrast(vars.ink, vars.paper) >= 4.5, name + ' ink/paper contrast >= 4.5:1');
  assert(contrast(vars.ink, vars.white) >= 4.5, name + ' ink/white contrast >= 4.5:1');
  assert(contrast(vars.primary, vars['on-primary']) >= 4.5, name + ' primary/on-primary contrast >= 4.5:1');
+ assert(contrast(vars.focus, vars.paper) >= 3.0, name + ' focus/paper contrast >= 3:1');
 }
-assert.match(css, /:focus-visible\{outline:3px solid var\(--focus\)/, 'visible 3px keyboard focus ring defined');
+assert(contrast(darkVars['on-brand-grad'], '#f97336') >= 4.5, 'dark on-brand-grad vs #f97336 >= 4.5:1');
+assert(contrast(darkVars['on-brand-grad'], '#ef476f') >= 4.5, 'dark on-brand-grad vs #ef476f >= 4.5:1');
+const editorialCss = fs.readFileSync(path.join(assets, 'editorial.css'), 'utf8');
+assert(!/--on-brand-grad\s*:\s*#ffffff/i.test(editorialCss), 'editorial.css must not reset --on-brand-grad to #ffffff');
+assert.match(css, /:focus-visible\{outline:3px solid var\(--focus\);outline-offset:2px\}/, 'visible 3px external keyboard focus ring defined');
 assert.match(css, /min-width:48px;min-height:48px/, '48x48dp mobile touch target floor defined');
 
 console.log('PASS: Phase 17 long-term stabilization (365-day sim, 1k/5k/10k scale, storage/retention, dates/TZ, light/dark/focus WCAG contrast & a11y)');

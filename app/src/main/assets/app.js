@@ -249,7 +249,7 @@ function home(){
  ${Studio.strip(true)}${Companion31.quota()}
  </div><div class="pane">
  ${startGuide8()}
- <div class="group" id="daily">${fold('moreToday','More from today','Lesson length, 30-day plan and memory',moreBody,'book')}</div></div></div>`;
+ <div class="group" id="daily">${fold('moreToday','More from today','Lesson length, 30-day plan and memory',moreBody,'clock')}</div></div></div>`;
  }
  return `<div class="panes todayEditorial"><div class="pane">${recovery}${DayView.card(DayFlow.plan())}</div>
  <div class="pane">${todayRevision()}</div></div>${Companion31.quota()}`;
@@ -267,7 +267,7 @@ function practiceHomeBody(){
  const resumeHtml=resumeButton(state.log.find(r=>resumeButton(r)))+Studio.resume();
  const daily=typeof pronDailyTen21==='function'?pronDailyTen21():null;
  const dailySub=daily?.focusSounds?.length?'Focus: '+daily.focusSounds.map(s=>'/'+s+'/').join(', ')+' · 10 words for today':daily?.wrongCount?'Includes '+Math.min(10,daily.wrongCount)+' earlier misses · 10 words for today':'10 daily pronunciation words adapted to your mistakes';
- const dailyCard=daily?'<div class="tabHeroCard"><div class="tabHeroHead"><h3>Today\u2019s 10 words</h3><span class="pill">Daily</span></div><p class="tabHeroSub">'+esc(dailySub)+'</p><div class="tabHeroActions"><button type="button" class="todayRevBtn" data-a="pronDaily10Start21">'+ic('mic',17)+'<span>Start 10-word drill</span></button></div></div>':'';
+ const dailyCard=daily?'<div class="tabHeroCard"><div class="tabHeroHead"><h2>Today\u2019s 10 words</h2><span class="pill">Daily</span></div><p class="tabHeroSub">'+esc(dailySub)+'</p><div class="tabHeroActions"><button type="button" class="todayRevBtn" data-a="pronDaily10Start21">'+ic('mic',17)+'<span>Start 10-word drill</span></button></div></div>':'';
  return practiceLaunchers()+
   '<div class="tools nbQuickChips">'+btn('coach21','Pronunciation','soft','mic')+
   (due>=0?btn('recall','Review a word','soft','book',due):'')+'</div>'+dailyCard+section('Practice by skill')+'<div class="catGrid nbSkillList">'+cards+'</div>'+
@@ -595,7 +595,7 @@ function setup(){
   '</div></div></div>'+
   '<div class="speakDock">'+
   '<button type="button" class="speakMicBtn" data-a="'+(livePractice?'lessonLive33':'start')+'" aria-label="'+(livePractice?'Start Gemini Live':'Start recording')+'">'+ic('mic',32)+'</button>'+
-  '<small class="speakConsent">'+(livePractice?'Tap mic for Gemini Live · ⚙ for options':(l.prep?'30s prep · ':'')+'Up to '+short(l.seconds)+' · Tap ⚙ for options')+'</small></div></div>';
+  '<small class="speakConsent">'+(livePractice?'Tap mic for Gemini Live · Open options above':(l.prep?'30s prep · ':'')+'Up to '+short(l.seconds)+' · Open options above')+'</small></div></div>';
 }
 function recordScreen(){
  if(!preparing&&lesson.mode==='shadow')return pronStage(lesson,"recording");
@@ -770,7 +770,7 @@ function grammarKeys36(rows){
 }
 function buildMistakeQueue36(rows){
  const showMastered=mistakeViewMode36==='mastered';
- const g=rows.flatMap(r=>grammarMistakes36(r).filter(({fix})=>{const m=isMistakeMastered36(mistakeItemId36('grammar',fix));return showMastered?m:!m;}).map(({index})=>({kind:'grammar',key:'history:'+index+':'+r.id})));
+ const g=rows.flatMap(r=>grammarMistakes36(r).filter(({fix})=>{const m=isMistakeMastered36(mistakeItemId36('grammar',fix));return showMastered?m:!m;}).map(({index,fix})=>({kind:'grammar',key:'history:'+index+':'+r.id,chapter:(C.grammarChapter(fix)||'General Grammar')})));
  const words=dayWords36(rows).filter(w=>{const m=isMistakeMastered36(mistakeItemId36('word',w));return showMastered?m:!m;});
  const v=words.filter(w=>!/\s/.test(w.phrase.trim())).map(w=>({kind:'word',key:w.key}));
  const p=words.filter(w=>/\s/.test(w.phrase.trim())).map(w=>({kind:'word',key:w.key}));
@@ -896,18 +896,33 @@ function openMistakeQueueItem36(item){
 function historicalMistake36(key){
  const fix=historicalFix36(key);
  if(!fix)return;
- const queue=buildMistakeQueue36(page==='progress'?selectedMistakeRows36():learningState().log);
+ const rows=page==='progress'?selectedMistakeRows36():learningState().log;
+ const chapter=C.grammarChapter(fix)||'General Grammar';
+ const chapterQueue=buildMistakeQueue36(rows).filter(x=>x.kind==='grammar'&&x.chapter===chapter);
+ const queue=chapterQueue.length?chapterQueue:[{kind:'grammar',key,chapter}];
  const idx=queue.findIndex(x=>x.kind==='grammar'&&x.key===key);
  activeMistakeNav36=idx>=0?{queue,index:idx}:null;
  const [original,corrected]=mistakeComparison32(fix.said,fix.better);
  const memId=mistakeItemId36('grammar',fix),mastered=isMistakeMastered36(memId);
- sheet('Grammar correction',mistakeNavBar36(queue,idx)+skillHint22(fix)+box('<b>Your wording</b><p>'+original+'</p><b>Corrected wording</b><p>'+corrected+'</p>'+
+ const last=idx>=0&&idx===queue.length-1;
+ const nextCh=last&&typeof nextChapter36==='function'&&typeof mistakeChapters36==='function'
+  ?nextChapter36({chapterTab:'grammar',chapterName:chapter,chapterOrder:mistakeChapters36('grammar',rows,mistakeViewMode36==='mastered'),includeMastered:mistakeViewMode36==='mastered'})
+  :'';
+ const foot=btn('choice32','Practise this mistake','btn','tick',key)+
+  (nextCh?btn('openChapterMistake36','Next chapter: '+esc(nextCh),'btn alt','arrow',nextCh):'')+
+  btn('masterMistake36',mastered?'Restore to active':'Got it','btn alt',mastered?'refresh':'tick',memId);
+ sheet('Grammar correction',mistakeNavBar36(queue,idx)+'<div class="revMasterBadge">'+esc(chapter)+'</div>'+skillHint22(fix)+box('<b>Your wording</b><p>'+original+'</p><b>Corrected wording</b><p>'+corrected+'</p>'+
   (fix.why?'<small>'+esc(fix.why)+'</small>':''))+
   list(line('Try without hints','Give your own example','mic','fresh32',key)+
    line('Open source report','','right','history',fix.sessionId)+
    line('Listen to the correction','','sound','listenFix32',key)+
    line('Practise with Gemini Live','','mic','liveFix33',key)),
-  btn('choice32','Practise this mistake','btn','tick',key)+btn('masterMistake36',mastered?'Restore to active':'Got it','btn alt',mastered?'refresh':'tick',memId));
+  foot);
+}
+function openChapterMistake36(chapter){
+ const rows=page==='progress'?selectedMistakeRows36():learningState().log;
+ const first=buildMistakeQueue36(rows).find(x=>x.kind==='grammar'&&x.chapter===chapter);
+ if(first)historicalMistake36(first.key);
 }
 let mistakeDay36=null,dayRound36=null,historySearch='';
 function dayWords36(rows){
@@ -1011,7 +1026,7 @@ function progress(){
   return {live,speech,total:live+speech};
  });
  const peak=Math.max(...bins.map(b=>b.total),1);
- const graph=`<div class="graph">${bins.map((b,i)=>`<div aria-label="${esc(new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})+': '+(b.live?Math.round(b.live/6)/10+'m live call':'0m live call')+', '+(b.speech?Math.round(b.speech/6)/10+'m estimated speech':'0m estimated speech'))}"><small>${b.total?Math.round(b.total/6)/10:'·'}</small><div class="bar barStack">${b.live?`<i class="barLive" style="height:${100*b.live/peak}%"></i>`:''}${b.speech?`<i class="barSpeech" style="height:${100*b.speech/peak}%"></i>`:''}</div><small>${new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})}</small></div>`).join('')}</div>`;
+ const graph=`<div class="graph">${bins.map((b,i)=>`<div aria-label="${esc(new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})+': '+(b.live?Math.round(b.live/6)/10+'m live call':'0m live call')+', '+(b.speech?Math.round(b.speech/6)/10+'m estimated speech':'0m estimated speech'))}"><small>${b.total?Math.round(b.total/6)/10:'&nbsp;'}</small><div class="bar barStack">${b.live?`<i class="barLive" style="height:${100*b.live/peak}%"></i>`:''}${b.speech?`<i class="barSpeech" style="height:${100*b.speech/peak}%"></i>`:''}</div><small>${new Date(now-(count-i-1)*size*86400000).toLocaleDateString('en-GB',size===1?{weekday:'short'}:{day:'numeric',month:'short'})}</small></div>`).join('')}</div>`;
  const learner=state.setup?state.level:'Choose a level';
  const checks=state.level!=='C2'&&(googleReady||pass.length>0);
  const masteredFixes=(learnerProfile.errors||[]).filter(e=>e.strictMastered);
@@ -2025,6 +2040,7 @@ function actSettingsAndModels(a,v){
   const id=a==='resetLiveModel'?LIVE_MODEL:$('liveModel').value.trim().replace(/^models\//,'');
   if(!validLiveModel(id)){toast('Enter a Gemini Live model ID such as '+LIVE_MODEL+'.');return true}
   if(commitState(()=>{state.liveModel=id})){render(false);toast('Live model saved.');}return true}
+ case 'openChapterMistake36':openChapterMistake36(v);return true;
  case 'settingsCat':page='settings';settingsGroup=v;render(true);return true;
  case 'settingsHome':settingsGroup='';render(true);return true;
  case 'feedbackView':if(savePreferences({feedbackView:v})){render(false);toast('Feedback set to '+state.prefs.feedbackView)}return true;

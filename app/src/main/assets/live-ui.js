@@ -49,7 +49,7 @@ function liveScreen(){
   (esl?'<button type="button" class="speakIconBtn" data-a="browseLive23" aria-label="Choose topic" title="Choose topic">'+ic('book',19)+'</button>':'<button type="button" class="speakIconBtn" data-a="liveRoles24" aria-label="Role-plays" title="Role-plays">'+ic('chat',19)+'</button>')+
   '</div></div></div>'+
   '<div class="speakDock">'+(googleReady?
-   '<p class="speakConsent">Google receives your voice, topic and level.'+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+' Tap ⚙ for options or preview.</p>'+
+   '<p class="speakConsent">Google receives your voice, topic and level.'+(!esl&&shareCall&&shareable()?' Tutor memory is included.':'')+' Open options for settings or preview.</p>'+
    '<button type="button" class="speakMicBtn" data-a="startLive" aria-label="Start live speaking">'+ic('mic',32)+'</button>'+
    '<small class="speakConsent">'+(own?.first?'Tap mic to speak first':'Tap mic to start · Gemini speaks first')+'</small>':
    btn('recommended22','Recommended settings','btn alt','tick')+googleKeyButtons())+'</div></div>';

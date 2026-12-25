@@ -137,12 +137,8 @@ function searchCatalog(){
   ['Recommended settings','Set Google voice and text models','tick','recommended22',''],
   ['Google API key','Add or replace key','lock','googleKey',''],
   ['OpenCode API key','Add or replace OpenCode key and model','lock','opencodeKey',''],
-  ['Sound and look','Sounds, haptics and colours','palette','settingsCat','sound'],
   ['Data and backup','Storage, backups and reset','lock','settingsCat','data'],
-  ['Privacy and data','How Cadence stores and sends data','lock','data8',''],
-  ['Text reports and fallbacks','Default provider and backup models','book','settingsCat','advanced-reports',true],
-  ['AI usage limits','Daily and monthly caps','flag','settingsCat','advanced-usage',true],
-  ['Connection and device checks','Permissions, storage and tests','bolt','settingsCat','advanced-checks',true]
+  ['Privacy and data','How Cadence stores and sends data','lock','data8','']
  ];
  for(const [title,sub,icon,a,v,adv] of settings)items.push({title,sub,icon,a,v,adv:!!adv});
  return items;

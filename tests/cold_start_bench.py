@@ -23,7 +23,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "app" / "src" / "main" / "assets"
 PACKAGE = "app.cadence.coach.live"
-COMPONENT = f"{PACKAGE}/.MainActivity"
+COMPONENT = f"{PACKAGE}/app.cadence.coach.MainActivity"
 
 
 def find_adb(explicit: str | None) -> str | None:

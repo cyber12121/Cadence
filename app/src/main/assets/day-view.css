@@ -72,7 +72,7 @@ body:has(.todayEditorial) {
 
 .dayHeader h1 {
  margin: 0;
- font-size: var(--t24);
+ font-size: var(--t20);
  line-height: 1.25;
  font-weight: var(--w600);
  letter-spacing: -.015em;
@@ -280,7 +280,7 @@ body:has(.todayEditorial) {
 .dayDetails summary::-webkit-details-marker { display: none; }
 .dayDetails summary svg { flex: none; color: var(--today-primary); }
 @media (prefers-reduced-motion: no-preference) {
- .dayDetails summary svg { transition: transform .16s ease; }
+ .dayDetails summary svg { transition: transform .16s cubic-bezier(0.22,1,0.36,1); }
 }
 .dayDetails details[open] > summary svg { transform: rotate(90deg); }
 .dayDetails details > p { margin: 0 0 12px; color: var(--today-muted); font-size: var(--t13); line-height: 1.5; }

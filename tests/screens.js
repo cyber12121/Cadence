@@ -18,7 +18,7 @@ function snap(){
    case 'plus31Profile':act('profile31');break;
    case 'plus31Stats':go('progress');for(const d of $('app').querySelectorAll?.('.progress31Fold')||[])d.open=true;break;
    case 'plus31Library':act('library31');break;
-   case 'plus31Size':act('settingsCat','sound');act('font31','150');$('typeSize31').open=true;break;
+   case 'plus31Size':act('settingsCat','voice');act('font31','150');$('typeSize31').open=true;break;
    case 'plus31Reminder':D.reminder31=()=>1080;act('settingsCat','learning');act('remind31');break;
   }
   return;
